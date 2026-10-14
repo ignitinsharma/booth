@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: boothops
+      POSTGRES_PASSWORD: boothops
+      POSTGRES_DB: boothops
+    volumes: [pgdata:/var/lib/postgresql/data]
+  web:
+    build: .
+    depends_on: [db]
+    ports: ["8000:8000"]
+    environment:
+      AP_DB_HOST: db
+      AP_DB_PORT: "5432"
+      AP_DB_NAME: boothops
+      AP_DB_USER: boothops
+      AP_DB_PASSWORD: boothops
+      SECRET_KEY: ${SECRET_KEY:-change-me}
+      DEBUG: "0"
+      TIMEZONE: Asia/Kolkata
+      CAMPAIGN_NAME: Ludhiana constituency
+    volumes: [media:/srv/media]
+volumes:
+  pgdata:
+  media:

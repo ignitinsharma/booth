@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body %}
+<div class="authwrap"><div class="card authcard">
+<div class="brand" style="color:var(--navy);margin-bottom:14px"><span class="dot"></span>BoothOps</div>
+<div class="h1">Sign in</div><div class="sub" style="margin-bottom:16px">{{ settings.campaign_name }}</div>
+{% if error %}<div class="err">{{ error }}</div>{% endif %}
+<form method="post" action="/login">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next }}">
+<div class="field"><label for="phone">Phone number</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="username" value="{{ phone or '' }}" required autofocus></div>
+<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+<button class="btn" style="width:100%;padding:11px">Sign in</button>
+</form>
+<p class="tiny muted" style="margin-top:14px">Forgot your password? Ask your leader to reset it.</p>
+</div></div>
+{% endblock %}

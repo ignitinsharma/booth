@@ -1,0 +1,33 @@
+{% extends "leader/_shell.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Import{% endblock %}
+{% block content %}
+<div class="pagehead"><div><div class="h1">Import booths &amp; people</div><div class="sub">Hundreds of booths should never be typed by hand</div></div></div>
+{% if result %}
+<div class="card {{ 'bl-red' if result.errors else 'bl-grn' }} mb">
+<div class="bold">{{ result.file }} — {{ 'nothing imported' if result.errors else 'import complete' }}</div>
+<div class="tiny muted">{{ result.read }} rows read · {{ result.created }} created · {{ result.updated }} updated · {{ result.errors|length }} problems</div>
+{% if result.errors %}<div class="tiny mt">Fix these rows and upload again. Nothing is created until every row is valid.</div>
+<table class="mt"><thead><tr><th>Line</th><th>Problem</th></tr></thead><tbody>{% for line, msg in result.errors[:200] %}<tr><td class="mono">{{ line }}</td><td>{{ msg }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if result.credentials %}<div class="seclabel">Temporary passwords — shown only once</div>
+<div class="tiny muted mb">Copy these now and share each one privately. People can change their password after signing in.</div>
+<table><thead><tr><th>Name</th><th>Phone</th><th>Password</th></tr></thead><tbody>{% for n, p, pw in result.credentials %}<tr><td>{{ n }}</td><td class="mono">{{ p }}</td><td class="mono">{{ pw }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+</div>
+{% endif %}
+{% if not constituencies %}<div class="card bl-amb">Add a constituency on the <a class="link" href="/admin">Organisation</a> page first.</div>{% else %}
+<div class="grid g2" style="align-items:start">
+<form method="post" action="/admin/import/booths" enctype="multipart/form-data" class="card">{{ m.csrf() }}
+<div class="seclabel first">Booths CSV</div>
+<div class="field"><label>Constituency</label><select name="constituency_id">{% for c in constituencies %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+<div class="field"><label>File</label><input type="file" name="file" accept=".csv,text/csv" required></div>
+<label class="tiny" style="display:block;margin-bottom:12px"><input type="checkbox" name="update_existing" value="1"> Update booths that already exist</label>
+<div class="tiny mono" style="background:var(--wash);border-radius:8px;padding:11px;line-height:1.9">booth_number,village,polling_location,electors<br>14,Rampura,Govt Primary School,1240</div>
+<button class="btn mt">Run import</button></form>
+<form method="post" action="/admin/import/people" enctype="multipart/form-data" class="card">{{ m.csrf() }}
+<div class="seclabel first">People CSV</div>
+<div class="field"><label>Constituency (for booth numbers)</label><select name="constituency_id">{% for c in constituencies %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+<div class="field"><label>File</label><input type="file" name="file" accept=".csv,text/csv" required></div>
+<div class="tiny mono" style="background:var(--wash);border-radius:8px;padding:11px;line-height:1.9">name,phone,booth_numbers<br>Harpreet Singh,9814000001,"14,15"</div>
+<div class="tiny muted mt">A comma-separated booth list in one column creates every assignment at once. Existing phone numbers get the booths added.</div>
+<button class="btn mt">Run import</button></form>
+</div>{% endif %}
+{% endblock %}

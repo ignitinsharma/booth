@@ -1,0 +1,326 @@
+"""Data model: Organisation → Constituency → Booth, and people linked to booths by Assignment.
+
+One person can hold any number of booth assignments (there is no Area layer).
+Booth number is unique within a constituency and is the identifier used everywhere in the UI.
+"""
+import enum
+from datetime import date, datetime
+
+from sqlalchemy import (Boolean, Column, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Table,
+                        Text, UniqueConstraint)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+from .timeutil import utcnow
+
+
+def _enum(e: type[enum.Enum]) -> Enum:
+    return Enum(e, native_enum=False, length=20)
+
+
+class Role(str, enum.Enum):
+    admin = "admin"
+    leader = "leader"
+    field = "field"
+
+
+class Priority(str, enum.Enum):
+    normal = "normal"
+    high = "high"
+    urgent = "urgent"
+
+
+class TaskStatus(str, enum.Enum):
+    pending = "pending"
+    progress = "progress"
+    done = "done"
+
+
+class IssueStatus(str, enum.Enum):
+    open = "open"
+    ack = "ack"
+    resolved = "resolved"
+    dismissed = "dismissed"
+
+
+class IssueKind(str, enum.Enum):
+    problem = "problem"
+    task_problem = "task_problem"
+    information = "information"
+    urgent = "urgent"
+    other = "other"
+
+
+class ThreadKind(str, enum.Enum):
+    booth = "booth"
+    direct = "direct"
+
+
+leader_constituencies = Table(
+    "leader_constituencies", Base.metadata,
+    Column("user_id", ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("constituency_id", ForeignKey("constituencies.id", ondelete="CASCADE"), primary_key=True),
+)
+
+announcement_booths = Table(
+    "announcement_booths", Base.metadata,
+    Column("announcement_id", ForeignKey("announcements.id", ondelete="CASCADE"), primary_key=True),
+    Column("booth_id", ForeignKey("booths.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class Organisation(Base):
+    __tablename__ = "organisations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    constituencies: Mapped[list["Constituency"]] = relationship(
+        back_populates="organisation", order_by="Constituency.name")
+
+
+class Constituency(Base):
+    __tablename__ = "constituencies"
+    __table_args__ = (UniqueConstraint("organisation_id", "name"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organisation_id: Mapped[int] = mapped_column(ForeignKey("organisations.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    organisation: Mapped[Organisation] = relationship(back_populates="constituencies")
+    booths: Mapped[list["Booth"]] = relationship(back_populates="constituency", order_by="Booth.number")
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    phone: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[Role] = mapped_column(_enum(Role), default=Role.field, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    constituencies: Mapped[list[Constituency]] = relationship(secondary=leader_constituencies)
+    assignments: Mapped[list["Assignment"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan")
+
+    @property
+    def booths(self) -> list["Booth"]:
+        return sorted((a.booth for a in self.assignments), key=lambda b: b.number)
+
+    @property
+    def booth_numbers(self) -> list[int]:
+        return [b.number for b in self.booths]
+
+    @property
+    def first_name(self) -> str:
+        return self.name.split(" ")[0]
+
+    @property
+    def initials(self) -> str:
+        return "".join(p[0] for p in self.name.split()[:2]).upper()
+
+    @property
+    def is_staff(self) -> bool:
+        return self.role in (Role.admin, Role.leader)
+
+
+class Booth(Base):
+    __tablename__ = "booths"
+    __table_args__ = (UniqueConstraint("constituency_id", "number"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    constituency_id: Mapped[int] = mapped_column(ForeignKey("constituencies.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    village: Mapped[str] = mapped_column(String(200))
+    polling_location: Mapped[str] = mapped_column(String(255), default="")
+    electors: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    constituency: Mapped[Constituency] = relationship(back_populates="booths")
+    assignments: Mapped[list["Assignment"]] = relationship(
+        back_populates="booth", cascade="all, delete-orphan")
+
+    @property
+    def people(self) -> list[User]:
+        return [a.user for a in sorted(self.assignments, key=lambda a: (not a.is_contact, a.user.name))]
+
+    @property
+    def contact(self) -> User | None:
+        return next((a.user for a in self.assignments if a.is_contact), None)
+
+
+class Assignment(Base):
+    __tablename__ = "assignments"
+    __table_args__ = (UniqueConstraint("user_id", "booth_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    booth_id: Mapped[int] = mapped_column(ForeignKey("booths.id", ondelete="CASCADE"), index=True)
+    is_contact: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="assignments")
+    booth: Mapped[Booth] = relationship(back_populates="assignments")
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    booth_id: Mapped[int] = mapped_column(ForeignKey("booths.id", ondelete="CASCADE"), index=True)
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(200))
+    instructions: Mapped[str] = mapped_column(Text, default="")
+    priority: Mapped[Priority] = mapped_column(_enum(Priority), default=Priority.normal)
+    status: Mapped[TaskStatus] = mapped_column(_enum(TaskStatus), default=TaskStatus.pending, index=True)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    booth: Mapped[Booth] = relationship()
+    assignee: Mapped[User | None] = relationship(foreign_keys=[assignee_id])
+    created_by: Mapped[User | None] = relationship(foreign_keys=[created_by_id])
+    events: Mapped[list["TaskEvent"]] = relationship(
+        back_populates="task", order_by="TaskEvent.created_at", cascade="all, delete-orphan")
+
+    @property
+    def is_overdue(self) -> bool:
+        return self.status != TaskStatus.done and self.due_at is not None and self.due_at < utcnow()
+
+    @property
+    def display_status(self) -> str:
+        return "overdue" if self.is_overdue else self.status.value
+
+
+class TaskEvent(Base):
+    __tablename__ = "task_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(String(30))  # created, started, progress, completed, reopened, extended, reassigned
+    note: Mapped[str] = mapped_column(Text, default="")
+    attachment: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    task: Mapped[Task] = relationship(back_populates="events")
+    author: Mapped[User | None] = relationship()
+
+
+class Issue(Base):
+    __tablename__ = "issues"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    booth_id: Mapped[int] = mapped_column(ForeignKey("booths.id", ondelete="CASCADE"), index=True)
+    reported_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    kind: Mapped[IssueKind] = mapped_column(_enum(IssueKind), default=IssueKind.problem)
+    priority: Mapped[Priority] = mapped_column(_enum(Priority), default=Priority.normal)
+    status: Mapped[IssueStatus] = mapped_column(_enum(IssueStatus), default=IssueStatus.open, index=True)
+    text: Mapped[str] = mapped_column(Text)
+    attachment: Mapped[str | None] = mapped_column(String(255))
+    voice: Mapped[str | None] = mapped_column(String(255))
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    blocking_task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id", ondelete="SET NULL"))
+    follow_up_task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id", ondelete="SET NULL"))
+    resolution_note: Mapped[str] = mapped_column(Text, default="")
+    resolved_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    booth: Mapped[Booth] = relationship()
+    reported_by: Mapped[User | None] = relationship(foreign_keys=[reported_by_id])
+    resolved_by: Mapped[User | None] = relationship(foreign_keys=[resolved_by_id])
+    blocking_task: Mapped[Task | None] = relationship(foreign_keys=[blocking_task_id])
+    follow_up_task: Mapped[Task | None] = relationship(foreign_keys=[follow_up_task_id])
+
+    @property
+    def is_open(self) -> bool:
+        return self.status in (IssueStatus.open, IssueStatus.ack)
+
+
+class Thread(Base):
+    """A booth thread (everyone assigned to the booth + the leaders over it) or a direct thread (two people)."""
+    __tablename__ = "threads"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[ThreadKind] = mapped_column(_enum(ThreadKind))
+    booth_id: Mapped[int | None] = mapped_column(ForeignKey("booths.id", ondelete="CASCADE"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_message_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+
+    booth: Mapped[Booth | None] = relationship()
+    members: Mapped[list["ThreadMember"]] = relationship(back_populates="thread", cascade="all, delete-orphan")
+    messages: Mapped[list["Message"]] = relationship(
+        back_populates="thread", order_by="Message.created_at", cascade="all, delete-orphan")
+
+
+class ThreadMember(Base):
+    """Membership for direct threads; also the read marker for any thread."""
+    __tablename__ = "thread_members"
+    thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    last_read_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    thread: Mapped[Thread] = relationship(back_populates="members")
+    user: Mapped[User] = relationship()
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    sender_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    thread: Mapped[Thread] = relationship(back_populates="messages")
+    sender: Mapped[User | None] = relationship()
+
+
+class Announcement(Base):
+    __tablename__ = "announcements"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    priority: Mapped[Priority] = mapped_column(_enum(Priority), default=Priority.normal)
+    require_ack: Mapped[bool] = mapped_column(Boolean, default=True)
+    contacts_only: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    booths: Mapped[list[Booth]] = relationship(secondary=announcement_booths)
+    created_by: Mapped[User | None] = relationship()
+    acknowledgements: Mapped[list["Acknowledgement"]] = relationship(cascade="all, delete-orphan")
+
+
+class Acknowledgement(Base):
+    __tablename__ = "acknowledgements"
+    announcement_id: Mapped[int] = mapped_column(ForeignKey("announcements.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class DailyUpdate(Base):
+    __tablename__ = "daily_updates"
+    __table_args__ = (UniqueConstraint("booth_id", "user_id", "date"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    booth_id: Mapped[int] = mapped_column(ForeignKey("booths.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    households_visited: Mapped[int] = mapped_column(Integer, default=0)
+    has_problem: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    booth: Mapped[Booth] = relationship()
+    user: Mapped[User] = relationship()
+
+
+class AuditLog(Base):
+    """Every meaningful action. Doubles as the live activity feed."""
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    booth_id: Mapped[int | None] = mapped_column(ForeignKey("booths.id", ondelete="SET NULL"), index=True)
+    kind: Mapped[str] = mapped_column(String(20), default="info")  # task, issue, message, update, assign, admin
+    action: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    actor: Mapped[User | None] = relationship()
+    booth: Mapped[Booth | None] = relationship()

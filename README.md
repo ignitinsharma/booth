@@ -1,0 +1,90 @@
+# BoothOps
+
+Field operations for an election campaign: booths, the people who cover them, tasks, issues, messaging,
+announcements, daily updates, reports and a full audit log.
+
+**Stack:** FastAPI · SQLAlchemy 2 · Alembic · Jinja2 templates · PostgreSQL.
+The field app is a mobile web app (PWA) at `/m` that keeps working offline for text forms.
+
+## Run it locally
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env                 # then set SECRET_KEY and the AP_DB_* PostgreSQL settings
+createdb booth_db                    # if the database does not exist yet
+.venv/bin/python -m app.cli init-db  # create tables (Alembic migrations)
+.venv/bin/python -m app.cli seed-demo   # optional sample data
+.venv/bin/uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000. Demo accounts (password `demo1234`):
+
+| Role | Phone | Sees |
+|---|---|---|
+| Super admin | 9000000001 | everything + admin panel |
+| Leader | 9000000002 | all 24 booths in Ludhiana |
+| Field person | 9800000000 | Harpreet Singh, Booths 14 & 15 (open on a phone, or narrow your browser) |
+
+For a real deployment, skip `seed-demo` and run `python -m app.cli create-admin` instead.
+
+Run the tests: `.venv/bin/pytest -q`. They use a throwaway SQLite file by default. To run them against
+PostgreSQL, point `TEST_DATABASE_URL` at an **empty, disposable** database, for example
+`TEST_DATABASE_URL=postgresql+psycopg://ritu:...@localhost/booth_db_test .venv/bin/pytest -q`.
+
+## Database settings
+
+The app connects to PostgreSQL using `AP_DB_HOST`, `AP_DB_PORT`, `AP_DB_NAME`, `AP_DB_USER` and
+`AP_DB_PASSWORD`. Set them in `.env` or in the environment. If `DATABASE_URL` is set, it overrides them.
+
+## Roles and scope
+
+- **Super admin**: everything, including constituencies, accounts, CSV import and the permission matrix.
+- **Leader**: the booths in the constituencies an admin gives them, and the field people working there.
+- **Field person**: only the booths they are assigned to. One person can cover any number of booths.
+
+All scoping goes through `app/services/scope.py`. The permission matrix lives in `app/security.py`
+(`PERMISSIONS`), and the Permissions page renders that same table, so the docs can't drift from the code.
+
+## Project layout
+
+```
+app/
+  main.py            app factory, middleware, error pages
+  config.py          settings from environment / .env
+  models.py          database tables
+  security.py        passwords, sessions, CSRF, roles & permission matrix
+  services/          scope (who sees what), stats (booth health score), messaging, audit, uploads
+  routers/           one module per area: dashboard, booths, people, tasks, issues, messages,
+                     announcements, reports, admin, worker (/m), media, api (/api/v1)
+  templates/         leader/, admin/, worker/, auth/
+  static/            app.css, app.js (offline queue), sw.js (service worker), manifest.json
+alembic/             migrations: after changing models run
+                     `alembic revision --autogenerate -m "..."` then `python -m app.cli init-db`
+tests/               79 tests: every page per role, security rules, and the main workflows
+```
+
+## Booth health score
+
+Five components (activity recency, task completion, issue resolution, coverage, daily updates) are
+weighted 25/25/20/15/15 by default. Change the weights with the `SCORE_W_*` env vars. A score of 75 or
+more is *Good*, 50–74 is *Attention*, and below 50 is *Critical*.
+
+## Production
+
+- `docker compose up --build` runs the app with PostgreSQL. Set a real `SECRET_KEY` and `DEBUG=0`.
+- Put it behind HTTPS (nginx, Caddy, or a platform load balancer). With `DEBUG=0`, session cookies are
+  HTTPS-only.
+- Uploaded photos and voice notes go in `MEDIA_DIR`. Put that on a persistent volume, or switch
+  `services/uploads.py` to S3.
+- Login throttling is in memory, one counter per process. With several workers or servers, move it to
+  Redis.
+- The JSON API is at `/api/v1`, with interactive docs at `/api/docs` when `DEBUG=1`.
+
+## Not built yet
+
+- SMS or WhatsApp OTP login. Today it's phone + password, and leaders hand out temporary passwords.
+- Push notifications.
+- Offline queuing for photos and voice notes. Text forms already queue.
+- Punjabi and Hindi interface text.
+- Booth map, voice transcription and AI summaries (Phase 3).

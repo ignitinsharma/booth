@@ -1,0 +1,22 @@
+{% extends "leader/_shell.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="pagehead"><div><div class="h1">Reports</div><div class="sub">{{ ranges[rng][0] }} · {{ long_date() }}</div></div>
+<div class="chips">{% for k, v in ranges.items() %}<a class="chip {{ 'on' if k == rng }}" href="/reports?range={{ k }}">{{ v[0] }}</a>{% endfor %}
+{% if can(user,'export_data') %}<a class="chip" href="/reports/booths.csv?range={{ rng }}">⇩ Booths CSV</a><a class="chip" href="/reports/people.csv?range={{ rng }}">⇩ People CSV</a>{% endif %}</div></div>
+<div class="seclabel">Summary</div>
+<div class="grid g4">{{ m.tile(summary.booths,'Booths') }}{{ m.tile(summary.done,'Tasks completed') }}{{ m.tile(summary.issues,'Issues raised') }}{{ m.tile(summary.uncovered,'Booths with nobody','red') }}</div>
+<div class="seclabel">Booth performance <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">— lowest score first</span></div>
+<div class="card flush"><table><thead><tr><th>Booth</th><th>Village</th><th>People</th><th>Completed</th><th>Overdue</th><th>Open issues</th><th>Updates</th><th>Score</th></tr></thead><tbody>
+{% for s, done, raised, updates in brows %}<tr class="clickrow" onclick="location.href='/booths/{{ s.booth.id }}'">
+<td class="mono">{{ s.booth.number }}</td><td>{{ s.booth.village }}</td><td class="mono">{{ s.people|length }}</td><td class="mono">{{ done }}</td>
+<td class="mono">{{ s.overdue }}</td><td class="mono">{{ s.open_issues }}</td><td class="mono">{{ updates }}</td>
+<td class="bold c-{{ L.HEALTH[s.status][0] }}">{{ s.score }}</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="seclabel">People performance</div>
+<div class="card flush"><table><thead><tr><th>Person</th><th>Booths</th><th>Completed</th><th>Overdue now</th><th>Issues raised</th><th>Daily updates</th><th>Last seen</th></tr></thead><tbody>
+{% for p, done, overdue, issues, updates in prows %}<tr class="clickrow" onclick="location.href='/people/{{ p.id }}'">
+<td>{{ p.name }}</td><td class="mono">{{ p.booth_numbers|join(', ') or '—' }}</td><td class="mono">{{ done }}</td>
+<td class="mono {{ 'c-red' if overdue }}">{{ overdue }}</td><td class="mono">{{ issues }}</td><td class="mono">{{ updates }}</td><td class="tiny muted">{{ p.last_seen_at|ago }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

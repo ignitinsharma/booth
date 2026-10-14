@@ -1,0 +1,15 @@
+.venv*/
+__pycache__/
+*.pyc
+.env
+*.db
+media/*
+!media/.gitkeep
+.pytest_cache/
+.claude/settings.local.json
+.DS_Store
+# frontend
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo

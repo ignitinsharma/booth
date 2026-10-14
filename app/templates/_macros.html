@@ -1,0 +1,75 @@
+{% macro pill(c, label) -%}
+<span class="pill p-{{ c }}"><span class="dotm bg-{{ c }}"></span>{{ label }}</span>
+{%- endmacro %}
+
+{% macro health(status) -%}{{ pill(*L.HEALTH[status]) }}{%- endmacro %}
+{% macro priority(p) -%}{{ pill(*L.PRIORITY[p.value]) }}{%- endmacro %}
+{% macro task_status(t) -%}{{ pill(*L.TASK_STATUS[t.display_status]) }}{%- endmacro %}
+{% macro issue_status(i) -%}{{ pill(*L.ISSUE_STATUS[i.status.value]) }}{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{%- endmacro %}
+
+{% macro kv(k, v) -%}
+<div class="kv"><span class="muted tiny">{{ k }}</span><span class="med">{{ v }}</span></div>
+{%- endmacro %}
+
+{% macro score_bar(label, v) -%}
+<div style="margin-top:10px"><div class="row between"><span class="tiny">{{ label }}</span><span class="tiny mono">{{ v }}%</span></div>
+<div class="bar" style="margin-top:4px"><div class="{{ 'bg-grn' if v > 80 else 'bg-amb' if v > 60 else 'bg-red' }}" style="width:{{ v }}%"></div></div></div>
+{%- endmacro %}
+
+{% macro tile(n, label, color=None, href=None) -%}
+{% if href %}<a href="{{ href }}" class="card clickrow{{ ' bl-' ~ color if color }}">{% else %}<div class="card{{ ' bl-' ~ color if color }}">{% endif %}
+<div class="stat{{ ' c-' ~ color if color }}">{{ n }}</div><div class="statlbl">{{ label }}</div>
+{% if href %}</a>{% else %}</div>{% endif %}
+{%- endmacro %}
+
+{% macro feed_row(e, show_booth=True) -%}
+{% set icon = L.FEED_ICON.get(e.kind, L.FEED_ICON['info']) %}
+<div class="feed"><span class="tm mono">{{ e.created_at|when }}</span>
+<span class="c-{{ icon[1] }}" style="width:14px;flex:none">{{ icon[0] }}</span>
+<div>{% if show_booth and e.booth %}<a class="med link" href="/booths/{{ e.booth.id }}">Booth {{ e.booth.number }}</a> · {% endif %}{{ e.action }}
+<div class="tiny muted">{{ e.actor.name if e.actor else 'System' }}</div></div></div>
+{%- endmacro %}
+
+{% macro pager(page, base) -%}
+{% if page.pages > 1 %}
+{% set sep = '&' if '?' in base else '?' %}
+<div class="pager">
+{% if page.page > 1 %}<a class="chip" href="{{ base }}{{ sep }}page={{ page.page - 1 }}">← Prev</a>{% endif %}
+<span class="muted">Page {{ page.page }} of {{ page.pages }} · {{ page.total }} total</span>
+{% if page.page < page.pages %}<a class="chip" href="{{ base }}{{ sep }}page={{ page.page + 1 }}">Next →</a>{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro task_table(tasks, show_booth=True) -%}
+<div class="card flush"><table><thead><tr><th>Task</th>{% if show_booth %}<th>Booth</th>{% endif %}<th>Assigned to</th><th>Priority</th><th>Due</th><th>Status</th></tr></thead><tbody>
+{% for t in tasks %}
+<tr class="clickrow" onclick="location.href='/tasks/{{ t.id }}'"><td class="med"><a href="/tasks/{{ t.id }}">#{{ t.id }} {{ t.title }}</a></td>
+{% if show_booth %}<td class="mono">{{ t.booth.number }}</td>{% endif %}
+<td class="muted">{{ t.assignee.name if t.assignee else '—' }}</td><td>{{ priority(t.priority) }}</td>
+<td class="tiny muted">{{ t.due_at|when }}</td><td>{{ task_status(t) }}</td></tr>
+{% else %}<tr><td colspan="6" class="empty">No tasks here.</td></tr>{% endfor %}
+</tbody></table></div>
+{%- endmacro %}
+
+{% macro issue_card(i, actions=True) -%}
+{% set st = L.ISSUE_STATUS[i.status.value] %}
+<div class="card bl-{{ st[0] }}" style="margin-bottom:11px">
+<div class="row between"><div><a class="bold" href="/issues/{{ i.id }}">Issue #{{ i.id }}</a>
+<span class="tiny muted">Booth {{ i.booth.number }} · {{ L.ISSUE_KIND[i.kind.value] }}</span></div>
+<div class="row" style="gap:6px">{{ priority(i.priority) }}{{ issue_status(i) }}</div></div>
+<div style="margin:9px 0 8px;white-space:pre-wrap">“{{ i.text }}”</div>
+<div class="tiny muted">Reported by {{ i.reported_by.name if i.reported_by else 'unknown' }} · {{ i.created_at|when }}
+{% if i.attachment %} · 📷 photo{% endif %}{% if i.voice %} · 🎙 voice note{% endif %}{% if i.blocking_task_id %} · blocking task #{{ i.blocking_task_id }}{% endif %}</div>
+{% if actions and i.is_open and can(user, 'resolve_issue') %}
+<div class="row mt">
+{% if i.status.value == 'open' %}<form class="inline" method="post" action="/issues/{{ i.id }}/ack">{{ csrf() }}<button class="chip">Acknowledge</button></form>{% endif %}
+<a class="chip" href="/tasks/new?issue={{ i.id }}">Create task</a>
+<a class="chip" href="/issues/{{ i.id }}#ask">Ask for info</a>
+<a class="chip" href="/issues/{{ i.id }}#close">Resolve</a>
+</div>
+{% endif %}
+</div>
+{%- endmacro %}

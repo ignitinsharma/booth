@@ -1,0 +1,20 @@
+{% extends "worker/_app.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Me{% endblock %}
+{% block content %}
+<div class="m-title mb">My activity</div>
+<div class="wcard"><div class="row" style="gap:12px">
+<div style="width:46px;height:46px;border-radius:50%;background:var(--goldsoft);color:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:700">{{ user.initials }}</div>
+<div><div class="bold">{{ user.name }}</div><div class="tiny muted">{{ booth_label(user.booth_numbers) }} · {{ user.phone }}</div></div></div></div>
+<div class="wcard"><div class="row between">
+<div><div class="stat" style="font-size:20px">{{ user.booths|length }}</div><div class="statlbl">Booths</div></div>
+<div><div class="stat" style="font-size:20px">{{ task_total }}</div><div class="statlbl">Tasks</div></div>
+<div><div class="stat c-grn" style="font-size:20px">{{ task_done }}</div><div class="statlbl">Completed</div></div>
+<div><div class="stat" style="font-size:20px">{{ issues }}</div><div class="statlbl">Issues</div></div></div></div>
+<div class="wcard"><div class="lbl">Today</div>
+{% if today %}<div class="tl">{% for e in today %}<div class="tlrow"><div class="row" style="gap:8px"><span class="mono tiny muted">{{ e.created_at|clock }}</span><span style="font-size:13px">{{ e.action }}</span></div></div>{% endfor %}</div>
+{% else %}<div class="tiny muted">Nothing recorded yet today.</div>{% endif %}</div>
+<div class="wcard" style="background:var(--wash)"><div class="row between"><span class="tiny">Offline queue</span><span data-queue-count class="pill p-grn">Nothing waiting</span></div>
+<div class="tiny muted" style="margin-top:6px">Anything recorded without signal is saved on the phone and sent automatically when the network returns.</div></div>
+<div class="row mt"><a class="btn ghost" href="/account/password">Change password</a>
+<form class="inline" method="post" action="/logout">{{ m.csrf() }}<button class="btn ghost">Sign out</button></form></div>
+{% endblock %}

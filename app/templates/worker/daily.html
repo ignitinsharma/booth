@@ -1,0 +1,21 @@
+{% extends "worker/_app.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Daily update{% endblock %}
+{% block content %}
+<a class="tiny link" href="/m">← Home</a>
+<div class="m-title mt">Daily update</div><div class="tiny muted mb">{{ long_date() }}</div>
+{% include "worker/_switch.html" %}
+{% if not booth %}{% include "worker/_nobooth.html" %}{% else %}
+<form method="post" action="/m/daily" data-offline>{{ m.csrf() }}<input type="hidden" name="booth_id" value="{{ booth.id }}">
+{% if existing %}<div class="wcard bl-grn tiny">Already submitted today — you can edit and save again.</div>{% endif %}
+<div class="wcard"><div class="lbl">Booth {{ booth.number }}</div>
+<div class="row between"><span class="tiny muted">Tasks completed in the last 24h</span><span class="bold">{{ done_today }}</span></div>
+<div class="field" style="margin:10px 0 0"><label>Households visited</label><input type="number" name="households_visited" min="0" inputmode="numeric" value="{{ existing.households_visited if existing else 0 }}"></div></div>
+<div class="wcard"><div class="lbl">What did you do today?</div><textarea class="ta" name="summary" placeholder="Short is fine">{{ existing.summary if existing else '' }}</textarea></div>
+<div class="wcard"><div class="lbl">Any problem today?</div><div class="opts">
+<label><input type="radio" name="has_problem" value="no" {{ 'checked' if not (existing and existing.has_problem) }}><span>No</span></label>
+<label><input type="radio" name="has_problem" value="yes" {{ 'checked' if existing and existing.has_problem }}><span>Yes — I'll report it next</span></label></div></div>
+<button class="bigbtn">{{ 'Save' if existing else 'Submit' }} for Booth {{ booth.number }}</button>
+</form>
+{% if user.booths|length > 1 %}<div class="tiny muted" style="text-align:center;margin-top:9px">One update per booth. {{ remaining }} still to go today.</div>{% endif %}
+{% endif %}
+{% endblock %}

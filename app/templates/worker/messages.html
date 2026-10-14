@@ -1,0 +1,13 @@
+{% extends "worker/_app.html" %}
+{% block title %}Messages{% endblock %}
+{% block content %}
+<div class="m-title mb">Messages</div>
+<div class="wcard" style="padding:0;overflow:hidden">
+{% for t in threads %}
+<a class="clickrow" style="display:block;padding:12px 13px;border-bottom:1px solid var(--line2)" href="/m/messages/{{ t.thread.id }}">
+<div class="row between"><span style="font-weight:{{ 700 if t.unread else 500 }}">{{ t.title }}</span><span class="tiny muted">{{ t.thread.last_message_at|when if t.thread.last_message_at else '' }}</span></div>
+<div class="tiny muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{% if t.last %}{{ 'You' if t.last.sender_id == user.id else (t.last.sender.first_name if t.last.sender else '') }}: {{ t.last.body }}{% else %}{{ t.subtitle }}{% endif %}</div>
+{% if t.unread %}<span class="pill p-red" style="margin-top:5px">{{ t.unread }} new</span>{% endif %}</a>
+{% else %}<div class="empty">No conversations yet.</div>{% endfor %}
+</div>
+{% endblock %}

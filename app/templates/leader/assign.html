@@ -1,0 +1,26 @@
+{% extends "leader/_shell.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Assign to booths{% endblock %}
+{% block content %}
+<div class="pagehead"><div><div class="h1">Assign to booths</div><div class="sub">Pick a person, then tick every booth they cover</div></div></div>
+<form method="post" action="/assign" class="card" style="max-width:720px">{{ m.csrf() }}
+<div class="field"><label for="asn-person">Person</label><select id="asn-person" name="person_id">
+<option value="">— new person —</option>
+{% for p in people %}<option value="{{ p.id }}" {{ 'selected' if p.id == person_id }}>{{ p.name }} ({{ p.phone }})</option>{% endfor %}
+</select></div>
+<div id="asn-new" class="grid g2">
+<div class="field"><label>New person's name</label><input name="new_name" placeholder="Harpreet Singh"></div>
+<div class="field"><label>Phone</label><input name="new_phone" type="tel" placeholder="98xxxxxxxx"></div>
+</div>
+<div class="field"><label>Booths covered <span id="asn-count" class="muted"></span></label>
+<div class="boothgrid opts">
+{% for b in booths %}<label class="{{ 'uncov' if b.id not in covered }}" title="{{ b.village }}{{ ' — nobody assigned' if b.id not in covered }}"><input type="checkbox" name="booth_ids" value="{{ b.id }}" data-number="{{ b.number }}" {{ 'checked' if b.id in selected }}><span class="chip">{{ b.number }}</span></label>{% endfor %}
+</div>
+<div class="row" style="margin-top:8px;gap:6px"><button type="button" class="chip" id="asn-uncovered">Select all uncovered</button><button type="button" class="chip" id="asn-clear">Clear</button>
+<span class="tiny muted">Dashed = nobody assigned yet</span></div></div>
+<div class="field"><label>Make point of contact for</label><select name="contact">
+<option value="none">No change</option><option value="first">The first booth selected</option><option value="all">All selected booths</option></select></div>
+<div class="tiny muted mb">The booths appear on their phone immediately, each with its own task list and daily update.</div>
+<div class="row" style="justify-content:flex-end"><a class="btn ghost" href="javascript:history.back()">Cancel</a><button class="btn">Save assignment</button></div>
+</form>
+<script type="application/json" id="person-booths">{{ person_booths_json|safe }}</script>
+{% endblock %}

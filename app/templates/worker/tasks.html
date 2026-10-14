@@ -1,0 +1,14 @@
+{% extends "worker/_app.html" %}{% import "_macros.html" as m with context %}
+{% block title %}My tasks{% endblock %}
+{% block content %}
+<div class="m-title mb">My tasks</div>
+{% include "worker/_switch.html" %}
+{% if not booth %}{% include "worker/_nobooth.html" %}{% else %}
+<div class="lbl">Booth {{ booth.number }}</div>
+{% for t in tasks %}{% set ds = t.display_status %}
+<a class="wcard" style="display:block;border-left:3px solid var(--{{ 'grn' if ds == 'done' else L.PRIORITY[t.priority.value][0] if ds != 'overdue' else 'red' }})" href="/m/tasks/{{ t.id }}">
+<div class="row between">{{ m.task_status(t) if ds in ('done','overdue') else m.priority(t.priority) }}<span class="tiny muted">{{ t.due_at|when }}</span></div>
+<div class="med" style="margin:7px 0 3px">{{ t.title }}</div><div class="tiny muted">Task #{{ t.id }}{{ ' · in progress' if t.status.value == 'progress' }}</div></a>
+{% else %}<div class="wcard muted">No tasks at this booth right now.</div>{% endfor %}
+{% endif %}
+{% endblock %}

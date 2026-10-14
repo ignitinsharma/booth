@@ -1,0 +1,97 @@
+"""JSON API (v1) for a future native app or integrations. Uses the same session login and scoping rules.
+Interactive docs at /api/docs when DEBUG=1."""
+from datetime import datetime
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from ..db import get_db
+from ..models import Issue, IssueStatus, Task, TaskStatus, User
+from ..security import login_required
+from ..services import scope, stats
+
+router = APIRouter(prefix="/api/v1", tags=["api"])
+
+
+class MeOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    role: str
+    booths: list[int]
+
+
+class BoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    electors: int
+    constituency: str
+    people: list[str]
+    score: int
+    status: str
+    pending_tasks: int
+    overdue_tasks: int
+    open_issues: int
+    last_activity: datetime | None
+
+
+class TaskOut(BaseModel):
+    id: int
+    title: str
+    booth: int
+    assignee: str | None
+    priority: str
+    status: str
+    due_at: datetime | None
+
+
+class IssueOut(BaseModel):
+    id: int
+    booth: int
+    kind: str
+    priority: str
+    status: str
+    text: str
+    reported_by: str | None
+    created_at: datetime
+
+
+@router.get("/me", response_model=MeOut)
+def me(user: User = Depends(login_required)):
+    return MeOut(id=user.id, name=user.name, phone=user.phone, role=user.role.value, booths=user.booth_numbers)
+
+
+@router.get("/booths", response_model=list[BoothOut])
+def booths(user: User = Depends(login_required), db: Session = Depends(get_db)):
+    st = stats.compute(db, scope.booths(db, user))
+    return [BoothOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, electors=s.booth.electors,
+                     constituency=s.booth.constituency.name, people=[p.name for p in s.people], score=s.score,
+                     status=s.status, pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues,
+                     last_activity=s.last_activity) for s in st.values()]
+
+
+@router.get("/tasks", response_model=list[TaskOut])
+def tasks(status: TaskStatus | None = None, user: User = Depends(login_required), db: Session = Depends(get_db)):
+    q = select(Task).where(Task.booth_id.in_(scope.booth_ids(user)))
+    if not user.is_staff:
+        q = q.where(Task.assignee_id == user.id)
+    if status:
+        q = q.where(Task.status == status)
+    q = q.options(selectinload(Task.booth), selectinload(Task.assignee)).order_by(Task.due_at).limit(500)
+    return [TaskOut(id=t.id, title=t.title, booth=t.booth.number, assignee=t.assignee.name if t.assignee else None,
+                    priority=t.priority.value, status=t.display_status, due_at=t.due_at) for t in db.scalars(q)]
+
+
+@router.get("/issues", response_model=list[IssueOut])
+def issues(status: IssueStatus | None = None, user: User = Depends(login_required), db: Session = Depends(get_db)):
+    q = select(Issue).where(Issue.booth_id.in_(scope.booth_ids(user)))
+    if status:
+        q = q.where(Issue.status == status)
+    q = q.options(selectinload(Issue.booth), selectinload(Issue.reported_by)).order_by(
+        Issue.created_at.desc()).limit(500)
+    return [IssueOut(id=i.id, booth=i.booth.number, kind=i.kind.value, priority=i.priority.value,
+                     status=i.status.value, text=i.text, reported_by=i.reported_by.name if i.reported_by else None,
+                     created_at=i.created_at) for i in db.scalars(q)]

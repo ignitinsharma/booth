@@ -1,0 +1,3 @@
+{% if user.booths|length > 1 and booth %}
+<div class="row mb" style="gap:6px">{% for b in user.booths %}<a class="chip {{ 'on' if b.id == booth.id }}" style="flex:1;justify-content:center" href="?booth={{ b.id }}">Booth {{ b.number }}</a>{% endfor %}</div>
+{% endif %}

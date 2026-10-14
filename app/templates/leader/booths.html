@@ -1,0 +1,20 @@
+{% extends "leader/_shell.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Booths{% endblock %}
+{% block content %}
+<div class="pagehead"><div><div class="h1">Booths</div><div class="sub">{{ rows|length }} of {{ total }} shown</div></div>
+<div class="row">{% if can(user,'import_data') %}<a class="btn ghost" href="/admin/import">⇪ Import CSV</a>{% endif %}
+{% if can(user,'assign_people') %}<a class="btn" href="/assign">+ Assign person</a>{% endif %}</div></div>
+<form class="mb"><input type="hidden" name="filter" value="{{ filter }}"><input class="search" name="q" value="{{ q }}" placeholder="Search booth number, village or person…"></form>
+<div class="chips">{% for f in filters %}<a class="chip {{ 'on' if f == filter }}" href="/booths?filter={{ f }}{{ '&q=' ~ q|urlencode if q }}">{{ f }}</a>{% endfor %}</div>
+<div class="grid g3" style="margin-top:14px">
+{% for s in rows %}{% set c = L.HEALTH[s.status][0] %}
+<a class="boothcard" style="border-left-color:var(--{{ c }})" href="/booths/{{ s.booth.id }}">
+<div class="row between"><div class="bold">Booth {{ s.booth.number }}</div>{{ m.health(s.status) }}</div>
+<div class="tiny muted" style="margin:2px 0 8px">{{ s.booth.village }} · {{ s.booth.electors }} electors</div>
+{% if s.people %}<div class="tiny">{{ s.people|map(attribute='first_name')|join(', ') }}</div>
+{% else %}<div class="tiny c-red med">Nobody assigned</div>{% endif %}
+<div class="tiny muted">{{ plural(s.pending,'task') }} open · {{ plural(s.open_issues,'issue') }} · score {{ s.score }}</div>
+</a>
+{% else %}<div class="card muted">No booths match that filter.</div>{% endfor %}
+</div>
+{% endblock %}

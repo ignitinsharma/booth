@@ -1,0 +1,12 @@
+{% extends "worker/_app.html" %}{% import "_macros.html" as m with context %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<a class="tiny link" href="/m/messages">← Messages</a>
+<div class="bold mt">{{ title }}</div><div class="tiny muted">{{ subtitle }}</div>
+<div class="bubbles">
+{% for msg in msgs %}<div class="bubble {{ 'mine' if msg.sender_id == user.id }}">{% if msg.sender_id != user.id %}<div class="who">{{ msg.sender.name if msg.sender else '' }}</div>{% endif %}{{ msg.body }}<div class="tm">{{ msg.created_at|when }}</div></div>
+{% else %}<div class="empty">No messages yet. Say hello.</div>{% endfor %}
+</div>
+<form method="post" action="/m/messages/{{ thread.id }}" class="row" data-offline>{{ m.csrf() }}<input class="search" style="flex:1" name="body" placeholder="Type a message…" required autocomplete="off"><button class="btn">Send</button></form>
+<a class="chip mt" href="/m/report">⚑ Turn this into an issue report</a>
+{% endblock %}

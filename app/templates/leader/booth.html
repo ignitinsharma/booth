@@ -1,0 +1,48 @@
+{% extends "leader/_shell.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Booth {{ booth.number }}{% endblock %}
+{% block content %}
+<div class="tiny mb"><a class="link" href="/booths">← Booths</a></div>
+<div class="pagehead"><div><div class="h1">Booth {{ booth.number }} &nbsp;{{ m.health(s.status) }}</div>
+<div class="sub">{{ booth.village }} · {{ booth.constituency.name }} · {{ booth.electors }} electors ·
+{% if s.people %}{{ plural(s.people|length,'person','people') }} assigned{% else %}<span class="c-red">nobody assigned</span>{% endif %}</div></div>
+<div class="row"><a class="btn ghost" href="/messages/new?to=booth&booth={{ booth.id }}">Message team</a>
+{% if can(user,'create_task') %}<a class="btn" href="/tasks/new?booth={{ booth.id }}">Assign task</a>{% endif %}</div></div>
+<div class="tabs">{% for t in tabs %}<a class="{{ 'on' if t == tab }}" href="?tab={{ t }}">{{ t|capitalize }}</a>{% endfor %}</div>
+
+{% if tab == 'overview' %}
+<div class="grid g2" style="align-items:start"><div class="card"><div class="seclabel first">Booth summary</div>
+{{ m.kv('Village', booth.village) }}{{ m.kv('Polling location', booth.polling_location or '—') }}{{ m.kv('Electors', booth.electors) }}
+{{ m.kv('People assigned', s.people|length) }}{{ m.kv('Point of contact', booth.contact.name if booth.contact else '—') }}
+{{ m.kv('Open tasks', s.pending) }}{{ m.kv('Overdue tasks', s.overdue) }}{{ m.kv('Open issues', s.open_issues) }}
+{{ m.kv('Daily updates (7 days)', s.update_days ~ ' of 7') }}{{ m.kv('Last activity', s.last_activity|ago) }}
+</div><div class="card"><div class="seclabel first">Booth health score</div>
+<div class="row" style="align-items:baseline;gap:8px"><div class="stat">{{ s.score }}</div><span class="muted">/ 100</span></div>
+{% for k, v in s.components.items() %}{{ m.score_bar(component_labels[k], v) }}{% endfor %}
+<div class="tiny muted mt">Weights are configurable per campaign. The score is a prompt to look, not a verdict.</div>
+</div></div>
+
+{% elif tab == 'people' %}
+{% if booth.assignments %}
+<div class="card flush"><table><thead><tr><th>Person</th><th>Phone</th><th>Also covers</th><th>Status</th><th></th></tr></thead><tbody>
+{% for p in booth.people %}<tr class="clickrow" onclick="location.href='/people/{{ p.id }}'">
+<td class="med"><a href="/people/{{ p.id }}">{{ p.name }}</a>{% if booth.contact and booth.contact.id == p.id %} <span class="pill p-blu">contact</span>{% endif %}</td>
+<td class="mono tiny">{{ p.phone }}</td>
+<td class="muted tiny">{% set others = p.booth_numbers|reject('equalto', booth.number)|list %}{{ booth_label(others) if others else 'this booth only' }}</td>
+<td>{{ m.pill('grn','Active') if p.is_active else m.pill('gry','Inactive') }}</td><td class="muted">›</td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}
+<div class="card bl-red"><div class="med">Nobody is assigned to this booth</div><div class="tiny muted">{{ booth.electors }} electors with no one accountable for them.</div></div>
+{% endif %}
+{% if can(user,'assign_people') %}<a class="btn mt" href="/assign?booth={{ booth.id }}">+ Assign a person to this booth</a>{% endif %}
+
+{% elif tab == 'tasks' %}
+{{ m.task_table(tasks, False) }}
+{% if can(user,'create_task') %}<a class="btn ghost mt" href="/tasks/new?booth={{ booth.id }}">+ Create task</a>{% endif %}
+
+{% elif tab == 'issues' %}
+{% for i in issues %}{{ m.issue_card(i) }}{% else %}<div class="card empty">No issues reported for this booth.</div>{% endfor %}
+
+{% else %}
+<div class="card">{% for e in feed %}{{ m.feed_row(e, False) }}{% else %}<div class="empty">No activity yet.</div>{% endfor %}</div>
+{% endif %}
+{% endblock %}
