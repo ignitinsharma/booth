@@ -13,7 +13,7 @@ from ..models import Issue, IssueStatus, Task, TaskStatus, User
 from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, staff_required
 from ..services import scope, stats
 from ..web import nav_counts
-from .auth import attempt_login
+from .auth import attempt_login, change_password
 
 router = APIRouter(prefix="/api/v1", tags=["api"])
 
@@ -32,6 +32,12 @@ class NavCountsOut(BaseModel):
     tasks: int     # overdue
     issues: int    # open
     messages: int  # unread
+
+
+class PasswordIn(BaseModel):
+    current: str
+    new: str
+    confirm: str
 
 
 class LoginIn(BaseModel):
@@ -98,6 +104,15 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
 @router.post("/auth/logout", status_code=204)
 def logout(request: Request):
     logout_user(request)
+    return Response(status_code=204)
+
+
+@router.post("/account/password", status_code=204)
+def account_password(body: PasswordIn, request: Request, user: User = Depends(login_required),
+                     db: Session = Depends(get_db)):
+    error = change_password(request, db, user, body.current, body.new, body.confirm)
+    if error:
+        raise HTTPException(400, error)
     return Response(status_code=204)
 
 

@@ -78,3 +78,23 @@ def test_nav_counts(leader, field, db):
     me = db.scalar(select(User).where(User.phone == LEADER))
     assert leader.get("/api/v1/nav-counts").json() == nav_counts(db, me)
     assert field.get("/api/v1/nav-counts").status_code == 403
+
+
+def test_change_password(db):
+    c = json_client()
+    assert api_login(c, FIELD2).status_code == 200
+
+    def change(current, new, confirm):
+        return c.post("/api/v1/account/password", json={"current": current, "new": new, "confirm": confirm},
+                      headers={"X-CSRF-Token": c.csrf})
+
+    assert change("wrong", "newpass123", "newpass123").json()["detail"] == "Current password is wrong."
+    assert change("demo1234", "short", "short").status_code == 400
+    assert change("demo1234", "newpass123", "different1").json()["detail"] == "The two new passwords do not match."
+    try:
+        assert change("demo1234", "newpass123", "newpass123").status_code == 204
+        assert c.get("/api/v1/me").status_code == 200  # still signed in
+        assert api_login(json_client(), FIELD2).status_code == 400  # old password gone
+        assert api_login(json_client(), FIELD2, "newpass123").status_code == 200
+    finally:
+        assert change("newpass123", "demo1234", "demo1234").status_code == 204  # restore the seed password

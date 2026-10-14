@@ -75,21 +75,27 @@ def password_page(request: Request, user: User = Depends(login_required)):
     return render(request, "auth/password.html")
 
 
-@router.post("/account/password")
-def change_password(request: Request, current: str = Form(...), new: str = Form(...), confirm: str = Form(...),
-                    user: User = Depends(login_required), db: Session = Depends(get_db)):
-    error = None
+def change_password(request: Request, db: Session, user: User, current: str, new: str, confirm: str) -> str:
+    """Change the user's own password and keep them signed in. Returns "" on success, else the error message.
+    Shared by the HTML form and the JSON API."""
     if not verify_password(current, user.password_hash):
-        error = "Current password is wrong."
-    elif len(new) < 8:
-        error = "New password must be at least 8 characters."
-    elif new != confirm:
-        error = "The two new passwords do not match."
-    if error:
-        return render(request, "auth/password.html", {"error": error}, 400)
+        return "Current password is wrong."
+    if len(new) < 8:
+        return "New password must be at least 8 characters."
+    if new != confirm:
+        return "The two new passwords do not match."
     user.password_hash = hash_password(new)
     audit.log(db, user, "Changed own password", kind="admin")
     db.commit()
     login_user(request, user)  # refresh session fingerprint
+    return ""
+
+
+@router.post("/account/password")
+def change_password_form(request: Request, current: str = Form(...), new: str = Form(...), confirm: str = Form(...),
+                         user: User = Depends(login_required), db: Session = Depends(get_db)):
+    error = change_password(request, db, user, current, new, confirm)
+    if error:
+        return render(request, "auth/password.html", {"error": error}, 400)
     flash(request, "Password changed")
     return redirect(home_for(user))
