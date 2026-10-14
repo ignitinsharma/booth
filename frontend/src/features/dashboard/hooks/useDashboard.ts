@@ -2,16 +2,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMe } from "@/features/auth";
 import { plural } from "@/lib/format";
+import { HEALTH, type Health } from "@/lib/health";
 import { dashboardApi } from "../api";
-import type { AttentionBooth, Health } from "../types";
-
-export const HEALTH_COLOR: Record<Health, string> = {
-  good: "var(--color-data-green)",
-  attention: "var(--color-data-orange)",
-  critical: "var(--color-data-red)",
-};
-
-const HEALTH_LABEL: Record<Health, string> = { good: "Good", attention: "Attention", critical: "Critical" };
+import type { AttentionBooth } from "../types";
 
 function attentionDetail(b: AttentionBooth) {
   return [
@@ -45,14 +38,14 @@ export function useDashboard() {
     health: data && {
       total: data.booths,
       uncovered: data.uncovered,
-      segments: (Object.keys(HEALTH_LABEL) as Health[]).map((h) => ({
-        label: HEALTH_LABEL[h],
+      segments: (Object.keys(HEALTH) as Health[]).map((h) => ({
+        label: HEALTH[h].label,
         value: data.health[h],
-        color: HEALTH_COLOR[h],
-        href: `/booths?filter=${HEALTH_LABEL[h]}`,
+        color: HEALTH[h].color,
+        href: `/booths?filter=${HEALTH[h].label}`,
       })),
     },
-    attention: data?.attention.map((b) => ({ ...b, detail: attentionDetail(b), color: HEALTH_COLOR[b.status] })) ?? [],
+    attention: data?.attention.map((b) => ({ ...b, detail: attentionDetail(b), color: HEALTH[b.status].color })) ?? [],
     issues: data?.issues,
     feed: data?.feed ?? [],
   };

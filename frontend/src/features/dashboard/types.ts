@@ -1,5 +1,5 @@
 /** GET /api/v1/dashboard (DashboardOut in app/routers/api.py) */
-export type Health = "good" | "attention" | "critical";
+import type { Health } from "@/lib/health";
 
 export type AttentionBooth = {
   id: number;

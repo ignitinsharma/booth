@@ -128,6 +128,7 @@ class BoothOut(BaseModel):
     overdue_tasks: int
     open_issues: int
     last_activity: datetime | None
+    last_active: str  # "2 hr ago", "never"
 
 
 class TaskOut(BaseModel):
@@ -230,7 +231,7 @@ def booths(user: User = Depends(login_required), db: Session = Depends(get_db)):
     return [BoothOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, electors=s.booth.electors,
                      constituency=s.booth.constituency.name, people=[p.name for p in s.people], score=s.score,
                      status=s.status, pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues,
-                     last_activity=s.last_activity) for s in st.values()]
+                     last_activity=s.last_activity, last_active=ago(s.last_activity)) for s in st.values()]
 
 
 @router.get("/tasks", response_model=list[TaskOut])

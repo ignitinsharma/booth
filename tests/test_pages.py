@@ -51,6 +51,7 @@ def test_csv_exports(leader):
 
 def test_api(leader, field):
     assert leader.get("/api/v1/me").json()["role"] == "leader"
-    assert len(leader.get("/api/v1/booths").json()) == 24
+    booths = leader.get("/api/v1/booths").json()
+    assert len(booths) == 24 and all(b["last_active"] for b in booths)
     assert {b["number"] for b in field.get("/api/v1/booths").json()} == {14, 15}
     assert field.get("/api/v1/tasks").status_code == 200

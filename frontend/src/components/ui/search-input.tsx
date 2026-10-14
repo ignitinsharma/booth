@@ -23,7 +23,7 @@ export function SearchInput({ action, placeholder, name = "q", defaultValue, aut
       className={cn(
         "relative",
         expandable &&
-          "w-full transition-[width] duration-300 ease-out sm:w-72 sm:focus-within:w-full sm:has-[input:not(:placeholder-shown)]:w-full",
+          "w-full transition-[flex-grow] duration-500 ease-in-out motion-reduce:transition-none sm:w-auto sm:grow-0 sm:basis-72 sm:focus-within:grow sm:has-[input:not(:placeholder-shown)]:grow",
         className
       )}
     >
