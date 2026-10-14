@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import AuditLog, Booth, Issue, IssueStatus, Priority, User
+from ..models import Booth, Issue, User
 from ..security import staff_required
-from ..services import audit, scope, stats
-from ..timeutil import day_start_utc, local_today, timedelta, utcnow
+from ..services import dashboard as dashboard_service
+from ..services import scope
 from ..web import render
 
 router = APIRouter()
@@ -14,32 +14,7 @@ router = APIRouter()
 
 @router.get("/dashboard")
 def dashboard(request: Request, user: User = Depends(staff_required), db: Session = Depends(get_db)):
-    booths = scope.booths(db, user)
-    st = stats.compute(db, booths)
-    counts = {"good": 0, "attention": 0, "critical": 0}
-    for s in st.values():
-        counts[s.status] += 1
-    uncovered = sum(1 for s in st.values() if not s.covered)
-    attention = sorted((s for s in st.values() if s.status != "good"), key=lambda s: s.score)[:6]
-
-    ids = scope.booth_ids(user)
-    open_states = (IssueStatus.open, IssueStatus.ack)
-    issue_q = select(func.count()).select_from(Issue).where(Issue.booth_id.in_(ids))
-    issues = {
-        "urgent": db.scalar(issue_q.where(Issue.status.in_(open_states), Issue.priority == Priority.urgent)),
-        "open": db.scalar(issue_q.where(Issue.status.in_(open_states))),
-        "resolved": db.scalar(issue_q.where(Issue.status == IssueStatus.resolved,
-                                            Issue.resolved_at >= utcnow() - timedelta(days=7))),
-    }
-    people = db.scalar(select(func.count()).select_from(scope.people_query(user).subquery()))
-    today_start = day_start_utc(local_today())
-    activities_today = db.scalar(select(func.count()).select_from(
-        audit.visible(user).where(AuditLog.created_at >= today_start).subquery()))
-    feed = list(db.scalars(audit.visible(user).limit(12)))
-    return render(request, "leader/dashboard.html", {
-        "booth_count": len(booths), "people_count": people, "activities_today": activities_today,
-        "counts": counts, "uncovered": uncovered, "attention": attention, "issues": issues, "feed": feed,
-    })
+    return render(request, "leader/dashboard.html", dashboard_service.summary(db, user))
 
 
 @router.get("/search")

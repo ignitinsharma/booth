@@ -1,9 +1,12 @@
-export const fadeUp = {
-  initial: { opacity: 0, y: 12 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
-} as const;
+import type { Variants } from "motion/react";
 
-export const stagger = {
-  animate: { transition: { staggerChildren: 0.06 } },
-} as const;
+/** Use on a container with initial="hidden" animate="show"; its children use `fadeUp`. */
+export const stagger: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.06 } },
+};
+
+export const fadeUp: Variants = {
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] } },
+};

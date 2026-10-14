@@ -98,3 +98,17 @@ def test_change_password(db):
         assert api_login(json_client(), FIELD2, "newpass123").status_code == 200
     finally:
         assert change("newpass123", "demo1234", "demo1234").status_code == 204  # restore the seed password
+
+
+def test_dashboard(leader, field, db):
+    from app.services import dashboard
+    me = db.scalar(select(User).where(User.phone == LEADER))
+    expected = dashboard.summary(db, me)
+    d = leader.get("/api/v1/dashboard").json()
+    assert d["booths"] == expected["booth_count"] == 24
+    assert d["health"] == expected["counts"] and sum(d["health"].values()) == 24
+    assert d["issues"] == expected["issues"]
+    assert [a["number"] for a in d["attention"]] == [s.booth.number for s in expected["attention"]]
+    assert len(d["feed"]) == len(expected["feed"]) and d["feed"][0]["when"]
+    assert d["greeting"].startswith("Good")
+    assert field.get("/api/v1/dashboard").status_code == 403

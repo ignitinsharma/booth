@@ -11,7 +11,9 @@ from ..config import settings
 from ..db import get_db
 from ..models import Issue, IssueStatus, Task, TaskStatus, User
 from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, staff_required
+from ..services import dashboard as dashboard_service
 from ..services import scope, stats
+from ..timeutil import ago, greeting, long_date, when
 from ..web import nav_counts
 from .auth import attempt_login, change_password
 
@@ -32,6 +34,41 @@ class NavCountsOut(BaseModel):
     tasks: int     # overdue
     issues: int    # open
     messages: int  # unread
+
+
+class AttentionOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    score: int
+    status: str  # attention | critical
+    covered: bool
+    open_issues: int
+    overdue: int
+    last_activity: str  # "2 hr ago", "never"
+
+
+class FeedOut(BaseModel):
+    id: int
+    kind: str  # task | issue | message | update | assign | admin | info
+    action: str
+    actor: str
+    booth_id: int | None
+    booth_number: int | None
+    when: str  # "Today 6:00 PM"
+
+
+class DashboardOut(BaseModel):
+    greeting: str
+    date: str
+    booths: int
+    people: int
+    activities_today: int
+    health: dict[str, int]  # good / attention / critical
+    uncovered: int
+    issues: dict[str, int]  # urgent / open / resolved (last 7 days)
+    attention: list[AttentionOut]
+    feed: list[FeedOut]
 
 
 class PasswordIn(BaseModel):
@@ -125,6 +162,20 @@ def me(user: User = Depends(login_required)):
 def nav_badges(user: User = Depends(staff_required), db: Session = Depends(get_db)):
     """Sidebar badges, the same numbers the old Jinja sidebar showed."""
     return nav_counts(db, user)
+
+
+@router.get("/dashboard", response_model=DashboardOut)
+def dashboard(user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    d = dashboard_service.summary(db, user)
+    return DashboardOut(
+        greeting=greeting(), date=long_date(), booths=d["booth_count"], people=d["people_count"],
+        activities_today=d["activities_today"], health=d["counts"], uncovered=d["uncovered"], issues=d["issues"],
+        attention=[AttentionOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, score=s.score,
+                                status=s.status, covered=s.covered, open_issues=s.open_issues, overdue=s.overdue,
+                                last_activity=ago(s.last_activity)) for s in d["attention"]],
+        feed=[FeedOut(id=e.id, kind=e.kind, action=e.action, actor=e.actor.name if e.actor else "System",
+                      booth_id=e.booth_id, booth_number=e.booth.number if e.booth else None, when=when(e.created_at))
+              for e in d["feed"]])
 
 
 @router.get("/booths", response_model=list[BoothOut])

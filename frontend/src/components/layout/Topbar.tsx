@@ -23,7 +23,7 @@ export function Topbar({ user, unreadMessages, openIssues, onLogout }: Props) {
   return (
     <header className="flex items-center gap-3 px-4 py-4 md:px-6">
       <Link href="/dashboard" className="flex items-center gap-3 rounded-pill">
-        <Image src="/icon.svg" alt="" width={40} height={40} className="rounded-item" />
+        <Image src="/icon.svg" alt="" width={40} height={40} className="rounded-item" loading="eager" />
         <div className="leading-tight">
           <div className="text-sm font-semibold text-ink">BoothOps</div>
           {user ? <div className="text-xs text-ink-muted">{user.campaign}</div> : <Skeleton className="mt-1 h-3 w-32" />}

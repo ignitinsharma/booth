@@ -13,7 +13,7 @@ export function LoginScreen() {
     <main className="app-backdrop flex min-h-dvh items-center justify-center p-4">
       <Card className="w-full max-w-sm gap-6 px-6 py-8">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Image src="/icon.svg" alt="" width={56} height={56} className="rounded-item" priority />
+          <Image src="/icon.svg" alt="" width={56} height={56} className="rounded-item" loading="eager" />
           <div>
             <h1 className="text-2xl font-medium tracking-tight text-ink">Sign in to BoothOps</h1>
             <p className="text-sm text-ink-muted">Field operations for your campaign</p>
