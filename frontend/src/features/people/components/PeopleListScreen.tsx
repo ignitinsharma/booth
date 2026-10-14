@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
-import { CloudOff, Search, UserPlus, UserX } from "lucide-react";
+import { CloudOff, UserPlus, UserX } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { PillTabs } from "@/components/ui/pill-tabs";
+import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePeopleList } from "../hooks/usePeopleList";
 import { PEOPLE_COLUMNS, PersonRow } from "./PersonRow";
@@ -29,18 +29,8 @@ export function PeopleListScreen() {
       />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <PillTabs label="Filter people" items={list.filters} value={list.filter} onChange={list.setFilter} />
-        <div className="relative lg:w-80">
-          <Search size={18} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-subtle" />
-          <Input
-            type="search"
-            value={list.query}
-            onChange={(e) => list.setQuery(e.target.value)}
-            placeholder="Name or phone"
-            aria-label="Search people"
-            className="bg-surface/70 pl-11"
-          />
-        </div>
+        <PillTabs className="lg:shrink-0" label="Filter people" items={list.filters} value={list.filter} onChange={list.setFilter} />
+        <SearchInput value={list.query} onChange={list.setQuery} placeholder="Name or phone" expandFrom="lg" />
       </div>
 
       {list.error ? (

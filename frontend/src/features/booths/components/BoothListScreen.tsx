@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { CloudOff, MapPinOff, Search, Upload, UserPlus } from "lucide-react";
+import { CloudOff, MapPinOff, Upload, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { PillTabs } from "@/components/ui/pill-tabs";
+import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useBoothList } from "../hooks/useBoothList";
@@ -37,18 +37,8 @@ export function BoothListScreen() {
       />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <PillTabs label="Filter booths" items={list.filters} value={list.filter} onChange={list.setFilter} />
-        <div className="relative lg:w-80">
-          <Search size={18} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-subtle" />
-          <Input
-            type="search"
-            value={list.query}
-            onChange={(e) => list.setQuery(e.target.value)}
-            placeholder="Booth number, village or person"
-            aria-label="Search booths"
-            className="bg-surface/70 pl-11"
-          />
-        </div>
+        <PillTabs className="lg:shrink-0" label="Filter booths" items={list.filters} value={list.filter} onChange={list.setFilter} />
+        <SearchInput value={list.query} onChange={list.setQuery} placeholder="Booth number, village or person" expandFrom="lg" />
       </div>
 
       {list.error ? (

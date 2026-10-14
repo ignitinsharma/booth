@@ -14,14 +14,15 @@ export function SearchScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Search" />
-      <SearchInput
-        key={s.q} // reset the box when the URL changes
-        action="/search"
-        defaultValue={s.q}
-        autoFocus
-        placeholder="Booth number, village, name, phone or issue #"
-        className="max-w-2xl"
-      />
+      <div className="flex">
+        <SearchInput
+          key={s.q} // reset the box when the URL changes
+          action="/search"
+          defaultValue={s.q}
+          autoFocus
+          placeholder="Booth number, village, name, phone or issue #"
+        />
+      </div>
 
       {!s.q ? (
         <EmptyState

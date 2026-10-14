@@ -1,42 +1,62 @@
+"use client";
 import Form from "next/form";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
+// Grows from 18rem into the free space while focused or holding text, shrinks back when empty.
+// flex-grow (not width) is animated so the whole 500ms is visible movement. Needs a flex-row parent.
+const EXPAND = {
+  sm: "sm:w-auto sm:grow-0 sm:basis-72 sm:focus-within:grow sm:has-[input:not(:placeholder-shown)]:grow",
+  lg: "lg:w-auto lg:grow-0 lg:basis-72 lg:focus-within:grow lg:has-[input:not(:placeholder-shown)]:grow",
+};
+
 type Props = {
-  action: string;
   placeholder: string;
-  name?: string;
+  /** Navigate mode: Enter goes to `action?q=…` (client-side). */
+  action?: string;
   defaultValue?: string;
+  /** Live mode: controlled, filters as you type. */
+  value?: string;
+  onChange?: (value: string) => void;
+  name?: string;
   autoFocus?: boolean;
-  /** Grows to fill the free space while focused or holding text; shrinks back when empty (sm and up). */
-  expandable?: boolean;
+  /** Screen size from which the box expands; below it the box is full width. */
+  expandFrom?: keyof typeof EXPAND;
   className?: string;
 };
 
-/** Pill search box with a leading icon. Submits as a GET form (?q=) with client-side navigation. */
-export function SearchInput({ action, placeholder, name = "q", defaultValue, autoFocus, expandable, className }: Props) {
-  return (
-    <Form
-      action={action}
-      role="search"
-      className={cn(
-        "relative",
-        expandable &&
-          "w-full transition-[flex-grow] duration-500 ease-in-out motion-reduce:transition-none sm:w-auto sm:grow-0 sm:basis-72 sm:focus-within:grow sm:has-[input:not(:placeholder-shown)]:grow",
-        className
-      )}
-    >
+/** The one search box used everywhere: pill, leading icon, smooth expand. */
+export function SearchInput({
+  placeholder, action, defaultValue, value, onChange, name = "q", autoFocus, expandFrom = "sm", className,
+}: Props) {
+  const classes = cn(
+    "relative w-full transition-[flex-grow] duration-500 ease-in-out motion-reduce:transition-none",
+    EXPAND[expandFrom],
+    className
+  );
+  const field = (
+    <>
       <Search size={18} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-subtle" />
       <Input
         name={name}
         type="search"
-        defaultValue={defaultValue}
+        {...(onChange ? { value, onChange: (e) => onChange(e.target.value) } : { defaultValue })}
         autoFocus={autoFocus}
         placeholder={placeholder}
         aria-label={placeholder}
         className="bg-surface/70 pl-11"
       />
+    </>
+  );
+
+  return action ? (
+    <Form action={action} role="search" className={classes}>
+      {field}
     </Form>
+  ) : (
+    <form role="search" className={classes} onSubmit={(e) => e.preventDefault()}>
+      {field}
+    </form>
   );
 }
