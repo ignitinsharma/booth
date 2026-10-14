@@ -1,4 +1,5 @@
 /** GET /api/v1/dashboard (DashboardOut in app/routers/api.py) */
+import type { ActivityItem } from "@/components/shared/ActivityList";
 import type { Health } from "@/lib/health";
 
 export type AttentionBooth = {
@@ -13,18 +14,6 @@ export type AttentionBooth = {
   last_activity: string;
 };
 
-export type FeedKind = "task" | "issue" | "message" | "update" | "assign" | "admin" | "info";
-
-export type FeedItem = {
-  id: number;
-  kind: FeedKind;
-  action: string;
-  actor: string;
-  booth_id: number | null;
-  booth_number: number | null;
-  when: string;
-};
-
 export type Dashboard = {
   greeting: string;
   date: string;
@@ -35,5 +24,5 @@ export type Dashboard = {
   uncovered: number;
   issues: { urgent: number; open: number; resolved: number };
   attention: AttentionBooth[];
-  feed: FeedItem[];
+  feed: ActivityItem[];
 };

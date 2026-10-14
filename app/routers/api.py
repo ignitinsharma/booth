@@ -1,4 +1,5 @@
-"""JSON API (v1) for the Next.js frontend (frontend/), a future native app or integrations. Uses the same session login and scoping rules.
+"""JSON API (v1) for the Next.js frontend (frontend/), a future native app or integrations.
+Uses the same session login and scoping rules.
 Interactive docs at /api/docs when DEBUG=1."""
 from datetime import datetime
 
@@ -9,9 +10,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..config import settings
 from ..db import get_db
-from ..models import Issue, IssueStatus, Task, TaskStatus, User
+from ..models import AuditLog, Issue, IssueStatus, Task, TaskStatus, User
 from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, staff_required
-from ..labels import booth_label
+from ..labels import ISSUE_KIND, booth_label
 from ..services import dashboard as dashboard_service
 from ..services import search as search_service
 from ..services import scope, stats
@@ -102,6 +103,63 @@ class SearchOut(BaseModel):
     booths: list[SearchBoothOut]
     people: list[SearchPersonOut]
     issues: list[SearchIssueOut]
+
+
+class ScorePartOut(BaseModel):
+    key: str
+    label: str
+    value: int   # 0-100
+    weight: int  # percent
+
+
+class BoothPersonOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    is_contact: bool
+    is_active: bool
+    other_booths: str  # "Booth 15", "this booth only"
+
+
+class BoothTaskOut(BaseModel):
+    id: int
+    title: str
+    assignee: str | None
+    priority: str
+    status: str  # pending | progress | done | overdue
+    due: str     # "Today 6:00 PM", "—"
+
+
+class BoothIssueOut(BaseModel):
+    id: int
+    kind: str
+    priority: str
+    status: str
+    text: str
+    reported_by: str
+    when: str
+
+
+class BoothDetailOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    constituency: str
+    electors: int
+    polling_location: str
+    contact: str | None
+    score: int
+    status: str
+    score_parts: list[ScorePartOut]
+    pending_tasks: int
+    overdue_tasks: int
+    open_issues: int
+    update_days: int  # days with a daily update in the last 7
+    last_active: str
+    people: list[BoothPersonOut]
+    tasks: list[BoothTaskOut]
+    issues: list[BoothIssueOut]
+    feed: list[FeedOut]
 
 
 class PasswordIn(BaseModel):
@@ -232,6 +290,39 @@ def booths(user: User = Depends(login_required), db: Session = Depends(get_db)):
                      constituency=s.booth.constituency.name, people=[p.name for p in s.people], score=s.score,
                      status=s.status, pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues,
                      last_activity=s.last_activity, last_active=ago(s.last_activity)) for s in st.values()]
+
+
+@router.get("/booths/{booth_id}", response_model=BoothDetailOut)
+def booth_detail(booth_id: int, user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    booth = scope.get_booth(db, user, booth_id)  # 404 outside the user's scope
+    s = stats.compute(db, [booth])[booth.id]
+    tasks = db.scalars(select(Task).where(Task.booth_id == booth.id).order_by(Task.status, Task.due_at)
+                       .options(selectinload(Task.assignee)))
+    issues = db.scalars(select(Issue).where(Issue.booth_id == booth.id).order_by(Issue.created_at.desc()).limit(50)
+                        .options(selectinload(Issue.reported_by)))
+    feed = db.scalars(select(AuditLog).where(AuditLog.booth_id == booth.id).order_by(AuditLog.created_at.desc())
+                      .limit(50).options(selectinload(AuditLog.actor)))
+    weights = settings.score_weights
+    return BoothDetailOut(
+        id=booth.id, number=booth.number, village=booth.village, constituency=booth.constituency.name,
+        electors=booth.electors, polling_location=booth.polling_location,
+        contact=booth.contact.name if booth.contact else None, score=s.score, status=s.status,
+        score_parts=[ScorePartOut(key=k, label=stats.COMPONENT_LABELS[k], value=v, weight=round(weights[k] * 100))
+                     for k, v in s.components.items()],
+        pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues, update_days=s.update_days,
+        last_active=ago(s.last_activity),
+        people=[BoothPersonOut(id=p.id, name=p.name, phone=p.phone, is_active=p.is_active,
+                               is_contact=bool(booth.contact and booth.contact.id == p.id),
+                               other_booths=booth_label([n for n in p.booth_numbers if n != booth.number])
+                               if len(p.booth_numbers) > 1 else "this booth only")
+                for p in booth.people],
+        tasks=[BoothTaskOut(id=t.id, title=t.title, assignee=t.assignee.name if t.assignee else None,
+                            priority=t.priority.value, status=t.display_status, due=when(t.due_at)) for t in tasks],
+        issues=[BoothIssueOut(id=i.id, kind=ISSUE_KIND[i.kind.value], priority=i.priority.value, status=i.status.value,
+                              text=i.text, reported_by=i.reported_by.name if i.reported_by else "Unknown",
+                              when=when(i.created_at)) for i in issues],
+        feed=[FeedOut(id=e.id, kind=e.kind, action=e.action, actor=e.actor.name if e.actor else "System",
+                      booth_id=e.booth_id, booth_number=booth.number, when=when(e.created_at)) for e in feed])
 
 
 @router.get("/tasks", response_model=list[TaskOut])

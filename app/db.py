@@ -26,7 +26,7 @@ def database_url() -> str:
         port=int(os.environ.get("AP_DB_PORT", "5432")),
         database=os.environ.get("AP_DB_NAME", "booth_db"),
         username=os.environ.get("AP_DB_USER", "ritu"),
-        password=os.environ.get("AP_DB_PASSWORD", ""),
+        password=os.environ.get("AP_DB_PASSWORD", ""),  # no default: set it in .env
     ).render_as_string(hide_password=False)  # URL.create escapes the '@' in the password
 
 

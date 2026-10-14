@@ -1,7 +1,7 @@
 """JSON auth API used by the Next.js frontend: CSRF token, login, logout, /me permissions."""
 from sqlalchemy import select
 
-from app.models import Booth, User
+from app.models import Booth, Task, User
 from tests.conftest import ADMIN, FIELD, FIELD2, LEADER, Client, app
 
 
@@ -132,3 +132,18 @@ def test_search(leader, field, db):
     assert search("   ") == {"q": "", "booths": [], "people": [], "issues": []}
     assert field.get("/api/v1/search", params={"q": "14"}).status_code == 403
     assert leader.get("/search", params={"q": "14"}).status_code == 200  # old page still works
+
+
+def test_booth_detail(leader, field, db):
+    from app.services import stats
+    b14 = db.scalar(select(Booth).where(Booth.number == 14))
+    d = leader.get(f"/api/v1/booths/{b14.id}").json()
+    s = stats.compute(db, [b14])[b14.id]
+    assert d["number"] == 14 and d["score"] == s.score and d["status"] == s.status
+    assert [p["key"] for p in d["score_parts"]] == list(s.components)
+    assert sum(p["weight"] for p in d["score_parts"]) == 100
+    assert {p["phone"] for p in d["people"]} == {p.phone for p in b14.people}
+    assert len(d["tasks"]) == len([t for t in db.scalars(select(Task).where(Task.booth_id == b14.id))])
+    assert all(i["status"] for i in d["issues"])
+    assert leader.get("/api/v1/booths/999999").status_code == 404
+    assert field.get(f"/api/v1/booths/{b14.id}").status_code == 403

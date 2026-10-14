@@ -2,15 +2,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { plural } from "@/lib/format";
+import { ISSUE_STATUS } from "@/lib/status";
 import { searchApi } from "../api";
-import type { IssueStatus } from "../types";
-
-const ISSUE_STATUS: Record<IssueStatus, { label: string; color: string }> = {
-  open: { label: "Open", color: "var(--color-data-red)" },
-  ack: { label: "Acknowledged", color: "var(--color-data-orange)" },
-  resolved: { label: "Resolved", color: "var(--color-data-green)" },
-  dismissed: { label: "Dismissed", color: "var(--color-ink-subtle)" },
-};
 
 export type ResultRow = {
   key: string;

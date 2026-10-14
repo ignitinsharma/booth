@@ -13,3 +13,5 @@ node_modules/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+# local planning notes, not shared
+TODO.md

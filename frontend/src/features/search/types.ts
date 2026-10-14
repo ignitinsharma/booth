@@ -1,5 +1,6 @@
+import type { IssueStatus } from "@/lib/status";
+
 /** GET /api/v1/search (SearchOut in app/routers/api.py) */
-export type IssueStatus = "open" | "ack" | "resolved" | "dismissed";
 
 export type SearchResults = {
   q: string;
