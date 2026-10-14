@@ -190,6 +190,8 @@ Base unit 4px. Card padding `p-5` (compact `p-4`). Gap between cards `gap-4`. Ga
 ```
 
 - Sidebar is an **icon rail** (no labels), vertical stack of 44px circular buttons; active = dark filled circle.
+  A toggle at the top expands it to icon + label rows with section headings and badge chips; the choice is
+  remembered per browser (`useStoredFlag`).
 - Content grid: `grid grid-cols-12 gap-4`. Desktop split ≈ `3 / 6 / 3`. Tablet: 2 cols. Mobile: 1 col, rail becomes bottom nav.
 - Cards are the only containers. No raw divs with backgrounds on the page.
 

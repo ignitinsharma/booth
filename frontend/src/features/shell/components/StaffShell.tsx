@@ -40,7 +40,14 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
           onLogout={shell.logout}
         />
       }
-      rail={<SidebarRail items={shell.railItems} adminItems={shell.railAdminItems} />}
+      rail={
+        <SidebarRail
+          items={shell.railItems}
+          adminItems={shell.railAdminItems}
+          expanded={shell.sidebarExpanded}
+          onToggle={shell.toggleSidebar}
+        />
+      }
       bottomNav={<BottomNav items={shell.bottomItems} moreItems={shell.bottomMoreItems} />}
     >
       {children}
