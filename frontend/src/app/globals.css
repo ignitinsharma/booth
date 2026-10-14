@@ -1,0 +1,144 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* BoothOps design tokens (DESIGN.md §2). Tune values here only. */
+@theme {
+  /* Surfaces */
+  --color-canvas: #f3f5f9;
+  --color-surface: #ffffff;
+  --color-surface-soft: #f8f9fc;
+  --color-hairline: #e8ebf1;
+
+  /* Text */
+  --color-ink: #0f172a;
+  --color-ink-muted: #64748b;
+  --color-ink-subtle: #94a3b8;
+
+  /* Brand / action */
+  --color-dark: #0f1419;
+  --color-dark-foreground: #ffffff;
+
+  /* Pastel card tints */
+  --color-tint-peach: #fdeee0;
+  --color-tint-sky: #e9f1fc;
+  --color-tint-lilac: #f6e8fa;
+  --color-tint-mint: #e8f7ee;
+
+  /* Data / status */
+  --color-data-orange: #ea8a2e;
+  --color-data-blue: #4f86f0;
+  --color-data-purple: #6b21c8;
+  --color-data-red: #e0524e;
+  --color-data-green: #3fae49;
+  --color-data-yellow: #f2c233;
+  --color-track: #e4e6eb;
+
+  /* Radius */
+  --radius-pill: 9999px;
+  --radius-card: 1.5rem;
+  --radius-item: 1rem;
+  --radius-shell: 1.75rem;
+
+  /* Shadows */
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.08);
+  --shadow-pop: 0 12px 32px -12px rgb(15 23 42 / 0.18);
+}
+
+/* shadcn theme variables, pointed at our tokens. No dark theme in this app. */
+:root {
+  --background: var(--color-canvas);
+  --foreground: var(--color-ink);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-dark);
+  --primary-foreground: var(--color-dark-foreground);
+  --secondary: var(--color-surface-soft);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-surface-soft);
+  --muted-foreground: var(--color-ink-muted);
+  --accent: var(--color-surface-soft);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-data-red);
+  --border: var(--color-hairline);
+  --input: var(--color-hairline);
+  --ring: var(--color-dark);
+  --radius: 1rem;
+  --chart-1: var(--color-data-orange);
+  --chart-2: var(--color-data-blue);
+  --chart-3: var(--color-data-purple);
+  --chart-4: var(--color-data-green);
+  --chart-5: var(--color-data-yellow);
+  --sidebar: var(--color-surface);
+  --sidebar-foreground: var(--color-ink);
+  --sidebar-primary: var(--color-dark);
+  --sidebar-primary-foreground: var(--color-dark-foreground);
+  --sidebar-accent: var(--color-surface-soft);
+  --sidebar-accent-foreground: var(--color-ink);
+  --sidebar-border: var(--color-hairline);
+  --sidebar-ring: var(--color-dark);
+}
+
+/* Page backdrop: warm-to-cool gradient behind the app shell */
+.app-backdrop {
+  background: linear-gradient(135deg, #f0b27a 0%, #c9b8b0 30%, #8fa6d8 65%, #4a6fd8 100%);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}

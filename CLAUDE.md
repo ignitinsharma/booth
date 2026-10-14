@@ -16,7 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
      for, why existing code/libraries can't do it, and its size and maintenance status. Install only after approval,
      then add it to the approved list below.
    - **Pre-approved (frontend):** Next.js, React, TypeScript, Tailwind CSS, shadcn/ui and the dependencies its
-     components install (Radix UI, class-variance-authority, clsx, tailwind-merge, lucide-react), `motion`, `recharts`,
+     components install (`@base-ui/react`, `cn`, `tw-animate-css`, class-variance-authority, lucide-react), `motion`, `recharts`,
      `@tanstack/react-query`.
    - **Pre-approved (backend):** what is already in `requirements.txt` / `requirements-dev.txt`.
 3. **Ponytail is always on.** The Ponytail plugin is enabled for this project in `.claude/settings.json`. Reuse
@@ -51,6 +51,11 @@ TEST_DATABASE_URL=postgresql+psycopg://user:pw@localhost/booth_db_test .venv/bin
 
 alembic revision --autogenerate -m "..."   # after changing models, then: python -m app.cli init-db
 docker compose up --build                  # app + Postgres 16
+
+# frontend (Next.js 16): run FastAPI on :8000 first; /api and /media are proxied to it (API_URL overrides)
+cd frontend && npm run dev                 # http://localhost:3000
+cd frontend && npm run lint && npx tsc --noEmit && npm run build
+cd frontend && npx shadcn@latest add <component>
 ```
 
 No linter is configured. Demo logins: admin `9000000001`, leader `9000000002`, field `9800000000`.
@@ -114,7 +119,10 @@ per constituency and is the identifier shown in the UI. Leaders get constituenci
   The frontend may hide things based on role, but never decides who can see what.
 - Auth is the same session cookie. Unsafe requests must send the `X-CSRF-Token` header (see `csrf_protect`).
 - Display times in the campaign timezone. The API returns UTC.
-- Add the Next.js dev/build/lint commands to the Commands section once `frontend/` exists.
+- **Next.js 16 has breaking changes vs. older versions.** Read the relevant guide in
+  `frontend/node_modules/next/dist/docs/` before writing Next.js code (see `frontend/AGENTS.md`).
+- shadcn components here are built on **Base UI** (`@base-ui/react`), not Radix. Check the generated file in
+  `components/ui/` for prop and `data-*` attribute names before using them.
 
 **Config** (`app/config.py`): a minimal .env loader where real env vars win. DB connection comes from `AP_DB_*`,
 and `DATABASE_URL` overrides it. `settings.validate()` refuses to start with the default SECRET_KEY when `DEBUG=0`.

@@ -1,0 +1,43 @@
+/** Fetch wrapper for the FastAPI backend. Only feature `api.ts` files call this. */
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+let csrf: string | null = null;
+
+async function csrfToken(): Promise<string> {
+  csrf ??= (await request<{ token: string }>("GET", "/csrf")).token;
+  return csrf;
+}
+
+async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  // FastAPI rejects unsafe requests without the session's CSRF token (security.csrf_protect)
+  if (method !== "GET") headers["X-CSRF-Token"] = await csrfToken();
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+
+  const res = await fetch(`/api/v1${path}`, {
+    method,
+    headers,
+    credentials: "include",
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, data.detail ?? res.statusText);
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>("GET", path),
+  post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
+  patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
+  delete: <T>(path: string) => request<T>("DELETE", path),
+};
