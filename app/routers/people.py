@@ -2,11 +2,11 @@
 import json
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
-from ..models import Assignment, AuditLog, Role, Task, TaskStatus, User
+from ..models import Assignment, Role, User
 from ..security import hash_password, require_perm, staff_required, temp_password
 from ..services import audit, scope
 from ..services import people as people_service
@@ -25,16 +25,7 @@ def people_list(request: Request, q: str = "", user: User = Depends(staff_requir
 def person_detail(request: Request, person_id: int, user: User = Depends(staff_required),
                   db: Session = Depends(get_db)):
     person = scope.get_person(db, user, person_id)
-    tasks = list(db.scalars(select(Task).where(Task.assignee_id == person.id)
-                            .order_by(Task.status, Task.due_at).limit(30)))
-    visible = set(db.scalars(scope.booth_ids(user)))
-    feed = list(db.scalars(select(AuditLog).where(AuditLog.actor_id == person.id,
-                                                  or_(AuditLog.booth_id.in_(visible), AuditLog.booth_id.is_(None)))
-                           .order_by(AuditLog.created_at.desc()).limit(10)))
-    return render(request, "leader/person.html", {
-        "person": person, "tasks": tasks, "feed": feed, "visible": visible,
-        "done": sum(1 for t in tasks if t.status == TaskStatus.done),
-    })
+    return render(request, "leader/person.html", people_service.detail(db, user, person))
 
 
 @router.get("/assign")
@@ -118,10 +109,7 @@ def remove_booth(request: Request, person_id: int, booth_id: int,
                  user: User = Depends(require_perm("assign_people")), db: Session = Depends(get_db)):
     person = scope.get_person(db, user, person_id)
     booth = scope.get_booth(db, user, booth_id)
-    a = db.scalar(select(Assignment).where(Assignment.user_id == person.id, Assignment.booth_id == booth.id))
-    if a:
-        db.delete(a)
-        audit.log(db, user, f"{person.name} removed from Booth {booth.number}", booth=booth, kind="assign")
+    if people_service.remove_booth(db, user, person, booth):
         db.commit()
         flash(request, f"Removed Booth {booth.number} from {person.name}")
     return redirect(f"/people/{person.id}")
@@ -132,13 +120,7 @@ def make_contact(request: Request, person_id: int, booth_id: int,
                  user: User = Depends(require_perm("assign_people")), db: Session = Depends(get_db)):
     person = scope.get_person(db, user, person_id)
     booth = scope.get_booth(db, user, booth_id)
-    found = False
-    for a in booth.assignments:
-        a.is_contact = a.user_id == person.id
-        found = found or a.is_contact
-    if found:
-        audit.log(db, user, f"{person.name} made point of contact for Booth {booth.number}", booth=booth,
-                  kind="assign")
+    if people_service.make_contact(db, user, person, booth):
         db.commit()
         flash(request, f"{person.name} is now the point of contact for Booth {booth.number}")
     return redirect(f"/people/{person.id}")
@@ -148,8 +130,7 @@ def make_contact(request: Request, person_id: int, booth_id: int,
 def toggle_active(request: Request, person_id: int, user: User = Depends(require_perm("assign_people")),
                   db: Session = Depends(get_db)):
     person = scope.get_person(db, user, person_id)
-    person.is_active = not person.is_active
-    audit.log(db, user, f"{person.name} {'reactivated' if person.is_active else 'deactivated'}", kind="admin")
+    people_service.toggle_active(db, user, person)
     db.commit()
     flash(request, f"{person.name} {'reactivated' if person.is_active else 'deactivated'}")
     return redirect(f"/people/{person.id}")
@@ -159,9 +140,7 @@ def toggle_active(request: Request, person_id: int, user: User = Depends(require
 def reset_password(request: Request, person_id: int, user: User = Depends(require_perm("assign_people")),
                    db: Session = Depends(get_db)):
     person = scope.get_person(db, user, person_id)
-    password = temp_password()
-    person.password_hash = hash_password(password)
-    audit.log(db, user, f"Reset password for {person.name}", kind="admin")
+    password = people_service.reset_password(db, user, person)
     db.commit()
     flash(request, f"New temporary password for {person.name}: {password} — shown only once.", "info")
     return redirect(f"/people/{person.id}")

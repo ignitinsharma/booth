@@ -1,0 +1,169 @@
+"use client";
+import Link from "next/link";
+import { ArrowLeft, CircleCheck, ClipboardList, CloudOff, History, MapPin, MessageSquare, UserX, Users } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { ActivityList } from "@/components/shared/ActivityList";
+import { ConfirmButton } from "@/components/shared/ConfirmButton";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { ListCard } from "@/components/shared/ListCard";
+import { StatTile } from "@/components/shared/StatTile";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { usePersonDetail } from "../hooks/usePersonDetail";
+import { PersonBooths } from "./PersonBooths";
+import { TempPasswordDialog } from "./TempPasswordDialog";
+
+export function PersonDetailScreen() {
+  const d = usePersonDetail();
+  const p = d.person;
+
+  const back = (
+    <Link href="/people" className="inline-flex w-fit items-center gap-1.5 rounded-pill text-sm text-ink-muted hover:text-ink">
+      <ArrowLeft size={16} strokeWidth={1.75} /> People
+    </Link>
+  );
+
+  if (d.notFound) {
+    return (
+      <div className="flex flex-col gap-4">
+        {back}
+        <EmptyState icon={UserX} title="Person not found" message="They may not exist, or they work outside your area." />
+      </div>
+    );
+  }
+  if (d.error) {
+    return (
+      <EmptyState
+        icon={CloudOff}
+        title="Couldn't load this person"
+        message={d.error}
+        action={<Button variant="outline" onClick={d.retry}>Try again</Button>}
+      />
+    );
+  }
+  if (d.isLoading || !p) {
+    return (
+      <div aria-busy aria-label="Loading person" className="flex flex-col gap-6">
+        <Skeleton className="h-4 w-20 rounded-pill" />
+        <Skeleton className="h-16 w-80 rounded-item" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-card" />)}
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Skeleton className="h-72 rounded-card" />
+          <Skeleton className="h-72 rounded-card" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        {back}
+        <PageHeader
+          eyebrow={p.subtitle}
+          title={
+            <span className="flex flex-wrap items-center gap-3">
+              {p.name}
+              <span className="flex items-center gap-1.5 rounded-pill bg-surface px-3 py-1 text-sm font-medium tracking-normal text-ink">
+                <span className={p.is_active ? "size-2 rounded-pill bg-data-green" : "size-2 rounded-pill bg-ink-subtle"} aria-hidden />
+                {p.is_active ? "Active" : "Inactive"}
+              </span>
+            </span>
+          }
+          actions={
+            <>
+              <Button variant="outline" nativeButton={false} render={<Link href={`/messages/new?to=person&person=${p.id}`} />}>
+                <MessageSquare /> Message
+              </Button>
+              {d.canManage && (
+                <Button nativeButton={false} render={<Link href={`/assign?person=${p.id}`} />}>
+                  <MapPin /> Edit booths
+                </Button>
+              )}
+            </>
+          }
+        />
+      </div>
+
+      {d.actionError && <p role="alert" className="text-sm text-data-red">{d.actionError}</p>}
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatTile label="Booths covered" value={p.stats.booths} icon={Users} />
+        <StatTile label="Tasks assigned" value={p.stats.tasks} icon={ClipboardList} />
+        <StatTile label="Completed" value={p.stats.done} icon={CircleCheck} />
+        <StatTile label="Recent actions" value={p.stats.actions} icon={History} />
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <div className="flex flex-col gap-4">
+          <PersonBooths
+            personName={p.name}
+            booths={p.booths}
+            canManage={d.canManage}
+            busy={d.busy}
+            onMakeContact={d.makeContact}
+            onRemove={d.removeBooth}
+          />
+          <section className="flex flex-col gap-2">
+            <h2 className="px-1 text-sm font-medium text-ink-muted">Assigned tasks</h2>
+            <ListCard rows={p.taskRows} empty="No tasks assigned yet." />
+          </section>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent activity</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ActivityList items={p.feed} />
+            </CardContent>
+          </Card>
+
+          {d.canManage && (
+            <Card size="sm">
+              <CardHeader>
+                <CardTitle>Account</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                <ConfirmButton
+                  title={`Reset ${p.name}'s password?`}
+                  description="A new temporary password is created and their current one stops working."
+                  confirmLabel="Reset password"
+                  onConfirm={d.resetPassword}
+                  disabled={d.busy}
+                  size="default"
+                >
+                  Reset password
+                </ConfirmButton>
+                <ConfirmButton
+                  title={`${p.is_active ? "Deactivate" : "Reactivate"} ${p.name}?`}
+                  description={p.is_active ? "They are signed out and can't sign in until reactivated." : "They can sign in again."}
+                  confirmLabel={p.is_active ? "Deactivate" : "Reactivate"}
+                  destructive={p.is_active}
+                  onConfirm={d.toggleActive}
+                  disabled={d.busy}
+                  size="default"
+                  variant="ghost"
+                >
+                  {p.is_active ? "Deactivate" : "Reactivate"}
+                </ConfirmButton>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      <TempPasswordDialog
+        personName={p.name}
+        password={d.tempPassword}
+        copied={d.copied}
+        onCopy={d.copyTempPassword}
+        onClose={d.closeTempPassword}
+      />
+    </div>
+  );
+}

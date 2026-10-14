@@ -2,6 +2,7 @@
 from sqlalchemy import select
 
 from app.models import Booth, Task, User
+from app.security import hash_password, verify_password
 from tests.conftest import ADMIN, FIELD, FIELD2, LEADER, Client, app
 
 
@@ -160,3 +161,50 @@ def test_people(leader, field, db):
     assert (harpreet["tasks_done"], harpreet["tasks_total"]) == expected["task_counts"].get(harpreet["id"], (0, 0))
     assert field.get("/api/v1/people").status_code == 403
     assert leader.get("/people").status_code == 200  # old page still works
+
+
+def test_person_detail_and_actions(leader, field, db):
+    from app.models import Assignment
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    d = leader.get(f"/api/v1/people/{harpreet.id}").json()
+    assert [b["number"] for b in d["booths"]] == [14, 15] and all(b["visible"] for b in d["booths"])
+    assert d["tasks_done"] == sum(1 for t in d["tasks"] if t["status"] == "done")
+    assert leader.get("/api/v1/people/999999").status_code == 404
+    assert field.get(f"/api/v1/people/{harpreet.id}").status_code == 403
+
+    csrf = leader.get("/api/v1/csrf").json()["token"]
+    post = lambda url: leader.post(url, headers={"X-CSRF-Token": csrf})  # noqa: E731
+    b15 = db.scalar(select(Booth).where(Booth.number == 15))
+    contact_before = {a.user_id for a in b15.assignments if a.is_contact}
+
+    try:
+        assert post(f"/api/v1/people/{harpreet.id}/booths/{b15.id}/contact").status_code == 204
+        db.expire_all()
+        assert {a.user_id for a in b15.assignments if a.is_contact} == {harpreet.id}
+
+        assert post(f"/api/v1/people/{harpreet.id}/booths/{b15.id}/remove").status_code == 204
+        db.expire_all()
+        assert harpreet.booth_numbers == [14]
+
+        assert post(f"/api/v1/people/{harpreet.id}/active").status_code == 204
+        db.expire_all()
+        assert harpreet.is_active is False
+        assert post(f"/api/v1/people/{harpreet.id}/active").status_code == 204
+        db.expire_all()
+        assert harpreet.is_active is True
+
+        pw = post(f"/api/v1/people/{harpreet.id}/reset-password").json()["password"]
+        db.expire_all()
+        assert pw and verify_password(pw, harpreet.password_hash)
+    finally:  # always put the seed data back: later tests log in as this person
+        db.expire_all()
+        b15 = db.get(Booth, b15.id)
+        for a in b15.assignments:
+            a.is_contact = a.user_id in contact_before
+        if 15 not in harpreet.booth_numbers:
+            db.add(Assignment(user_id=harpreet.id, booth_id=b15.id, is_contact=harpreet.id in contact_before))
+        harpreet.is_active = True
+        harpreet.password_hash = hash_password("demo1234")
+        db.commit()
+
+    assert field.post(f"/api/v1/people/{harpreet.id}/active", headers={"X-CSRF-Token": csrf}).status_code == 403

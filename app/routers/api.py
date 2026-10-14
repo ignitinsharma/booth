@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..config import settings
 from ..db import get_db
 from ..models import AuditLog, Issue, IssueStatus, Task, TaskStatus, User
-from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, staff_required
+from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, require_perm, staff_required
 from ..labels import ISSUE_KIND, booth_label
 from ..services import dashboard as dashboard_service
 from ..services import people as people_service
@@ -173,6 +173,39 @@ class PersonOut(BaseModel):
     tasks_done: int
     tasks_total: int
     last_seen: str     # "2 hr ago", "never"
+
+
+class PersonBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    is_contact: bool
+    visible: bool  # inside the viewer's scope (link + actions allowed)
+
+
+class PersonTaskOut(BaseModel):
+    id: int
+    title: str
+    booth_number: int
+    status: str  # pending | progress | done | overdue
+    due: str
+
+
+class PersonDetailOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    is_active: bool
+    last_seen: str
+    booths_label: str
+    booths: list[PersonBoothOut]
+    tasks: list[PersonTaskOut]
+    tasks_done: int
+    feed: list[FeedOut]
+
+
+class TempPasswordOut(BaseModel):
+    password: str
 
 
 class PasswordIn(BaseModel):
@@ -345,6 +378,58 @@ def people(user: User = Depends(staff_required), db: Session = Depends(get_db)):
                       booths_label=booth_label(p.booth_numbers), tasks_done=d["task_counts"].get(p.id, (0, 0))[0],
                       tasks_total=d["task_counts"].get(p.id, (0, 0))[1], last_seen=ago(p.last_seen_at))
             for p in d["people"]]
+
+
+@router.get("/people/{person_id}", response_model=PersonDetailOut)
+def person_detail(person_id: int, user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    person = scope.get_person(db, user, person_id)  # 404 outside the user's scope
+    d = people_service.detail(db, user, person)
+    return PersonDetailOut(
+        id=person.id, name=person.name, phone=person.phone, is_active=person.is_active,
+        last_seen=ago(person.last_seen_at), booths_label=booth_label(person.booth_numbers),
+        booths=[PersonBoothOut(id=a.booth_id, number=a.booth.number, village=a.booth.village, is_contact=a.is_contact,
+                               visible=a.booth_id in d["visible"])
+                for a in sorted(person.assignments, key=lambda a: a.booth.number)],
+        tasks=[PersonTaskOut(id=t.id, title=t.title, booth_number=t.booth.number, status=t.display_status,
+                             due=when(t.due_at)) for t in d["tasks"]],
+        tasks_done=d["done"],
+        feed=[FeedOut(id=e.id, kind=e.kind, action=e.action, actor=e.actor.name if e.actor else "System",
+                      booth_id=e.booth_id, booth_number=e.booth.number if e.booth else None, when=when(e.created_at))
+              for e in d["feed"]])
+
+
+@router.post("/people/{person_id}/booths/{booth_id}/remove", status_code=204)
+def person_remove_booth(person_id: int, booth_id: int, user: User = Depends(require_perm("assign_people")),
+                        db: Session = Depends(get_db)):
+    person, booth = scope.get_person(db, user, person_id), scope.get_booth(db, user, booth_id)
+    if people_service.remove_booth(db, user, person, booth):
+        db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/people/{person_id}/booths/{booth_id}/contact", status_code=204)
+def person_make_contact(person_id: int, booth_id: int, user: User = Depends(require_perm("assign_people")),
+                        db: Session = Depends(get_db)):
+    person, booth = scope.get_person(db, user, person_id), scope.get_booth(db, user, booth_id)
+    if people_service.make_contact(db, user, person, booth):
+        db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/people/{person_id}/active", status_code=204)
+def person_toggle_active(person_id: int, user: User = Depends(require_perm("assign_people")),
+                         db: Session = Depends(get_db)):
+    people_service.toggle_active(db, user, scope.get_person(db, user, person_id))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/people/{person_id}/reset-password", response_model=TempPasswordOut)
+def person_reset_password(person_id: int, user: User = Depends(require_perm("assign_people")),
+                          db: Session = Depends(get_db)):
+    password = people_service.reset_password(db, user, scope.get_person(db, user, person_id))
+    db.commit()
+    return TempPasswordOut(password=password)
 
 
 @router.get("/tasks", response_model=list[TaskOut])
