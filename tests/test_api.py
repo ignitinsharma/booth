@@ -1,7 +1,7 @@
 """JSON auth API used by the Next.js frontend: CSRF token, login, logout, /me permissions."""
 from sqlalchemy import select
 
-from app.models import User
+from app.models import Booth, User
 from tests.conftest import ADMIN, FIELD, FIELD2, LEADER, Client, app
 
 
@@ -112,3 +112,23 @@ def test_dashboard(leader, field, db):
     assert len(d["feed"]) == len(expected["feed"]) and d["feed"][0]["when"]
     assert d["greeting"].startswith("Good")
     assert field.get("/api/v1/dashboard").status_code == 403
+
+
+def test_search(leader, field, db):
+    from app.models import Issue
+    def search(q):
+        r = leader.get("/api/v1/search", params={"q": q})
+        assert r.status_code == 200
+        return r.json()
+
+    assert [b["number"] for b in search("14")["booths"]] == [14]
+    village = db.scalar(select(Booth).where(Booth.number == 14)).village
+    assert 14 in [b["number"] for b in search(village)["booths"]]
+    assert [p["phone"] for p in search(FIELD)["people"]] == [FIELD]
+    assert search(FIELD)["people"][0]["booths"] == "Booths 14 & 15"
+    assert search("98000000000000")["booths"] == []  # too big for an INTEGER column: no number comparison
+    issue = db.scalar(select(Issue).limit(1))
+    assert issue.id in [i["id"] for i in search(f"#{issue.id}")["issues"]]
+    assert search("   ") == {"q": "", "booths": [], "people": [], "issues": []}
+    assert field.get("/api/v1/search", params={"q": "14"}).status_code == 403
+    assert leader.get("/search", params={"q": "14"}).status_code == 200  # old page still works

@@ -11,7 +11,9 @@ from ..config import settings
 from ..db import get_db
 from ..models import Issue, IssueStatus, Task, TaskStatus, User
 from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, staff_required
+from ..labels import booth_label
 from ..services import dashboard as dashboard_service
+from ..services import search as search_service
 from ..services import scope, stats
 from ..timeutil import ago, greeting, long_date, when
 from ..web import nav_counts
@@ -69,6 +71,37 @@ class DashboardOut(BaseModel):
     issues: dict[str, int]  # urgent / open / resolved (last 7 days)
     attention: list[AttentionOut]
     feed: list[FeedOut]
+
+
+class SearchBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    constituency: str
+    people: int
+
+
+class SearchPersonOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    booths: str  # "Booths 14 & 15"
+
+
+class SearchIssueOut(BaseModel):
+    id: int
+    booth_number: int
+    text: str
+    status: str  # open | ack | resolved | dismissed
+    priority: str
+    when: str
+
+
+class SearchOut(BaseModel):
+    q: str
+    booths: list[SearchBoothOut]
+    people: list[SearchPersonOut]
+    issues: list[SearchIssueOut]
 
 
 class PasswordIn(BaseModel):
@@ -176,6 +209,19 @@ def dashboard(user: User = Depends(staff_required), db: Session = Depends(get_db
         feed=[FeedOut(id=e.id, kind=e.kind, action=e.action, actor=e.actor.name if e.actor else "System",
                       booth_id=e.booth_id, booth_number=e.booth.number if e.booth else None, when=when(e.created_at))
               for e in d["feed"]])
+
+
+@router.get("/search", response_model=SearchOut)
+def search(q: str = "", user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    r = search_service.run(db, user, q)
+    return SearchOut(
+        q=r["q"],
+        booths=[SearchBoothOut(id=b.id, number=b.number, village=b.village, constituency=b.constituency.name,
+                               people=len(b.assignments)) for b in r["booths"]],
+        people=[SearchPersonOut(id=p.id, name=p.name, phone=p.phone, booths=booth_label(p.booth_numbers))
+                for p in r["people"]],
+        issues=[SearchIssueOut(id=i.id, booth_number=i.booth.number, text=i.text, status=i.status.value,
+                               priority=i.priority.value, when=when(i.created_at)) for i in r["issues"]])
 
 
 @router.get("/booths", response_model=list[BoothOut])
