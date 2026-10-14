@@ -38,7 +38,7 @@ export function DashboardScreen() {
           title={d.title}
           actions={
             <>
-              <SearchInput action="/search" placeholder="Search booths, villages, people…" className="w-full sm:w-72" />
+              <SearchInput action="/search" placeholder="Search booths, villages, people…" expandable />
               {d.canAssignTask && (
                 <Button variant="outline" nativeButton={false} render={<Link href="/tasks/new" />}>
                   <ClipboardPlus /> Assign task

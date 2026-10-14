@@ -4,11 +4,11 @@ type Props = { eyebrow?: React.ReactNode; title: React.ReactNode; actions?: Reac
 export function PageHeader({ eyebrow, title, actions }: Props) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
+      <div className="shrink-0">
         {eyebrow && <p className="text-base text-ink-muted">{eyebrow}</p>}
         <h1 className="text-3xl font-medium tracking-tight text-ink md:text-4xl">{title}</h1>
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:flex-nowrap">{actions}</div>}
     </div>
   );
 }
