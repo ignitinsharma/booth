@@ -1,0 +1,19 @@
+/** Keys of PERMISSIONS in app/security.py. */
+export type Permission =
+  | "view_booths" | "create_task" | "complete_task" | "assign_people" | "report_issue" | "resolve_issue"
+  | "send_message" | "announce" | "view_reports" | "export_data" | "view_audit" | "manage_users" | "import_data";
+
+export type Role = "admin" | "leader" | "field";
+
+/** GET /api/v1/me (MeOut in app/routers/api.py) */
+export type Me = {
+  id: number;
+  name: string;
+  phone: string;
+  role: Role;
+  booths: number[];
+  permissions: Permission[];
+  campaign: string;
+};
+
+export const ROLE_LABEL: Record<Role, string> = { admin: "Super admin", leader: "Leader", field: "Field" };

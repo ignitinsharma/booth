@@ -295,8 +295,9 @@ frontend/src/
 - Hooks hold everything else: data (`useQuery` / `useMutation` + `invalidateQueries`), form state, handlers, derived
   values. A hook returns plain values and callbacks ready to render.
 - The data path is always `component → feature hook → feature api.ts → lib/api.ts`.
-- A feature may import from `components/`, `lib/`, `hooks/`, `config/`, but **never from another feature's
-  internals**. If two features need it, move it up to `components/shared` or `lib/`.
+- A feature may import from `components/`, `lib/`, `hooks/`, `config/`, and from another feature **only through
+  that feature's `index.ts`** (its public API, e.g. `import { useMe } from "@/features/auth"`). Never import another
+  feature's files directly.
 
 Rules:
 - One component per file, named export, `Props` type at the top. Filenames: shadcn files in `components/ui/` keep the
@@ -348,41 +349,12 @@ function Card({ tone, padding, className, ...props }: React.ComponentProps<"div"
 
 ### `components/ui/icon-button.tsx` (composed on shadcn `Button`)
 
+The live file is the source of truth. Key points: it renders a Next.js `Link` through Base UI's `render` prop when
+given `href`, hover/press scaling is CSS (`hover:scale-105 active:scale-95`, no JS), and `dot` shows a red notification dot.
+
 ```tsx
-"use client";
-import { motion } from "motion/react";
-import type { LucideIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-
-const MotionButton = motion.create(Button);
-
-const sizes = { sm: "size-8", md: "size-10", lg: "size-11" } as const;
-// "dark" is shadcn's `default` variant, because --primary maps to --color-dark (§2)
-const variants = { outline: "outline", dark: "default", ghost: "ghost" } as const;
-
-type Props = Omit<React.ComponentProps<typeof MotionButton>, "children" | "size" | "variant"> & {
-  icon: LucideIcon;
-  label: string;
-  variant?: keyof typeof variants;
-  size?: keyof typeof sizes;
-};
-
-export function IconButton({ icon: Icon, label, variant = "outline", size = "md", className, ...props }: Props) {
-  return (
-    <MotionButton
-      aria-label={label}
-      variant={variants[variant]}
-      size="icon"
-      whileHover={{ scale: 1.06 }}
-      whileTap={{ scale: 0.94 }}
-      className={cn("rounded-pill", sizes[size], className)}
-      {...props}
-    >
-      <Icon size={18} strokeWidth={1.75} />
-    </MotionButton>
-  );
-}
+<IconButton icon={Bell} label="Open issues" href="/issues" dot={hasOpenIssues} />
+<IconButton icon={Plus} label="Add task" variant="dark" onClick={openForm} />
 ```
 
 ### `components/ui/pill-tabs.tsx` (composed on shadcn `Tabs`, sliding active pill)

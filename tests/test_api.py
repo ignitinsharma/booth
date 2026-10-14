@@ -71,3 +71,10 @@ def test_permissions():
     assert "create_task" in leader and "manage_users" not in leader
     assert "manage_users" in admin
     assert "report_issue" in field and "create_task" not in field
+
+
+def test_nav_counts(leader, field, db):
+    from app.web import nav_counts
+    me = db.scalar(select(User).where(User.phone == LEADER))
+    assert leader.get("/api/v1/nav-counts").json() == nav_counts(db, me)
+    assert field.get("/api/v1/nav-counts").status_code == 403

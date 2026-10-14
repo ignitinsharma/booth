@@ -1,0 +1,7 @@
+import { api } from "@/lib/api";
+import type { NavBadge } from "@/config/nav";
+
+export const shellApi = {
+  /** Sidebar badges: overdue tasks, open issues, unread messages. */
+  navCounts: () => api.get<Record<NavBadge, number>>("/nav-counts"),
+};

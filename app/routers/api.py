@@ -7,10 +7,12 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from ..config import settings
 from ..db import get_db
 from ..models import Issue, IssueStatus, Task, TaskStatus, User
-from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user
+from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, staff_required
 from ..services import scope, stats
+from ..web import nav_counts
 from .auth import attempt_login
 
 router = APIRouter(prefix="/api/v1", tags=["api"])
@@ -23,6 +25,13 @@ class MeOut(BaseModel):
     role: str
     booths: list[int]
     permissions: list[str]
+    campaign: str
+
+
+class NavCountsOut(BaseModel):
+    tasks: int     # overdue
+    issues: int    # open
+    messages: int  # unread
 
 
 class LoginIn(BaseModel):
@@ -68,7 +77,8 @@ class IssueOut(BaseModel):
 
 def _me(user: User) -> MeOut:
     return MeOut(id=user.id, name=user.name, phone=user.phone, role=user.role.value, booths=user.booth_numbers,
-                 permissions=[key for key, _label, _grants in PERMISSIONS if can(user, key)])
+                 permissions=[key for key, _label, _grants in PERMISSIONS if can(user, key)],
+                 campaign=settings.campaign_name)
 
 
 @router.get("/csrf")
@@ -94,6 +104,12 @@ def logout(request: Request):
 @router.get("/me", response_model=MeOut)
 def me(user: User = Depends(login_required)):
     return _me(user)
+
+
+@router.get("/nav-counts", response_model=NavCountsOut)
+def nav_badges(user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    """Sidebar badges, the same numbers the old Jinja sidebar showed."""
+    return nav_counts(db, user)
 
 
 @router.get("/booths", response_model=list[BoothOut])

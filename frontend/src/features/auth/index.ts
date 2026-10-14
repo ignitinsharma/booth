@@ -1,0 +1,4 @@
+// Public API of the auth feature. Other features import from "@/features/auth" only.
+export { useMe } from "./hooks/useMe";
+export { useLogout } from "./hooks/useLogout";
+export { ROLE_LABEL, type Me, type Permission, type Role } from "./types";
