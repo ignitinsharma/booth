@@ -147,3 +147,16 @@ def test_booth_detail(leader, field, db):
     assert all(i["status"] for i in d["issues"])
     assert leader.get("/api/v1/booths/999999").status_code == 404
     assert field.get(f"/api/v1/booths/{b14.id}").status_code == 403
+
+
+def test_people(leader, field, db):
+    from app.services import people
+    me = db.scalar(select(User).where(User.phone == LEADER))
+    expected = people.listing(db, me)
+    rows = leader.get("/api/v1/people").json()
+    assert [r["id"] for r in rows] == [p.id for p in expected["people"]]
+    harpreet = next(r for r in rows if r["phone"] == FIELD)
+    assert harpreet["booths"] == [14, 15] and harpreet["booths_label"] == "Booths 14 & 15"
+    assert (harpreet["tasks_done"], harpreet["tasks_total"]) == expected["task_counts"].get(harpreet["id"], (0, 0))
+    assert field.get("/api/v1/people").status_code == 403
+    assert leader.get("/people").status_code == 200  # old page still works

@@ -14,6 +14,7 @@ from ..models import AuditLog, Issue, IssueStatus, Task, TaskStatus, User
 from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, staff_required
 from ..labels import ISSUE_KIND, booth_label
 from ..services import dashboard as dashboard_service
+from ..services import people as people_service
 from ..services import search as search_service
 from ..services import scope, stats
 from ..timeutil import ago, greeting, long_date, when
@@ -160,6 +161,18 @@ class BoothDetailOut(BaseModel):
     tasks: list[BoothTaskOut]
     issues: list[BoothIssueOut]
     feed: list[FeedOut]
+
+
+class PersonOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    is_active: bool
+    booths: list[int]
+    booths_label: str  # "Booths 14 & 15", "No booths"
+    tasks_done: int
+    tasks_total: int
+    last_seen: str     # "2 hr ago", "never"
 
 
 class PasswordIn(BaseModel):
@@ -323,6 +336,15 @@ def booth_detail(booth_id: int, user: User = Depends(staff_required), db: Sessio
                               when=when(i.created_at)) for i in issues],
         feed=[FeedOut(id=e.id, kind=e.kind, action=e.action, actor=e.actor.name if e.actor else "System",
                       booth_id=e.booth_id, booth_number=booth.number, when=when(e.created_at)) for e in feed])
+
+
+@router.get("/people", response_model=list[PersonOut])
+def people(user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    d = people_service.listing(db, user)
+    return [PersonOut(id=p.id, name=p.name, phone=p.phone, is_active=p.is_active, booths=p.booth_numbers,
+                      booths_label=booth_label(p.booth_numbers), tasks_done=d["task_counts"].get(p.id, (0, 0))[0],
+                      tasks_total=d["task_counts"].get(p.id, (0, 0))[1], last_seen=ago(p.last_seen_at))
+            for p in d["people"]]
 
 
 @router.get("/tasks", response_model=list[TaskOut])

@@ -2,13 +2,14 @@
 import json
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
 from ..models import Assignment, AuditLog, Role, Task, TaskStatus, User
 from ..security import hash_password, require_perm, staff_required, temp_password
 from ..services import audit, scope
+from ..services import people as people_service
 from ..web import flash, redirect, render, to_int
 from .auth import normalise_phone
 
@@ -17,18 +18,7 @@ router = APIRouter()
 
 @router.get("/people")
 def people_list(request: Request, q: str = "", user: User = Depends(staff_required), db: Session = Depends(get_db)):
-    query = scope.people_query(user).options(selectinload(User.assignments).selectinload(Assignment.booth))
-    q = q.strip()
-    if q:
-        query = query.where(or_(User.name.ilike(f"%{q}%"), User.phone.ilike(f"%{q}%")))
-    people = list(db.scalars(query.order_by(User.name)))
-    ids = [p.id for p in people]
-    task_counts = {uid: (int(done or 0), int(total)) for uid, done, total in db.execute(
-        select(Task.assignee_id, func.sum(case((Task.status == TaskStatus.done, 1), else_=0)), func.count())
-        .where(Task.assignee_id.in_(ids)).group_by(Task.assignee_id))}
-    multi = sum(1 for p in people if len(p.assignments) > 1)
-    return render(request, "leader/people.html",
-                  {"people": people, "task_counts": task_counts, "multi": multi, "q": q})
+    return render(request, "leader/people.html", people_service.listing(db, user, q))
 
 
 @router.get("/people/{person_id}")
