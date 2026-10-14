@@ -1,16 +1,17 @@
-"""JSON API (v1) for a future native app or integrations. Uses the same session login and scoping rules.
+"""JSON API (v1) for the Next.js frontend (frontend/), a future native app or integrations. Uses the same session login and scoping rules.
 Interactive docs at /api/docs when DEBUG=1."""
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
 from ..models import Issue, IssueStatus, Task, TaskStatus, User
-from ..security import login_required
+from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user
 from ..services import scope, stats
+from .auth import attempt_login
 
 router = APIRouter(prefix="/api/v1", tags=["api"])
 
@@ -21,6 +22,12 @@ class MeOut(BaseModel):
     phone: str
     role: str
     booths: list[int]
+    permissions: list[str]
+
+
+class LoginIn(BaseModel):
+    phone: str
+    password: str
 
 
 class BoothOut(BaseModel):
@@ -59,9 +66,34 @@ class IssueOut(BaseModel):
     created_at: datetime
 
 
+def _me(user: User) -> MeOut:
+    return MeOut(id=user.id, name=user.name, phone=user.phone, role=user.role.value, booths=user.booth_numbers,
+                 permissions=[key for key, _label, _grants in PERMISSIONS if can(user, key)])
+
+
+@router.get("/csrf")
+def csrf(request: Request):
+    """The session's CSRF token. Send it as X-CSRF-Token on every POST/PUT/PATCH/DELETE."""
+    return {"token": csrf_token(request)}
+
+
+@router.post("/auth/login", response_model=MeOut)
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    user, error, status = attempt_login(request, db, body.phone, body.password)
+    if not user:
+        raise HTTPException(status, error)
+    return _me(user)
+
+
+@router.post("/auth/logout", status_code=204)
+def logout(request: Request):
+    logout_user(request)
+    return Response(status_code=204)
+
+
 @router.get("/me", response_model=MeOut)
 def me(user: User = Depends(login_required)):
-    return MeOut(id=user.id, name=user.name, phone=user.phone, role=user.role.value, booths=user.booth_numbers)
+    return _me(user)
 
 
 @router.get("/booths", response_model=list[BoothOut])

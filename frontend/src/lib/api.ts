@@ -15,7 +15,7 @@ async function csrfToken(): Promise<string> {
   return csrf;
 }
 
-async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: Method, path: string, body?: unknown, retried = false): Promise<T> {
   const headers: Record<string, string> = {};
   // FastAPI rejects unsafe requests without the session's CSRF token (security.csrf_protect)
   if (method !== "GET") headers["X-CSRF-Token"] = await csrfToken();
@@ -28,6 +28,11 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
     credentials: "include",
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
+  // the session (and its CSRF token) expired: fetch a fresh token and try once more
+  if (res.status === 403 && method !== "GET" && !retried) {
+    csrf = null;
+    return request<T>(method, path, body, true);
+  }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new ApiError(res.status, data.detail ?? res.statusText);

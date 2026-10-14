@@ -38,21 +38,29 @@ def login_page(request: Request, next: str = "", user: User | None = Depends(get
     return render(request, "auth/login.html", {"next": next})
 
 
-@router.post("/login")
-def login(request: Request, phone: str = Form(...), password: str = Form(...), next: str = Form(""),
-          db: Session = Depends(get_db)):
+def attempt_login(request: Request, db: Session, phone: str, password: str) -> tuple[User | None, str, int]:
+    """Check credentials (with throttling) and start the session. Returns (user, "", 200) or (None, error, status).
+    Shared by the HTML form and the JSON API."""
     phone = normalise_phone(phone)
     key = f"{request.client.host if request.client else '-'}:{phone}"
     if login_blocked(key):
-        return render(request, "auth/login.html",
-                      {"next": next, "error": "Too many attempts. Try again in 15 minutes.", "phone": phone}, 429)
+        return None, "Too many attempts. Try again in 15 minutes.", 429
     user = db.scalar(select(User).where(User.phone == phone))
     if not user or not user.is_active or not verify_password(password, user.password_hash):
         record_failed_login(key)
-        return render(request, "auth/login.html",
-                      {"next": next, "error": "Phone number or password is wrong.", "phone": phone}, 400)
+        return None, "Phone number or password is wrong.", 400
     clear_failed_logins(key)
     login_user(request, user)
+    return user, "", 200
+
+
+@router.post("/login")
+def login(request: Request, phone: str = Form(...), password: str = Form(...), next: str = Form(""),
+          db: Session = Depends(get_db)):
+    user, error, status = attempt_login(request, db, phone, password)
+    if not user:
+        return render(request, "auth/login.html",
+                      {"next": next, "error": error, "phone": normalise_phone(phone)}, status)
     return redirect(_safe_next(next) or home_for(user))
 
 

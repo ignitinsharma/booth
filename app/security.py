@@ -79,7 +79,11 @@ def login_user(request: Request, user: User) -> None:
 
 
 def logout_user(request: Request) -> None:
+    # keep the CSRF token, like login_user, so a client can log straight back in with it
+    csrf = request.session.get("csrf")
     request.session.clear()
+    if csrf:
+        request.session["csrf"] = csrf
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User | None:

@@ -117,7 +117,9 @@ per constituency and is the identifier shown in the UI. Leaders get constituenci
   re-implement business logic in TypeScript.
 - Authorisation stays on the server: every endpoint filters through `services/scope.py` and checks `PERMISSIONS`.
   The frontend may hide things based on role, but never decides who can see what.
-- Auth is the same session cookie. Unsafe requests must send the `X-CSRF-Token` header (see `csrf_protect`).
+- Auth is the same session cookie: `GET /api/v1/csrf` gives the token, `POST /api/v1/auth/login|logout` manage the
+  session (login shares `routers/auth.attempt_login` with the form login). Unsafe requests send `X-CSRF-Token`;
+  `lib/api.ts` handles this. Hide actions using `permissions` from `/api/v1/me` (the server still enforces them).
 - Display times in the campaign timezone. The API returns UTC.
 - **Next.js 16 has breaking changes vs. older versions.** Read the relevant guide in
   `frontend/node_modules/next/dist/docs/` before writing Next.js code (see `frontend/AGENTS.md`).

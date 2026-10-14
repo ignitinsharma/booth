@@ -1,0 +1,73 @@
+"""JSON auth API used by the Next.js frontend: CSRF token, login, logout, /me permissions."""
+from sqlalchemy import select
+
+from app.models import User
+from tests.conftest import ADMIN, FIELD, FIELD2, LEADER, Client, app
+
+
+def json_client():
+    c = Client(app)
+    c.csrf = c.get("/api/v1/csrf").json()["token"]
+    return c
+
+
+def api_login(c, phone, password="demo1234"):
+    return c.post("/api/v1/auth/login", json={"phone": phone, "password": password},
+                  headers={"X-CSRF-Token": c.csrf})
+
+
+def test_login_returns_me_and_starts_session():
+    c = json_client()
+    r = api_login(c, "+91 " + LEADER)  # phone is normalised like the form login
+    assert r.status_code == 200
+    assert r.json()["role"] == "leader"
+    me = c.get("/api/v1/me").json()
+    assert me["phone"] == LEADER and len(me["booths"]) == 0
+
+
+def test_login_requires_csrf():
+    c = json_client()
+    r = c.post("/api/v1/auth/login", json={"phone": LEADER, "password": "demo1234"})
+    assert r.status_code == 403
+
+
+def test_wrong_password_and_inactive_user(db):
+    c = json_client()
+    r = api_login(c, LEADER, "nope")
+    assert r.status_code == 400 and r.json()["detail"] == "Phone number or password is wrong."
+
+    user = db.scalar(select(User).where(User.phone == FIELD2))
+    user.is_active = False
+    db.commit()
+    try:
+        assert api_login(c, FIELD2).status_code == 400
+    finally:
+        user.is_active = True
+        db.commit()
+
+
+def test_throttle():
+    c = json_client()
+    phone = "9555512345"  # unused number, own key: the throttle counter is shared across the test run
+    for _ in range(5):
+        assert api_login(c, phone, "bad").status_code == 400
+    assert api_login(c, phone, "bad").status_code == 429
+
+
+def test_logout_keeps_csrf_for_next_login():
+    c = json_client()
+    assert api_login(c, FIELD).status_code == 200
+    assert c.post("/api/v1/auth/logout", headers={"X-CSRF-Token": c.csrf}).status_code == 204
+    assert c.get("/api/v1/me").status_code == 401
+    assert api_login(c, FIELD).status_code == 200
+
+
+def test_permissions():
+    def perms(phone):
+        c = json_client()
+        return set(api_login(c, phone).json()["permissions"])
+
+    leader, admin, field = perms(LEADER), perms(ADMIN), perms(FIELD)
+    assert "create_task" in leader and "manage_users" not in leader
+    assert "manage_users" in admin
+    assert "report_issue" in field and "create_task" not in field
