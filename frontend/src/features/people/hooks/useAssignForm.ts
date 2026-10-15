@@ -89,7 +89,14 @@ export function useAssignForm() {
       setNewPhone(v);
     },
     booths: booths.map((b) => ({ ...b, selected: selected.has(b.id) })),
-    toggleBooth: (id: number) => setSelected(selected.has(id) ? [...selected].filter((x) => x !== id) : [...selected, id]),
+    // computed from the latest state, so quick successive taps don't drop each other
+    toggleBooth: (id: number) => {
+      touch();
+      setEdits((e) => {
+        const cur = e.selected ?? [...selected];
+        return { ...e, personId, selected: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
+      });
+    },
     selectUncovered: () => setSelected([...new Set([...selected, ...booths.filter((b) => !b.covered).map((b) => b.id)])]),
     clearBooths: () => setSelected([]),
     selectedSummary: chosen.length ? `${chosen.length} selected: ${chosen.map((b) => b.number).join(", ")}` : "none selected",

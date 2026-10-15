@@ -20,3 +20,11 @@ export type Thread = {
   booth_id: number | null;
   messages: ChatMessage[];
 };
+
+/** GET /api/v1/messages/new-options and POST /api/v1/messages (app/routers/api.py) */
+export type Audience = "person" | "booth" | "several" | "everyone";
+export type NewMessageOptions = {
+  booths: { id: number; number: number; village: string; people: number }[];
+  people: { id: number; name: string; booths: string }[];
+};
+export type NewMessageInput = { to: Audience; body: string; person_id?: number; booth_ids?: number[] };

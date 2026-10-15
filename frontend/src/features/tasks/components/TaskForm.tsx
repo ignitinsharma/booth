@@ -62,9 +62,9 @@ export function TaskForm({ t }: Props) {
   if (t.noBooths) return <p className="py-4 text-sm text-ink-muted">You have no booths yet. Ask an admin to give you a constituency first.</p>;
 
   return (
-    <form onSubmit={t.submit} noValidate aria-busy={t.isSaving}>
+    <form className="min-w-0" onSubmit={t.submit} noValidate aria-busy={t.isSaving}>
       {/* locked while saving: nothing can change or be submitted twice */}
-      <fieldset disabled={t.isSaving} className="flex flex-col gap-5">
+      <fieldset disabled={t.isSaving} className="flex min-w-0 flex-col gap-5">
         <div className="flex flex-col gap-2">
           <Label htmlFor="title">Task title</Label>
           <Input id="title" maxLength={200} value={f.title} onChange={(e) => t.setTitle(e.target.value)} placeholder="Verify household list" autoFocus />

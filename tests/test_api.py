@@ -394,3 +394,32 @@ def test_messages_api(leader, field, db):
     db.commit()
     assert leader.get(f"/api/v1/messages/threads/{other.id}").status_code == 404
     assert field.get("/api/v1/messages/threads").status_code == 403
+
+
+def test_new_message_api(leader, field, db):
+    from app.models import AuditLog, Message
+    csrf = leader.get("/api/v1/csrf").json()["token"]
+    send = lambda body: leader.post("/api/v1/messages", json=body, headers={"X-CSRF-Token": csrf})  # noqa: E731
+    o = leader.get("/api/v1/messages/new-options").json()
+    assert len(o["booths"]) == 24 and o["people"]
+    assert field.get("/api/v1/messages/new-options").status_code == 403
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    b14, b15 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15))
+
+    assert send({"to": "person", "body": " "}).json()["detail"] == "Write a message first"
+    assert send({"to": "person", "body": "hi"}).json()["detail"] == "Choose who to send to"
+    assert send({"to": "several", "body": "hi", "booth_ids": [999999]}).json()["detail"] == "Choose at least one booth"
+
+    r = send({"to": "person", "body": "Hello Harpreet", "person_id": harpreet.id}).json()
+    assert r["label"] == harpreet.name and r["thread_id"]
+    r = send({"to": "booth", "body": "Booth note", "booth_ids": [b14.id, b15.id]}).json()  # booth team = first only
+    assert r["label"] == "Booth 14 team" and r["thread_id"]
+    r = send({"to": "several", "body": "Two booths", "booth_ids": [b14.id, b15.id]}).json()
+    assert r == {"thread_id": None, "label": "2 booth teams"}
+    before = db.scalar(select(func.count()).select_from(Message))
+    r = send({"to": "everyone", "body": "Meeting at 6"}).json()
+    assert r["label"] == "24 booth teams"
+    assert db.scalar(select(func.count()).select_from(Message)) == before + 24
+    assert db.scalar(select(AuditLog).where(AuditLog.action == "Messaged 24 booth teams"))
+    assert field.post("/api/v1/messages", json={"to": "everyone", "body": "x"},
+                      headers={"X-CSRF-Token": csrf}).status_code == 403  # field people reply in their threads instead

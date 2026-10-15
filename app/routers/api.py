@@ -395,6 +395,36 @@ class ReplyIn(BaseModel):
     body: str
 
 
+class MessageBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    people: int
+
+
+class MessagePersonOut(BaseModel):
+    id: int
+    name: str
+    booths: str  # "Booths 14 & 15"
+
+
+class NewMessageOptionsOut(BaseModel):
+    booths: list[MessageBoothOut]
+    people: list[MessagePersonOut]
+
+
+class NewMessageIn(BaseModel):
+    to: str  # person | booth | several | everyone
+    body: str
+    person_id: int | None = None
+    booth_ids: list[int] = []
+
+
+class NewMessageOut(BaseModel):
+    thread_id: int | None  # set when exactly one conversation received it
+    label: str
+
+
 class PasswordIn(BaseModel):
     current: str
     new: str
@@ -669,6 +699,25 @@ def task_create(body: TaskIn, user: User = Depends(require_perm("create_task")),
         raise HTTPException(400, str(e))
     db.commit()
     return TaskCreatedOut(id=task.id)
+
+
+@router.get("/messages/new-options", response_model=NewMessageOptionsOut)
+def new_message_options(user: User = Depends(staff_required), db: Session = Depends(get_db)):  # leader composer
+    o = messaging.new_options(db, user)
+    return NewMessageOptionsOut(
+        booths=[MessageBoothOut(id=b.id, number=b.number, village=b.village, people=len(b.assignments))
+                for b in o["booths"]],
+        people=[MessagePersonOut(id=p.id, name=p.name, booths=booth_label(p.booth_numbers)) for p in o["people"]])
+
+
+@router.post("/messages", response_model=NewMessageOut)
+def new_message(body: NewMessageIn, user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    try:
+        thread_id, label = messaging.send_new(db, user, body.to, body.body, body.person_id, body.booth_ids)
+    except messaging.MessageError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return NewMessageOut(thread_id=thread_id, label=label)
 
 
 @router.get("/messages/threads", response_model=list[ThreadSummaryOut])

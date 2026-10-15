@@ -5,9 +5,9 @@ from fastapi import HTTPException
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..models import Booth, Message, Role, Thread, ThreadKind, ThreadMember, User
+from ..models import Assignment, Booth, Message, Role, Thread, ThreadKind, ThreadMember, User
 from ..timeutil import utcnow
-from . import scope
+from . import audit, scope
 
 
 def booth_thread(db: Session, booth: Booth) -> Thread:
@@ -131,3 +131,48 @@ def unread_by_thread(db: Session, user: User, thread_ids: list[int] | None = Non
 
 def unread_total(db: Session, user: User) -> int:
     return sum(unread_by_thread(db, user).values())
+
+
+class MessageError(ValueError):
+    pass
+
+
+def send_new(db: Session, user: User, to: str, body: str, person_id: int | None,
+             booth_ids: list[int]) -> tuple[int | None, str]:
+    """Send one message to a person, one booth team, several booth teams, or every booth the user oversees.
+    Returns (thread id if exactly one conversation, label). Raises MessageError. The caller commits."""
+    body = body.strip()
+    if not body:
+        raise MessageError("Write a message first")
+    if to == "person":
+        if not person_id:
+            raise MessageError("Choose who to send to")
+        person = scope.get_person(db, user, person_id)
+        thread = direct_thread(db, user, person)
+        post(db, thread, user, body)
+        audit.log(db, user, f"Messaged {person.name}", kind="message")
+        return thread.id, person.name
+
+    allowed = {b.id: b for b in scope.booths(db, user)}
+    if to == "everyone":
+        targets = list(allowed.values())
+    else:
+        targets = [allowed[i] for i in dict.fromkeys(booth_ids) if i in allowed]
+        if to == "booth":
+            targets = targets[:1]
+    if not targets:
+        raise MessageError("Choose at least one booth")
+    last = None
+    for b in targets:
+        last = booth_thread(db, b)
+        post(db, last, user, body)
+    label = f"Booth {targets[0].number} team" if len(targets) == 1 else f"{len(targets)} booth teams"
+    audit.log(db, user, f"Messaged {label}", booth=targets[0] if len(targets) == 1 else None, kind="message")
+    return (last.id if len(targets) == 1 else None), label
+
+
+def new_options(db: Session, user: User) -> dict:
+    """Booths and active people the user can message."""
+    people = list(db.scalars(scope.people_query(user).where(User.is_active.is_(True)).order_by(User.name)
+                             .options(selectinload(User.assignments).selectinload(Assignment.booth))))
+    return {"booths": scope.booths(db, user), "people": people}

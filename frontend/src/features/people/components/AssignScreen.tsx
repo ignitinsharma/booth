@@ -1,6 +1,7 @@
 "use client";
 import { CloudOff } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { BoothChipPicker } from "@/components/shared/BoothChipPicker";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,7 +11,6 @@ import { PillTabs } from "@/components/ui/pill-tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CONTACT_OPTIONS, useAssignForm } from "../hooks/useAssignForm";
-import { BoothPicker } from "./BoothPicker";
 import { TempPasswordDialog } from "./TempPasswordDialog";
 
 export function AssignScreen() {
@@ -73,12 +73,15 @@ export function AssignScreen() {
               </div>
             )}
 
-            <BoothPicker
+            <BoothChipPicker
               booths={f.booths}
               summary={f.selectedSummary}
               onToggle={f.toggleBooth}
-              onSelectUncovered={f.selectUncovered}
-              onClear={f.clearBooths}
+              shortcuts={[
+                { label: "Select all uncovered", onClick: f.selectUncovered },
+                { label: "Clear", onClick: f.clearBooths },
+              ]}
+              legend="Dashed = nobody assigned yet"
             />
 
             <div className="flex flex-col gap-2">
