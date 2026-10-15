@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..config import settings
 from ..db import get_db
-from ..models import AuditLog, Issue, IssueStatus, Priority, Task, TaskEvent, TaskStatus, User
+from ..models import AuditLog, Issue, IssueStatus, Message, Priority, Task, TaskEvent, TaskStatus, User
 from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, require_perm, staff_required
 from ..labels import ISSUE_KIND, booth_label
 from ..services import dashboard as dashboard_service
@@ -18,7 +18,7 @@ from ..services import issues as issue_service
 from ..services import people as people_service
 from ..services import search as search_service
 from ..services import tasks as task_service
-from ..services import scope, stats
+from ..services import messaging, scope, stats
 from ..timeutil import ago, greeting, long_date, timedelta, utcnow, when
 from ..web import nav_counts
 from .auth import attempt_login, change_password
@@ -363,6 +363,38 @@ class AskOut(BaseModel):
     thread_id: int
 
 
+class ThreadSummaryOut(BaseModel):
+    id: int
+    title: str
+    subtitle: str
+    kind: str  # booth | direct
+    booth_id: int | None
+    last: str | None  # "You: …" / "Harpreet: …"
+    when: str
+    unread: int
+
+
+class MessageOut(BaseModel):
+    id: int
+    body: str
+    sender: str
+    mine: bool
+    when: str
+
+
+class ThreadOut(BaseModel):
+    id: int
+    title: str
+    subtitle: str
+    kind: str
+    booth_id: int | None
+    messages: list[MessageOut]  # oldest first, last 100
+
+
+class ReplyIn(BaseModel):
+    body: str
+
+
 class PasswordIn(BaseModel):
     current: str
     new: str
@@ -637,6 +669,45 @@ def task_create(body: TaskIn, user: User = Depends(require_perm("create_task")),
         raise HTTPException(400, str(e))
     db.commit()
     return TaskCreatedOut(id=task.id)
+
+
+@router.get("/messages/threads", response_model=list[ThreadSummaryOut])
+def message_threads(user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    out = []
+    for t in messaging.summaries(db, user):
+        last = None
+        if t.last:
+            who = "You" if t.last.sender_id == user.id else (t.last.sender.first_name if t.last.sender else "")
+            last = f"{who}: {t.last.body}"
+        out.append(ThreadSummaryOut(id=t.thread.id, title=t.title, subtitle=t.subtitle, kind=t.thread.kind.value,
+                                    booth_id=t.thread.booth_id, last=last, when=when(t.thread.last_message_at),
+                                    unread=t.unread))
+    db.commit()  # summaries may create booth threads lazily
+    return out
+
+
+@router.get("/messages/threads/{thread_id}", response_model=ThreadOut)
+def message_thread(thread_id: int, user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    t = messaging.get_thread(db, user, thread_id)  # 404 if not visible to the user
+    msgs = list(db.scalars(select(Message).where(Message.thread_id == t.id).order_by(Message.created_at.desc())
+                           .limit(100).options(selectinload(Message.sender))))
+    msgs.reverse()
+    title, subtitle = messaging.title_for(t, user)
+    messaging.mark_read(db, t, user)
+    db.commit()
+    return ThreadOut(id=t.id, title=title, subtitle=subtitle, kind=t.kind.value, booth_id=t.booth_id,
+                     messages=[MessageOut(id=m.id, body=m.body, sender=m.sender.name if m.sender else "Deleted user",
+                                          mine=m.sender_id == user.id, when=when(m.created_at)) for m in msgs])
+
+
+@router.post("/messages/threads/{thread_id}", status_code=204)
+def message_reply(thread_id: int, body: ReplyIn, user: User = Depends(require_perm("send_message")),
+                  db: Session = Depends(get_db)):
+    t = messaging.get_thread(db, user, thread_id)
+    if body.body.strip():
+        messaging.post(db, t, user, body.body)
+        db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/tasks", response_model=list[TaskOut])

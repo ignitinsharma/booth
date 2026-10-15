@@ -359,3 +359,38 @@ def test_issue_detail_and_actions(leader, field, db):
     assert issue.status == IssueStatus.dismissed
     post(f"/api/v1/issues/{issue.id}/reopen")  # leave it open for later tests
     assert field.post(f"/api/v1/issues/{issue.id}/reopen", headers={"X-CSRF-Token": csrf}).status_code == 403
+
+
+def test_messages_api(leader, field, db):
+    from app.models import Message, Thread
+    from app.services import messaging
+    csrf = leader.get("/api/v1/csrf").json()["token"]
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    simran = db.scalar(select(User).where(User.phone == LEADER))
+    # Harpreet writes to Simran, so Simran has something unread
+    thread = messaging.direct_thread(db, harpreet, simran)
+    messaging.post(db, thread, harpreet, "Reached the booth")
+    db.commit()
+
+    threads = leader.get("/api/v1/messages/threads").json()
+    mine = next(t for t in threads if t["id"] == thread.id)
+    assert mine["kind"] == "direct" and mine["unread"] >= 1 and mine["last"].startswith("Harpreet:")
+
+    d = leader.get(f"/api/v1/messages/threads/{thread.id}").json()  # opening marks it read
+    assert d["messages"][-1]["body"] == "Reached the booth" and not d["messages"][-1]["mine"]
+    assert next(t for t in leader.get("/api/v1/messages/threads").json() if t["id"] == thread.id)["unread"] == 0
+
+    post = lambda body: leader.post(f"/api/v1/messages/threads/{thread.id}", json={"body": body},  # noqa: E731
+                                    headers={"X-CSRF-Token": csrf})
+    count = db.scalar(select(func.count()).select_from(Message).where(Message.thread_id == thread.id))
+    assert post("Thanks!").status_code == 204
+    assert post("   ").status_code == 204  # blank replies are ignored
+    assert db.scalar(select(func.count()).select_from(Message).where(Message.thread_id == thread.id)) == count + 1
+    last = leader.get(f"/api/v1/messages/threads/{thread.id}").json()["messages"][-1]
+    assert last["body"] == "Thanks!" and last["mine"]
+
+    other = Thread(kind=messaging.ThreadKind.direct)  # a conversation Simran is not part of
+    db.add(other)
+    db.commit()
+    assert leader.get(f"/api/v1/messages/threads/{other.id}").status_code == 404
+    assert field.get("/api/v1/messages/threads").status_code == 403
