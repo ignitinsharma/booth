@@ -691,3 +691,47 @@ def test_field_tasks_api(field, leader, db):
     assert field.get(f"/api/v1/m/tasks?booth={b20.id}").json()["booth"]["number"] == 15  # not theirs: ignored
     field.get(f"/api/v1/m/tasks?booth={b14.id}")
     assert leader.get("/api/v1/m/tasks").status_code == 403
+
+
+def test_field_task_actions_api(field, leader, db):
+    from app.models import TaskEvent
+    b14 = db.scalar(select(Booth).where(Booth.number == 14))
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    lc = leader.get("/api/v1/csrf").json()["token"]
+    tid = leader.post("/api/v1/tasks", json={"title": "Field detail test", "booth_id": b14.id, "assignee_id": harpreet.id,
+                                             "priority": "high", "instructions": "Line one\nLine two"},
+                      headers={"X-CSRF-Token": lc}).json()["id"]
+    fc = field.get("/api/v1/csrf").json()["token"]
+    post = lambda url, **kw: field.post(url, headers={"X-CSRF-Token": fc}, **kw)  # noqa: E731
+
+    d = field.get(f"/api/v1/m/tasks/{tid}").json()
+    assert d["title"] == "Field detail test" and d["state"] == "pending" and d["people"] == []
+    assert d["instructions"] == "Line one\nLine two" and d["booth_number"] == 14
+
+    assert post(f"/api/v1/m/tasks/{tid}/update", data={"note": "  "}).json()["detail"] == "Add a note or a photo"
+    bad = post(f"/api/v1/m/tasks/{tid}/update", data={"note": "x"}, files={"photo": ("a.exe", b"MZ", "application/octet-stream")})
+    assert bad.status_code == 400 and "not allowed" in bad.json()["detail"]
+    ok = post(f"/api/v1/m/tasks/{tid}/update", data={"note": "4 of 9 done"},
+              files={"photo": ("p.png", b"\x89PNG\r\n\x1a\nfake", "image/png")})
+    assert ok.status_code == 204
+    d = field.get(f"/api/v1/m/tasks/{tid}").json()
+    assert d["state"] == "progress"  # an update starts a pending task
+    upd = d["events"][-1]
+    assert upd["kind"] == "progress" and upd["note"] == "4 of 9 done" and upd["photo"].startswith("/media/")
+    assert field.get(upd["photo"]).status_code == 200 and leader.get(upd["photo"]).status_code == 200
+    other = json_client()
+    api_login(other, FIELD2)
+    assert other.get(upd["photo"]).status_code == 404  # not their booth
+
+    assert post(f"/api/v1/m/tasks/{tid}/start").status_code == 204  # already started: no change
+    assert post(f"/api/v1/m/tasks/{tid}/complete", json={"note": "All done"}).status_code == 204
+    d = field.get(f"/api/v1/m/tasks/{tid}").json()
+    assert d["state"] == "done" and d["events"][-1]["kind"] == "completed"
+    assert leader.get(f"/api/v1/tasks/{tid}").json()["events"][-2]["photo"] == upd["photo"]
+
+    assert other.get(f"/api/v1/m/tasks/{tid}").status_code == 404
+    assert leader.get(f"/api/v1/m/tasks/{tid}").status_code == 403
+    for e in db.scalars(select(TaskEvent).where(TaskEvent.task_id == tid)):
+        db.delete(e)
+    db.delete(db.get(Task, tid))
+    db.commit()

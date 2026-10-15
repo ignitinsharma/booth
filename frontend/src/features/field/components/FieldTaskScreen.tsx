@@ -1,0 +1,146 @@
+"use client";
+import Link from "next/link";
+import { ArrowLeft, Camera, CircleCheck, CloudOff, Loader2, Play, SearchX, Send, TriangleAlert, X } from "lucide-react";
+import { ConfirmButton } from "@/components/shared/ConfirmButton";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { TaskHistory } from "@/features/tasks";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { useFieldTask } from "../hooks/useFieldTask";
+
+const BIG = "h-12 w-full rounded-pill text-base";
+
+export function FieldTaskScreen() {
+  const f = useFieldTask();
+  const back = (
+    <Link href="/m/tasks" className="inline-flex w-fit items-center gap-1.5 rounded-pill text-sm text-ink-muted hover:text-ink">
+      <ArrowLeft size={16} strokeWidth={1.75} /> My tasks
+    </Link>
+  );
+
+  if (f.notFound) return <div className="flex flex-col gap-4">{back}<EmptyState icon={SearchX} title="Task not found" message="It may have been reassigned to someone else." /></div>;
+  if (f.error) return <div className="flex flex-col gap-4">{back}<EmptyState icon={CloudOff} title="Couldn't load this task" message={f.error} action={<Button variant="outline" onClick={f.retry}>Try again</Button>} /></div>;
+  if (f.isLoading || !f.task) {
+    return (
+      <div aria-busy aria-label="Loading task" className="flex flex-col gap-4">
+        {back}
+        <Skeleton className="h-48 rounded-card" />
+        <Skeleton className="h-12 rounded-pill" />
+        <Skeleton className="h-40 rounded-card" />
+      </div>
+    );
+  }
+  const t = f.task;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {back}
+
+      <Card className="gap-3 px-5">
+        <div className="flex items-center justify-between gap-2">
+          <span className={cn("rounded-pill px-2 py-0.5 text-xs font-medium", t.chip.className)}>{t.chip.label}</span>
+          <span className={cn("text-xs tabular-nums", t.overdue ? "text-data-red" : "text-ink-muted")}>{t.due}</span>
+        </div>
+        <h1 className="text-lg font-semibold text-ink">{t.title}</h1>
+        <p className="flex items-center gap-2 text-xs text-ink-muted">
+          {t.meta} ·
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-pill" style={{ background: t.status.color }} aria-hidden /> {t.status.label}
+          </span>
+        </p>
+        <div className="border-t border-border/60 pt-3">
+          <p className="mb-1 text-xs font-medium text-ink-muted">Instructions</p>
+          <p className="text-sm whitespace-pre-wrap text-ink">{t.instructions}</p>
+        </div>
+      </Card>
+
+      {f.actionError && <p role="alert" className="text-sm text-data-red">{f.actionError}</p>}
+
+      {f.isOpen &&
+        (f.isPendingTask ? (
+          <Button className={BIG} onClick={f.start} disabled={f.isStarting}>
+            {f.isStarting ? <Loader2 className="animate-spin" /> : <Play />}
+            {f.isStarting ? "Starting…" : "Start task"}
+          </Button>
+        ) : (
+          <>
+            <Card className="px-5">
+              <form onSubmit={f.sendUpdate} noValidate className="flex flex-col gap-3">
+                <Label htmlFor="update-note">Progress update</Label>
+                <Textarea id="update-note" value={f.note} onChange={(e) => f.setNote(e.target.value)} placeholder="e.g. 4 of 9 households done" disabled={f.isSending} />
+                {f.preview ? (
+                  <div className="relative w-fit">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen photo */}
+                    <img src={f.preview} alt="Photo to send" className="max-h-40 rounded-item border border-border/60 object-cover" />
+                    <button
+                      type="button"
+                      aria-label="Remove photo"
+                      onClick={() => f.setPhoto(null)}
+                      disabled={f.isSending}
+                      className="absolute -top-2 -right-2 flex size-7 items-center justify-center rounded-pill bg-dark text-dark-foreground shadow-card"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <Button variant="outline" nativeButton={false} render={<label htmlFor="update-photo" />} className="w-fit cursor-pointer" disabled={f.isSending}>
+                    <Camera /> Add photo
+                  </Button>
+                )}
+                <input
+                  id="update-photo"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  onChange={(e) => {
+                    f.setPhoto(e.target.files?.[0] ?? null);
+                    e.target.value = ""; // choosing the same photo again still fires onChange
+                  }}
+                />
+                <Button type="submit" variant="outline" className={BIG} disabled={!f.canSend}>
+                  {f.isSending ? <Loader2 className="animate-spin" /> : <Send />}
+                  {f.isSending ? "Sending…" : "Send update"}
+                </Button>
+                {f.sent && !f.note && <p className="text-sm text-data-green">Update sent to your leader</p>}
+              </form>
+            </Card>
+            <ConfirmButton
+              title="Mark this task complete?"
+              description="Your leader sees it as completed straight away."
+              confirmLabel="Mark complete"
+              onConfirm={f.completeTask}
+              disabled={f.isCompleting}
+              variant="default"
+              size="lg"
+              className={cn(BIG, "bg-data-green text-dark-foreground hover:bg-data-green/90")}
+            >
+              {f.isCompleting ? <Loader2 className="animate-spin" /> : <CircleCheck />}
+              {f.isCompleting ? "Completing…" : "Mark complete"}
+            </ConfirmButton>
+          </>
+        ))}
+
+      {f.isOpen && (
+        <Button variant="ghost" className={BIG} nativeButton={false} render={<Link href={f.reportHref} />}>
+          <TriangleAlert /> Something is blocking me
+        </Button>
+      )}
+
+      {t.events.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>History</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <TaskHistory events={t.events} />
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

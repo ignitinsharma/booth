@@ -22,7 +22,7 @@ from ..services import people as people_service
 from ..services import reports as report_service
 from ..services import search as search_service
 from ..services import tasks as task_service
-from ..services import messaging, scope, stats
+from ..services import messaging, scope, stats, uploads
 from ..services import field as field_service
 from ..services import imports as import_service
 from ..services import org as org_service
@@ -1061,12 +1061,17 @@ def task_detail(task_id: int, user: User = Depends(staff_required), db: Session 
         selectinload(Task.events).selectinload(TaskEvent.author)))
     if not t:
         raise HTTPException(404, "Task not found")  # also outside the user's scope
+    return _task_detail_out(t, people=True)
+
+
+def _task_detail_out(t: Task, people: bool) -> TaskDetailOut:
+    """Shared by the leaders' task page and the field app (which doesn't need the booth's people)."""
     return TaskDetailOut(
         id=t.id, title=t.title, instructions=t.instructions, booth_id=t.booth_id, booth_number=t.booth.number,
         village=t.booth.village, assignee_id=t.assignee_id, assignee=t.assignee.name if t.assignee else None,
         priority=t.priority.value, status=t.display_status, state=t.status.value, overdue=t.is_overdue,
         due=when(t.due_at), created_by=t.created_by.name if t.created_by else None,
-        people=[{"id": a.user.id, "name": a.user.name} for a in t.booth.assignments if a.user.is_active],
+        people=[{"id": a.user.id, "name": a.user.name} for a in t.booth.assignments if a.user.is_active] if people else [],
         events=[TaskEventOut(id=e.id, kind=e.kind, note=e.note, author=e.author.name if e.author else "System",
                              when=when(e.created_at), photo=f"/media/{e.attachment}" if e.attachment else None)
                 for e in t.events])
@@ -1357,3 +1362,40 @@ def field_tasks(request: Request, booth: int | None = None, user: User = Depends
     b = field_service.current_booth(request, user, booth)
     return FieldTasksOut(booths=[_field_booth(x) for x in user.booths], booth=_field_booth(b) if b else None,
                          tasks=[_task_out(t) for t in field_service.my_tasks(db, user, b)])
+
+
+
+class NoteIn(BaseModel):
+    note: str = ""
+
+
+@router.get("/m/tasks/{task_id}", response_model=TaskDetailOut)
+def field_task(task_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
+    return _task_detail_out(field_service.my_task(db, user, task_id), people=False)
+
+
+@router.post("/m/tasks/{task_id}/start", status_code=204)
+def field_task_start(task_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
+    field_service.start_task(db, user, field_service.my_task(db, user, task_id))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/m/tasks/{task_id}/update", status_code=204)
+async def field_task_update(task_id: int, note: str = Form(""), photo: UploadFile | None = File(None),
+                            user: User = Depends(field_required), db: Session = Depends(get_db)):
+    task = field_service.my_task(db, user, task_id)
+    if not note.strip() and (photo is None or not photo.filename):
+        raise HTTPException(400, "Add a note or a photo")
+    if not field_service.send_update(db, user, task, note, await uploads.save(photo, "image")):
+        raise HTTPException(400, "Add a note or a photo")  # e.g. an empty photo file
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/m/tasks/{task_id}/complete", status_code=204)
+def field_task_complete(task_id: int, body: NoteIn, user: User = Depends(field_required),
+                        db: Session = Depends(get_db)):
+    field_service.complete_task(db, user, field_service.my_task(db, user, task_id), body.note)
+    db.commit()
+    return Response(status_code=204)

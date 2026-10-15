@@ -14,11 +14,12 @@ type Props = {
   disabled?: boolean;
   variant?: React.ComponentProps<typeof Button>["variant"];
   size?: React.ComponentProps<typeof Button>["size"];
+  className?: string;
 };
 
 /** A button that asks "are you sure?" before running an action. */
 export function ConfirmButton({
-  children, title, description, confirmLabel, onConfirm, destructive, disabled, variant = "outline", size = "sm",
+  children, title, description, confirmLabel, onConfirm, destructive, disabled, variant = "outline", size = "sm", className,
 }: Props) {
   const [open, setOpen] = useState(false);
   return (
@@ -30,7 +31,7 @@ export function ConfirmButton({
       confirmLabel={confirmLabel}
       onConfirm={onConfirm}
       destructive={destructive}
-      trigger={<Button variant={variant} size={size} disabled={disabled} />}
+      trigger={<Button variant={variant} size={size} disabled={disabled} className={className} />}
     >
       {children}
     </ConfirmDialog>

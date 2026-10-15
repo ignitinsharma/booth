@@ -4,14 +4,14 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
-from ..models import (AuditLog, Booth, DailyUpdate, Issue, IssueKind, Message, Priority, Task, TaskEvent, TaskStatus,
+from ..models import (AuditLog, Booth, DailyUpdate, Issue, IssueKind, Message, Priority, Task, TaskStatus,
                       User)
 from ..security import field_required
 from ..services import audit, messaging, uploads
 from ..timeutil import day_start_utc, local_today, timedelta, utcnow
 from ..web import flash, redirect, render, to_int
-from ..services.field import acknowledge, current_booth, home_summary, my_task, my_tasks
-from ..services.tasks import set_status
+from ..services.field import (acknowledge, complete_task, current_booth, home_summary, my_task, my_tasks, send_update,
+                              start_task)
 
 router = APIRouter(prefix="/m")
 
@@ -43,9 +43,8 @@ def task_detail(request: Request, task_id: int, user: User = Depends(field_requi
 @router.post("/tasks/{task_id}/start")
 def task_start(request: Request, task_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
     task = my_task(db, user, task_id)
-    if task.status == TaskStatus.pending:
-        set_status(db, task, user, TaskStatus.progress)
-        db.commit()
+    start_task(db, user, task)
+    db.commit()
     return redirect(f"/m/tasks/{task.id}")
 
 
@@ -53,12 +52,7 @@ def task_start(request: Request, task_id: int, user: User = Depends(field_requir
 async def task_update(request: Request, task_id: int, note: str = Form(""), photo: UploadFile | None = File(None),
                       user: User = Depends(field_required), db: Session = Depends(get_db)):
     task = my_task(db, user, task_id)
-    name = await uploads.save(photo, "image")
-    if note.strip() or name:
-        if task.status == TaskStatus.pending:
-            set_status(db, task, user, TaskStatus.progress)
-        task.events.append(TaskEvent(author_id=user.id, kind="progress", note=note.strip(), attachment=name))
-        audit.log(db, user, f"Progress update on task #{task.id}", booth=task.booth, kind="task")
+    if send_update(db, user, task, note, await uploads.save(photo, "image")):
         db.commit()
         flash(request, "Update sent to your leader")
     return redirect(f"/m/tasks/{task.id}")
@@ -68,7 +62,7 @@ async def task_update(request: Request, task_id: int, note: str = Form(""), phot
 def task_complete(request: Request, task_id: int, note: str = Form(""), user: User = Depends(field_required),
                   db: Session = Depends(get_db)):
     task = my_task(db, user, task_id)
-    set_status(db, task, user, TaskStatus.done, note.strip())
+    complete_task(db, user, task, note)
     db.commit()
     flash(request, f"Task #{task.id} marked complete")
     return redirect("/m/tasks")

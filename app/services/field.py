@@ -5,8 +5,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..models import (Acknowledgement, Announcement, Assignment, Booth, DailyUpdate, Issue, IssueStatus, Task,
-                      TaskStatus, User, announcement_booths)
+                      TaskEvent, TaskStatus, User, announcement_booths)
 from ..timeutil import local_today, timedelta, utcnow
+from . import audit
+from .tasks import set_status
 
 
 def current_booth(request: Request, user: User, booth: int | None = None) -> Booth | None:
@@ -85,3 +87,24 @@ def my_tasks(db: Session, user: User, b: Booth | None) -> list[Task]:
                            .where(Task.booth_id == b.id, Task.assignee_id == user.id)
                            .order_by(Task.status == TaskStatus.done, Task.due_at.is_(None), Task.due_at)
                            .limit(50)))
+
+
+def start_task(db: Session, user: User, task: Task) -> None:
+    if task.status == TaskStatus.pending:
+        set_status(db, task, user, TaskStatus.progress)
+
+
+def send_update(db: Session, user: User, task: Task, note: str, photo: str | None) -> bool:
+    """A progress note and/or photo for the leader; starts a pending task. False if both are empty."""
+    note = note.strip()
+    if not note and not photo:
+        return False
+    if task.status == TaskStatus.pending:
+        set_status(db, task, user, TaskStatus.progress)
+    task.events.append(TaskEvent(author_id=user.id, kind="progress", note=note, attachment=photo))
+    audit.log(db, user, f"Progress update on task #{task.id}", booth=task.booth, kind="task")
+    return True
+
+
+def complete_task(db: Session, user: User, task: Task, note: str = "") -> None:
+    set_status(db, task, user, TaskStatus.done, note.strip())
