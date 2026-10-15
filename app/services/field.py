@@ -1,0 +1,77 @@
+"""The field person's app (/m): the current booth, their tasks, pending announcements and streak.
+Shared by the Jinja field app (routers/worker.py) and the JSON API."""
+from fastapi import HTTPException, Request
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from ..models import (Acknowledgement, Announcement, Assignment, Booth, DailyUpdate, Issue, IssueStatus, Task,
+                      TaskStatus, User, announcement_booths)
+from ..timeutil import local_today, timedelta, utcnow
+
+
+def current_booth(request: Request, user: User, booth: int | None = None) -> Booth | None:
+    booths = user.booths
+    if not booths:
+        return None
+    by_id = {b.id: b for b in booths}
+    if booth in by_id:
+        request.session["booth_id"] = booth
+    return by_id.get(request.session.get("booth_id")) or booths[0]
+
+
+def my_task(db: Session, user: User, task_id: int) -> Task:
+    task = db.scalar(select(Task).where(Task.id == task_id, Task.assignee_id == user.id))
+    if not task:
+        raise HTTPException(404, "Task not found")
+    return task
+
+
+def pending_announcements(db: Session, user: User) -> list[Announcement]:
+    my_booths = select(Assignment.booth_id).where(Assignment.user_id == user.id)
+    contact_booths = select(Assignment.booth_id).where(Assignment.user_id == user.id, Assignment.is_contact.is_(True))
+    targeted = select(announcement_booths.c.announcement_id).where(announcement_booths.c.booth_id.in_(my_booths))
+    targeted_contacts = select(announcement_booths.c.announcement_id).where(
+        announcement_booths.c.booth_id.in_(contact_booths))
+    acked = select(Acknowledgement.announcement_id).where(Acknowledgement.user_id == user.id)
+    return list(db.scalars(
+        select(Announcement).where(
+            or_(Announcement.id.in_(targeted) & ~Announcement.contacts_only,
+                Announcement.id.in_(targeted_contacts) & Announcement.contacts_only),
+            Announcement.id.not_in(acked),
+            Announcement.created_at >= utcnow() - timedelta(days=14))
+        .order_by(Announcement.created_at.desc()).limit(5)))
+
+
+def streak(db: Session, user: User) -> int:
+    days = set(db.scalars(select(DailyUpdate.date).where(
+        DailyUpdate.user_id == user.id, DailyUpdate.date >= local_today() - timedelta(days=60)).distinct()))
+    d = local_today()
+    if d not in days:
+        d -= timedelta(days=1)  # today's update may not be in yet
+    n = 0
+    while d in days:
+        n += 1
+        d -= timedelta(days=1)
+    return n
+
+
+def home_summary(db: Session, user: User, b: Booth | None) -> dict:
+    """The numbers on the field home page for the current booth."""
+    pending = open_issues = 0
+    if b:
+        pending = db.scalar(select(func.count()).select_from(Task).where(
+            Task.booth_id == b.id, Task.assignee_id == user.id, Task.status != TaskStatus.done)) or 0
+        open_issues = db.scalar(select(func.count()).select_from(Issue).where(
+            Issue.booth_id == b.id, Issue.status.in_((IssueStatus.open, IssueStatus.ack)))) or 0
+    updated_today = bool(b and db.scalar(select(DailyUpdate.id).where(
+        DailyUpdate.booth_id == b.id, DailyUpdate.user_id == user.id, DailyUpdate.date == local_today())))
+    return {"pending": pending, "open_issues": open_issues, "streak": streak(db, user),
+            "announcements": pending_announcements(db, user), "updated_today": updated_today}
+
+
+def acknowledge(db: Session, user: User, ann_id: int) -> bool:
+    """Acknowledge one of the user's pending announcements; False if it isn't one."""
+    if not any(a.id == ann_id for a in pending_announcements(db, user)):
+        return False
+    db.add(Acknowledgement(announcement_id=ann_id, user_id=user.id))
+    return True

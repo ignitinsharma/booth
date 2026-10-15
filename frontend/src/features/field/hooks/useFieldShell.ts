@@ -1,0 +1,38 @@
+"use client";
+import { useQuery } from "@tanstack/react-query";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { House, ListChecks, MessageCircle, UserRound } from "lucide-react";
+import { useMe } from "@/features/auth";
+import { fieldApi } from "../api";
+
+const TABS = [
+  { href: "/m", label: "Home", icon: House, exact: true },
+  { href: "/m/tasks", label: "Tasks", icon: ListChecks },
+  { href: "/m/messages", label: "Messages", icon: MessageCircle, badge: true },
+  { href: "/m/me", label: "Me", icon: UserRound },
+];
+
+/** The field app frame: who is signed in, the tab bar and its unread badge. Staff are sent to their dashboard. */
+export function useFieldShell() {
+  const { me } = useMe();
+  const router = useRouter();
+  const pathname = usePathname();
+  const isField = me?.role === "field";
+  const { data } = useQuery({ queryKey: ["field-badges"], queryFn: fieldApi.badges, enabled: isField, refetchInterval: 60_000 });
+
+  useEffect(() => {
+    if (me && !isField) router.replace("/dashboard");
+  }, [me, isField, router]);
+
+  const booths = [...(me?.booths ?? [])].sort((a, b) => a - b);
+  return {
+    ready: isField,
+    covers: booths.length === 0 ? "" : booths.length === 1 ? `Booth ${booths[0]}` : `Booths ${booths.slice(0, -1).join(", ")} & ${booths.at(-1)}`,
+    tabs: TABS.map((t) => ({
+      ...t,
+      active: t.exact ? pathname === t.href : pathname === t.href || pathname.startsWith(`${t.href}/`),
+      count: t.badge ? (data?.unread ?? 0) : 0,
+    })),
+  };
+}

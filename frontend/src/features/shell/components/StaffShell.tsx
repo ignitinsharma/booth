@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { LogOut, Smartphone } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { BottomNav } from "@/components/layout/BottomNav";
@@ -19,11 +20,16 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
           className="w-full max-w-md"
           icon={Smartphone}
           title="This area is for leaders"
-          message="The new field app is still being built. Keep using the current field app on your phone."
+          message="Your work is in the field app."
           action={
-            <Button variant="outline" onClick={shell.logout}>
-              <LogOut /> Sign out
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button nativeButton={false} render={<Link href="/m" />}>
+                <Smartphone /> Open the field app
+              </Button>
+              <Button variant="outline" onClick={shell.logout}>
+                <LogOut /> Sign out
+              </Button>
+            </div>
           }
         />
       </div>

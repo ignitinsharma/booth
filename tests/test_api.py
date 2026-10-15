@@ -643,3 +643,33 @@ def test_admin_permissions_api(admin, leader, field):
     assert next(x for x in r["rows"] if x["key"] == "view_reports")["grants"]["leader"] == "Own scope"
     for c in (leader, field):
         assert c.get("/api/v1/admin/permissions").status_code == 403
+
+
+def test_field_home_api(field, leader, db):
+    b14, b15, b20 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15, 20))
+    h = field.get(f"/api/v1/m/home?booth={b14.id}").json()
+    assert h["first_name"] == "Harpreet" and h["covers"] == "Booths 14 & 15"
+    assert [b["number"] for b in h["booths"]] == [14, 15] and h["booth"]["number"] == 14
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    mine = db.scalar(select(func.count()).select_from(Task).where(
+        Task.booth_id == b14.id, Task.assignee_id == harpreet.id, Task.status != "done"))
+    assert h["pending"] == mine and h["streak"] >= 0 and isinstance(h["updated_today"], bool)
+
+    assert field.get(f"/api/v1/m/home?booth={b15.id}").json()["booth"]["number"] == 15
+    assert field.get("/api/v1/m/home").json()["booth"]["number"] == 15        # kept in the session
+    assert field.get(f"/api/v1/m/home?booth={b20.id}").json()["booth"]["number"] == 15  # not theirs: ignored
+    field.get(f"/api/v1/m/home?booth={b14.id}")
+
+    csrf = leader.get("/api/v1/csrf").json()["token"]
+    ann_id = leader.post("/api/v1/announcements", json={"title": "Field home test", "body": "Read me", "audience": "selected",
+                                                        "booth_ids": [b14.id]}, headers={"X-CSRF-Token": csrf}).json()["id"]
+    h = field.get("/api/v1/m/home").json()
+    a = next(x for x in h["announcements"] if x["id"] == ann_id)
+    assert a["require_ack"] and a["priority"] == "high" and a["when"].startswith("Today")
+    fc = field.get("/api/v1/csrf").json()["token"]
+    assert field.post(f"/api/v1/m/announcements/{ann_id}/ack", headers={"X-CSRF-Token": fc}).status_code == 204
+    assert field.post(f"/api/v1/m/announcements/{ann_id}/ack", headers={"X-CSRF-Token": fc}).status_code == 404
+    assert all(x["id"] != ann_id for x in field.get("/api/v1/m/home").json()["announcements"])
+    assert field.get("/api/v1/m/badges").json()["unread"] >= 0
+    for url in ("/api/v1/m/home", "/api/v1/m/badges"):
+        assert leader.get(url).status_code == 403

@@ -12,8 +12,8 @@ from ..config import settings
 from ..db import get_db
 from ..models import (AuditLog, Constituency, Issue, IssueStatus, Message, Priority, Role, Task, TaskEvent, TaskStatus,
                       User)
-from ..security import (PERMISSIONS, admin_required, can, csrf_token, login_required, logout_user, require_perm,
-                        staff_required)
+from ..security import (PERMISSIONS, admin_required, can, csrf_token, field_required, login_required, logout_user,
+                        require_perm, staff_required)
 from ..labels import ISSUE_KIND, ROLE, booth_label
 from ..services import announcements as announcement_service
 from ..services import dashboard as dashboard_service
@@ -23,6 +23,7 @@ from ..services import reports as report_service
 from ..services import search as search_service
 from ..services import tasks as task_service
 from ..services import messaging, scope, stats
+from ..services import field as field_service
 from ..services import imports as import_service
 from ..services import org as org_service
 from ..services import users as user_service
@@ -658,6 +659,39 @@ class PermissionsOut(BaseModel):
     rows: list[PermissionRowOut]  # PERMISSIONS order (app/security.py)
 
 
+class FieldBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+
+
+class FieldAnnouncementOut(BaseModel):
+    id: int
+    title: str
+    body: str
+    priority: str  # normal | high | urgent
+    require_ack: bool
+    when: str
+
+
+class FieldHomeOut(BaseModel):
+    greeting: str
+    first_name: str
+    covers: str                       # "Booths 14 & 15", "" with no booths
+    booths: list[FieldBoothOut]
+    booth: FieldBoothOut | None       # the current booth (kept in the session, like the old /m app)
+    pending: int                      # my open tasks at this booth
+    open_issues: int                  # at this booth
+    streak: int                       # days in a row with a daily update
+    updated_today: bool
+    unread: int
+    announcements: list[FieldAnnouncementOut]  # waiting for me, newest first
+
+
+class FieldBadgesOut(BaseModel):
+    unread: int
+
+
 class NameIn(BaseModel):
     name: str
 
@@ -1271,3 +1305,37 @@ def admin_permissions(user: User = Depends(admin_required)):
     return PermissionsOut(roles=[{"key": r.value, "label": ROLE[r.value]} for r in Role],
                           rows=[PermissionRowOut(key=k, label=label, grants={r.value: g for r, g in grants.items()})
                                 for k, label, grants in PERMISSIONS])
+
+
+# ── field app (/m) ─────────────────────────────────────────────────────────
+
+def _field_booth(b) -> FieldBoothOut:
+    return FieldBoothOut(id=b.id, number=b.number, village=b.village)
+
+
+@router.get("/m/home", response_model=FieldHomeOut)
+def field_home(request: Request, booth: int | None = None, user: User = Depends(field_required),
+               db: Session = Depends(get_db)):
+    b = field_service.current_booth(request, user, booth)
+    h = field_service.home_summary(db, user, b)
+    return FieldHomeOut(
+        greeting=greeting(), first_name=user.first_name, covers=booth_label(user.booth_numbers) if user.booths else "",
+        booths=[_field_booth(x) for x in user.booths], booth=_field_booth(b) if b else None,
+        pending=h["pending"], open_issues=h["open_issues"], streak=h["streak"], updated_today=h["updated_today"],
+        unread=messaging.unread_total(db, user),
+        announcements=[FieldAnnouncementOut(id=a.id, title=a.title, body=a.body, priority=a.priority.value,
+                                            require_ack=a.require_ack, when=when(a.created_at))
+                       for a in h["announcements"]])
+
+
+@router.post("/m/announcements/{ann_id}/ack", status_code=204)
+def field_ack(ann_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
+    if not field_service.acknowledge(db, user, ann_id):
+        raise HTTPException(404, "Announcement not found")
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.get("/m/badges", response_model=FieldBadgesOut)
+def field_badges(user: User = Depends(field_required), db: Session = Depends(get_db)):
+    return FieldBadgesOut(unread=messaging.unread_total(db, user))

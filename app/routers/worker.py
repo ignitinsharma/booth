@@ -4,61 +4,16 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
-from ..models import (Acknowledgement, Announcement, Assignment, AuditLog, Booth, DailyUpdate, Issue, IssueKind, IssueStatus,
-                      Message, Priority, Task, TaskEvent, TaskStatus, User, announcement_booths)
+from ..models import (AuditLog, Booth, DailyUpdate, Issue, IssueKind, Message, Priority, Task, TaskEvent, TaskStatus,
+                      User)
 from ..security import field_required
 from ..services import audit, messaging, uploads
 from ..timeutil import day_start_utc, local_today, timedelta, utcnow
 from ..web import flash, redirect, render, to_int
+from ..services.field import acknowledge, current_booth, home_summary, my_task
 from ..services.tasks import set_status
 
 router = APIRouter(prefix="/m")
-
-
-def current_booth(request: Request, user: User, booth: int | None = None) -> Booth | None:
-    booths = user.booths
-    if not booths:
-        return None
-    by_id = {b.id: b for b in booths}
-    if booth in by_id:
-        request.session["booth_id"] = booth
-    return by_id.get(request.session.get("booth_id")) or booths[0]
-
-
-def my_task(db: Session, user: User, task_id: int) -> Task:
-    task = db.scalar(select(Task).where(Task.id == task_id, Task.assignee_id == user.id))
-    if not task:
-        raise HTTPException(404, "Task not found")
-    return task
-
-
-def pending_announcements(db: Session, user: User) -> list[Announcement]:
-    my_booths = select(Assignment.booth_id).where(Assignment.user_id == user.id)
-    contact_booths = select(Assignment.booth_id).where(Assignment.user_id == user.id, Assignment.is_contact.is_(True))
-    targeted = select(announcement_booths.c.announcement_id).where(announcement_booths.c.booth_id.in_(my_booths))
-    targeted_contacts = select(announcement_booths.c.announcement_id).where(
-        announcement_booths.c.booth_id.in_(contact_booths))
-    acked = select(Acknowledgement.announcement_id).where(Acknowledgement.user_id == user.id)
-    return list(db.scalars(
-        select(Announcement).where(
-            or_(Announcement.id.in_(targeted) & ~Announcement.contacts_only,
-                Announcement.id.in_(targeted_contacts) & Announcement.contacts_only),
-            Announcement.id.not_in(acked),
-            Announcement.created_at >= utcnow() - timedelta(days=14))
-        .order_by(Announcement.created_at.desc()).limit(5)))
-
-
-def streak(db: Session, user: User) -> int:
-    days = set(db.scalars(select(DailyUpdate.date).where(
-        DailyUpdate.user_id == user.id, DailyUpdate.date >= local_today() - timedelta(days=60)).distinct()))
-    d = local_today()
-    if d not in days:
-        d -= timedelta(days=1)  # today's update may not be in yet
-    n = 0
-    while d in days:
-        n += 1
-        d -= timedelta(days=1)
-    return n
 
 
 def ctx(request: Request, user: User, db: Session, booth: Booth | None, tab: str, **extra) -> dict:
@@ -69,17 +24,7 @@ def ctx(request: Request, user: User, db: Session, booth: Booth | None, tab: str
 def home(request: Request, booth: int | None = None, user: User = Depends(field_required),
          db: Session = Depends(get_db)):
     b = current_booth(request, user, booth)
-    pending = open_issues = 0
-    if b:
-        pending = db.scalar(select(func.count()).select_from(Task).where(
-            Task.booth_id == b.id, Task.assignee_id == user.id, Task.status != TaskStatus.done)) or 0
-        open_issues = db.scalar(select(func.count()).select_from(Issue).where(
-            Issue.booth_id == b.id, Issue.status.in_((IssueStatus.open, IssueStatus.ack)))) or 0
-    updated_today = bool(b and db.scalar(select(DailyUpdate.id).where(
-        DailyUpdate.booth_id == b.id, DailyUpdate.user_id == user.id, DailyUpdate.date == local_today())))
-    return render(request, "worker/home.html", ctx(
-        request, user, db, b, "home", pending=pending, open_issues=open_issues, streak=streak(db, user),
-        announcements=pending_announcements(db, user), updated_today=updated_today))
+    return render(request, "worker/home.html", ctx(request, user, db, b, "home", **home_summary(db, user, b)))
 
 
 @router.get("/tasks")
@@ -272,8 +217,7 @@ def thread_reply(request: Request, thread_id: int, body: str = Form(...), user: 
 
 @router.post("/announcements/{ann_id}/ack")
 def ack(request: Request, ann_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
-    if any(a.id == ann_id for a in pending_announcements(db, user)):
-        db.add(Acknowledgement(announcement_id=ann_id, user_id=user.id))
+    if acknowledge(db, user, ann_id):
         db.commit()
         flash(request, "Acknowledged")
     return redirect("/m")
