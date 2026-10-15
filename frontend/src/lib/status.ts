@@ -29,3 +29,12 @@ export const PRIORITY: Record<"normal" | "high" | "urgent", { label: string; cla
   high: { label: "High", className: "bg-tint-peach text-data-orange" },
   urgent: { label: "Urgent", className: "bg-tint-peach text-data-red" },
 };
+
+export type IssueKind = "problem" | "task_problem" | "information" | "urgent" | "other";
+export const ISSUE_KIND: Record<IssueKind, string> = {
+  problem: "Problem",
+  task_problem: "Task problem",
+  information: "Information",
+  urgent: "Urgent",
+  other: "Other",
+};

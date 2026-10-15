@@ -304,3 +304,24 @@ def test_task_detail_and_actions(leader, field, db):
     assert [e["kind"] for e in d["events"]] == ["created", "completed", "reopened", "extended", "reassigned", "note"]
     assert d["assignee_id"] == gurpreet.id and d["events"][-1]["note"] == "checked"
     assert db.scalar(select(AuditLog).where(AuditLog.action == f"Task #{tid} reassigned to {gurpreet.name}"))
+
+
+def test_issues_api_and_ack(leader, field, db):
+    from app.models import Issue, IssueStatus
+    issues = leader.get("/api/v1/issues").json()
+    assert issues and all("booth_id" in i and i["when"] for i in issues)
+    rank = {"urgent": 0, "high": 1, "normal": 2}
+    assert [rank[i["priority"]] for i in issues] == sorted(rank[i["priority"]] for i in issues)
+
+    csrf = leader.get("/api/v1/csrf").json()["token"]
+    issue = db.scalar(select(Issue).where(Issue.status == IssueStatus.open))
+    assert leader.post(f"/api/v1/issues/{issue.id}/ack", headers={"X-CSRF-Token": csrf}).status_code == 204
+    db.expire_all()
+    assert issue.status == IssueStatus.ack and issue.acknowledged_at
+    before = issue.acknowledged_at
+    leader.post(f"/api/v1/issues/{issue.id}/ack", headers={"X-CSRF-Token": csrf})  # already acknowledged: no change
+    db.expire_all()
+    assert issue.acknowledged_at == before
+    assert leader.post("/api/v1/issues/999999/ack", headers={"X-CSRF-Token": csrf}).status_code == 404
+    assert field.post(f"/api/v1/issues/{issue.id}/ack", headers={"X-CSRF-Token": csrf}).status_code == 403
+    assert leader.get("/issues").status_code == 200

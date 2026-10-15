@@ -5,20 +5,21 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..config import settings
 from ..db import get_db
-from ..models import AuditLog, Issue, IssueStatus, Task, TaskEvent, TaskStatus, User
+from ..models import AuditLog, Issue, IssueStatus, Priority, Task, TaskEvent, TaskStatus, User
 from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, require_perm, staff_required
 from ..labels import ISSUE_KIND, booth_label
 from ..services import dashboard as dashboard_service
+from ..services import issues as issue_service
 from ..services import people as people_service
 from ..services import search as search_service
 from ..services import tasks as task_service
 from ..services import scope, stats
-from ..timeutil import ago, greeting, long_date, when
+from ..timeutil import ago, greeting, long_date, timedelta, utcnow, when
 from ..web import nav_counts
 from .auth import attempt_login, change_password
 
@@ -372,6 +373,13 @@ class IssueOut(BaseModel):
     text: str
     reported_by: str | None
     created_at: datetime
+    booth_id: int
+    when: str
+    has_photo: bool
+    has_voice: bool
+    blocking_task_id: int | None
+    follow_up_task_id: int | None
+    resolved_this_week: bool
 
 
 def _me(user: User) -> MeOut:
@@ -665,8 +673,21 @@ def issues(status: IssueStatus | None = None, user: User = Depends(login_require
     q = select(Issue).where(Issue.booth_id.in_(scope.booth_ids(user)))
     if status:
         q = q.where(Issue.status == status)
+    # most urgent first, newest first within each priority - same as the Jinja /issues page
+    urgency = {Priority.urgent: 0, Priority.high: 1, Priority.normal: 2}
+    week_ago = utcnow() - timedelta(days=7)
     q = q.options(selectinload(Issue.booth), selectinload(Issue.reported_by)).order_by(
-        Issue.created_at.desc()).limit(500)
+        case(urgency, value=Issue.priority), Issue.created_at.desc()).limit(500)
     return [IssueOut(id=i.id, booth=i.booth.number, kind=i.kind.value, priority=i.priority.value,
                      status=i.status.value, text=i.text, reported_by=i.reported_by.name if i.reported_by else None,
-                     created_at=i.created_at) for i in db.scalars(q)]
+                     created_at=i.created_at, booth_id=i.booth_id, when=when(i.created_at),
+                     has_photo=bool(i.attachment), has_voice=bool(i.voice), blocking_task_id=i.blocking_task_id,
+                     follow_up_task_id=i.follow_up_task_id,
+                     resolved_this_week=bool(i.resolved_at and i.resolved_at >= week_ago)) for i in db.scalars(q)]
+
+
+@router.post("/issues/{issue_id}/ack", status_code=204)
+def issue_ack(issue_id: int, user: User = Depends(require_perm("resolve_issue")), db: Session = Depends(get_db)):
+    if issue_service.acknowledge(db, issue_service.get(db, user, issue_id), user):
+        db.commit()
+    return Response(status_code=204)

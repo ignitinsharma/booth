@@ -1,5 +1,5 @@
 """Issue workflow: reported → acknowledged → (task) → resolved / dismissed. Every step is audited."""
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -7,6 +7,7 @@ from ..db import get_db
 from ..models import Issue, IssueStatus, Priority, User
 from ..security import require_perm, staff_required
 from ..services import audit, messaging, scope
+from ..services import issues as issue_service
 from ..timeutil import timedelta, utcnow
 from ..web import Page, flash, redirect, render
 
@@ -15,11 +16,7 @@ router = APIRouter()
 FILTERS = ["active", "open", "ack", "resolved", "dismissed", "all"]
 
 
-def get_issue(db: Session, user: User, issue_id: int) -> Issue:
-    issue = db.scalar(select(Issue).where(Issue.id == issue_id, Issue.booth_id.in_(scope.booth_ids(user))))
-    if not issue:
-        raise HTTPException(404, "Issue not found")
-    return issue
+get_issue = issue_service.get
 
 
 @router.get("/issues")
@@ -60,10 +57,7 @@ def issue_detail(request: Request, issue_id: int, user: User = Depends(staff_req
 def issue_ack(request: Request, issue_id: int, user: User = Depends(require_perm("resolve_issue")),
               db: Session = Depends(get_db)):
     issue = get_issue(db, user, issue_id)
-    if issue.status == IssueStatus.open:
-        issue.status = IssueStatus.ack
-        issue.acknowledged_at = utcnow()
-        audit.log(db, user, f"Issue #{issue.id} acknowledged", booth=issue.booth, kind="issue")
+    if issue_service.acknowledge(db, issue, user):
         db.commit()
         flash(request, f"Issue #{issue.id} acknowledged")
     return redirect(request.headers.get("referer") or "/issues")

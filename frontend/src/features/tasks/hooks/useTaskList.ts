@@ -24,7 +24,8 @@ function inFilter(t: Task, filter: TaskFilter) {
 }
 
 function matches(t: Task, q: string) {
-  const ql = q.trim().toLowerCase().replace(/^#/, "");
+  const ql = q.trim().toLowerCase();
+  if (/^#\d+$/.test(ql)) return String(t.id) === ql.slice(1); // "#12" means exactly that id
   return (
     !ql ||
     t.title.toLowerCase().includes(ql) ||
