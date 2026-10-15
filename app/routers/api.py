@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..config import settings
 from ..db import get_db
-from ..models import AuditLog, Issue, IssueStatus, Task, TaskStatus, User
+from ..models import AuditLog, Issue, IssueStatus, Task, TaskEvent, TaskStatus, User
 from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, require_perm, staff_required
 from ..labels import ISSUE_KIND, booth_label
 from ..services import dashboard as dashboard_service
@@ -276,6 +276,50 @@ class TaskIn(BaseModel):
 
 class TaskCreatedOut(BaseModel):
     id: int
+
+
+class TaskEventOut(BaseModel):
+    id: int
+    kind: str  # created | started | progress | completed | reopened | extended | reassigned | note
+    note: str
+    author: str
+    when: str
+    photo: str | None  # /media/... URL of a photo sent from the field app
+
+
+class TaskDetailOut(BaseModel):
+    id: int
+    title: str
+    instructions: str
+    booth_id: int
+    booth_number: int
+    village: str
+    assignee_id: int | None
+    assignee: str | None
+    priority: str
+    status: str  # pending | progress | done | overdue
+    state: str   # stored status: pending | progress | done
+    overdue: bool
+    due: str
+    created_by: str | None
+    people: list[dict]  # [{"id", "name"}] active people at the booth (for reassigning)
+    events: list[TaskEventOut]
+
+
+class StatusIn(BaseModel):
+    status: str  # pending | progress | done
+
+
+class ExtendIn(BaseModel):
+    hours: int = 24
+
+
+class ReassignIn(BaseModel):
+    assignee_id: int
+
+
+class NoteIn(BaseModel):
+    note: str
 
 
 class PasswordIn(BaseModel):
@@ -560,6 +604,60 @@ def tasks(status: TaskStatus | None = None, user: User = Depends(login_required)
     return [TaskOut(id=t.id, title=t.title, booth=t.booth.number, assignee=t.assignee.name if t.assignee else None,
                     priority=t.priority.value, status=t.display_status, due_at=t.due_at, booth_id=t.booth_id,
                     due=when(t.due_at), overdue=t.is_overdue, state=t.status.value) for t in db.scalars(q)]
+
+
+@router.get("/tasks/{task_id}", response_model=TaskDetailOut)
+def task_detail(task_id: int, user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    t = db.scalar(task_service.visible(user).where(Task.id == task_id).options(
+        selectinload(Task.booth), selectinload(Task.assignee), selectinload(Task.created_by),
+        selectinload(Task.events).selectinload(TaskEvent.author)))
+    if not t:
+        raise HTTPException(404, "Task not found")  # also outside the user's scope
+    return TaskDetailOut(
+        id=t.id, title=t.title, instructions=t.instructions, booth_id=t.booth_id, booth_number=t.booth.number,
+        village=t.booth.village, assignee_id=t.assignee_id, assignee=t.assignee.name if t.assignee else None,
+        priority=t.priority.value, status=t.display_status, state=t.status.value, overdue=t.is_overdue,
+        due=when(t.due_at), created_by=t.created_by.name if t.created_by else None,
+        people=[{"id": a.user.id, "name": a.user.name} for a in t.booth.assignments if a.user.is_active],
+        events=[TaskEventOut(id=e.id, kind=e.kind, note=e.note, author=e.author.name if e.author else "System",
+                             when=when(e.created_at), photo=f"/media/{e.attachment}" if e.attachment else None)
+                for e in t.events])
+
+
+@router.post("/tasks/{task_id}/status", status_code=204)
+def task_set_status(task_id: int, body: StatusIn, user: User = Depends(require_perm("create_task")),
+                    db: Session = Depends(get_db)):
+    if body.status not in TaskStatus.__members__:
+        raise HTTPException(400, "Unknown status")
+    task_service.set_status(db, task_service.get(db, user, task_id), user, TaskStatus(body.status))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/tasks/{task_id}/extend", status_code=204)
+def task_extend(task_id: int, body: ExtendIn, user: User = Depends(require_perm("create_task")),
+                db: Session = Depends(get_db)):
+    task_service.extend(db, task_service.get(db, user, task_id), user, body.hours)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/tasks/{task_id}/reassign", status_code=204)
+def task_reassign(task_id: int, body: ReassignIn, user: User = Depends(require_perm("create_task")),
+                  db: Session = Depends(get_db)):
+    try:
+        task_service.reassign(db, task_service.get(db, user, task_id), user, body.assignee_id)
+    except task_service.TaskError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/tasks/{task_id}/note", status_code=204)
+def task_note(task_id: int, body: NoteIn, user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    if task_service.add_note(task_service.get(db, user, task_id), user, body.note):
+        db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/issues", response_model=list[IssueOut])

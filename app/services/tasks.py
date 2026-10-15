@@ -1,11 +1,13 @@
-"""Creating tasks. Used by the Jinja /tasks/new form and POST /api/v1/tasks so both follow the same rules."""
+"""Creating and changing tasks.
+Shared by the Jinja pages, the field app and the JSON API so all follow the same rules."""
 from datetime import date, time
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Issue, IssueStatus, Priority, Task, TaskEvent, User
-from ..timeutil import local_to_utc, local_today, utcnow
+from ..models import Issue, IssueStatus, Priority, Role, Task, TaskEvent, TaskStatus, User
+from ..timeutil import local_to_utc, local_today, timedelta, utcnow
 from . import audit, scope
 
 
@@ -63,3 +65,55 @@ def create(db: Session, user: User, *, title: str, booth_id: int, assignee_id: i
     audit.log(db, user, f"Task #{task.id} “{title}” created" + (f" for {assignee.name}" if assignee else ""),
               booth=booth, kind="task")
     return task
+
+
+def visible(user: User):
+    """SELECT of the tasks in the user's booths."""
+    return select(Task).where(Task.booth_id.in_(scope.booth_ids(user)))
+
+
+def get(db: Session, user: User, task_id: int) -> Task:
+    task = db.scalar(visible(user).where(Task.id == task_id))
+    if not task:
+        raise HTTPException(404, "Task not found")
+    return task
+
+
+# ── task actions (shared by the Jinja pages, the field app and the JSON API; the caller commits) ──
+
+def set_status(db: Session, task: Task, actor: User, status: TaskStatus, note: str = "") -> None:
+    if task.status == status:
+        return
+    kind = {TaskStatus.done: "completed", TaskStatus.progress: "started"}.get(status, "reopened")
+    task.status = status
+    task.completed_at = utcnow() if status == TaskStatus.done else None
+    task.events.append(TaskEvent(author_id=actor.id, kind=kind, note=note))
+    verb = {"completed": "marked complete", "started": "started", "reopened": "reopened"}[kind]
+    audit.log(db, actor, f"Task #{task.id} {verb}", booth=task.booth, kind="task")
+
+
+def extend(db: Session, task: Task, actor: User, hours: int) -> int:
+    """Push the deadline out from now or the current due date, whichever is later. Returns the hours used."""
+    hours = max(1, min(hours, 24 * 30))
+    base = task.due_at if task.due_at and task.due_at > utcnow() else utcnow()
+    task.due_at = base + timedelta(hours=hours)
+    task.events.append(TaskEvent(author_id=actor.id, kind="extended", note=f"Deadline extended by {hours} hours"))
+    audit.log(db, actor, f"Task #{task.id} deadline extended by {hours}h", booth=task.booth, kind="task")
+    return hours
+
+
+def reassign(db: Session, task: Task, actor: User, assignee_id: int) -> User:
+    person = next((a.user for a in task.booth.assignments if a.user_id == assignee_id), None)
+    if not person or person.role != Role.field:
+        raise TaskError("That person is not assigned to this booth")
+    task.assignee = person
+    task.events.append(TaskEvent(author_id=actor.id, kind="reassigned", note=f"Reassigned to {person.name}"))
+    audit.log(db, actor, f"Task #{task.id} reassigned to {person.name}", booth=task.booth, kind="task")
+    return person
+
+
+def add_note(task: Task, actor: User, note: str) -> bool:
+    if not note.strip():
+        return False
+    task.events.append(TaskEvent(author_id=actor.id, kind="note", note=note.strip()))
+    return True

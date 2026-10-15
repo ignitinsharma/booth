@@ -33,3 +33,24 @@ export type TaskInput = {
   instructions: string;
   issue_id: number | null;
 };
+
+/** GET /api/v1/tasks/{id} (TaskDetailOut in app/routers/api.py) */
+export type TaskEventKind = "created" | "started" | "progress" | "completed" | "reopened" | "extended" | "reassigned" | "note";
+export type TaskDetail = {
+  id: number;
+  title: string;
+  instructions: string;
+  booth_id: number;
+  booth_number: number;
+  village: string;
+  assignee_id: number | null;
+  assignee: string | null;
+  priority: Priority;
+  status: Task["status"];
+  state: Task["state"];
+  overdue: boolean;
+  due: string;
+  created_by: string | null;
+  people: { id: number; name: string }[];
+  events: { id: number; kind: TaskEventKind; note: string; author: string; when: string; photo: string | null }[];
+};

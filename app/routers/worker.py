@@ -10,7 +10,7 @@ from ..security import field_required
 from ..services import audit, messaging, uploads
 from ..timeutil import day_start_utc, local_today, timedelta, utcnow
 from ..web import flash, redirect, render, to_int
-from .tasks import set_status
+from ..services.tasks import set_status
 
 router = APIRouter(prefix="/m")
 

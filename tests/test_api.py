@@ -272,3 +272,35 @@ def test_create_task_api(leader, field, db):
     if issue:
         db.expire_all()
         assert issue.follow_up_task_id == task.id and issue.status == IssueStatus.ack
+
+
+def test_task_detail_and_actions(leader, field, db):
+    from app.models import AuditLog
+    csrf = leader.get("/api/v1/csrf").json()["token"]
+    post = lambda url, body: leader.post(url, json=body, headers={"X-CSRF-Token": csrf})  # noqa: E731
+    b14 = db.scalar(select(Booth).where(Booth.number == 14))
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    gurpreet = next(p for p in b14.people if p.id != harpreet.id)
+    tid = post("/api/v1/tasks", {"title": "Detail test", "booth_id": b14.id, "assignee_id": harpreet.id}).json()["id"]
+
+    d = leader.get(f"/api/v1/tasks/{tid}").json()
+    assert d["booth_number"] == 14 and d["assignee"] == harpreet.name and d["state"] == "pending"
+    assert [e["kind"] for e in d["events"]] == ["created"]
+    assert {p["id"] for p in d["people"]} >= {harpreet.id, gurpreet.id}
+    assert leader.get("/api/v1/tasks/999999").status_code == 404
+    assert field.get(f"/api/v1/tasks/{tid}").status_code == 403
+
+    assert post(f"/api/v1/tasks/{tid}/status", {"status": "done"}).status_code == 204
+    assert post(f"/api/v1/tasks/{tid}/status", {"status": "pending"}).status_code == 204
+    assert post(f"/api/v1/tasks/{tid}/status", {"status": "nope"}).status_code == 400
+    assert post(f"/api/v1/tasks/{tid}/extend", {"hours": 48}).status_code == 204
+    assert post(f"/api/v1/tasks/{tid}/reassign", {"assignee_id": gurpreet.id}).status_code == 204
+    outsider = db.scalar(select(User).where(User.phone == "9800000005"))
+    assert post(f"/api/v1/tasks/{tid}/reassign", {"assignee_id": outsider.id}).status_code == 400
+    assert post(f"/api/v1/tasks/{tid}/note", {"note": "  checked  "}).status_code == 204
+    assert post(f"/api/v1/tasks/{tid}/note", {"note": "   "}).status_code == 204  # blank notes are ignored
+
+    d = leader.get(f"/api/v1/tasks/{tid}").json()
+    assert [e["kind"] for e in d["events"]] == ["created", "completed", "reopened", "extended", "reassigned", "note"]
+    assert d["assignee_id"] == gurpreet.id and d["events"][-1]["note"] == "checked"
+    assert db.scalar(select(AuditLog).where(AuditLog.action == f"Task #{tid} reassigned to {gurpreet.name}"))
