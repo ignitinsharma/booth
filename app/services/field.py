@@ -2,7 +2,7 @@
 Shared by the Jinja field app (routers/worker.py) and the JSON API."""
 from fastapi import HTTPException, Request
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..models import (Acknowledgement, Announcement, Assignment, Booth, DailyUpdate, Issue, IssueStatus, Task,
                       TaskStatus, User, announcement_booths)
@@ -75,3 +75,13 @@ def acknowledge(db: Session, user: User, ann_id: int) -> bool:
         return False
     db.add(Acknowledgement(announcement_id=ann_id, user_id=user.id))
     return True
+
+
+def my_tasks(db: Session, user: User, b: Booth | None) -> list[Task]:
+    """My tasks at the booth: open ones by due date (none last), completed last."""
+    if not b:
+        return []
+    return list(db.scalars(select(Task).options(selectinload(Task.booth), selectinload(Task.assignee))
+                           .where(Task.booth_id == b.id, Task.assignee_id == user.id)
+                           .order_by(Task.status == TaskStatus.done, Task.due_at.is_(None), Task.due_at)
+                           .limit(50)))

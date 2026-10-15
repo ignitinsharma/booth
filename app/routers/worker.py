@@ -10,7 +10,7 @@ from ..security import field_required
 from ..services import audit, messaging, uploads
 from ..timeutil import day_start_utc, local_today, timedelta, utcnow
 from ..web import flash, redirect, render, to_int
-from ..services.field import acknowledge, current_booth, home_summary, my_task
+from ..services.field import acknowledge, current_booth, home_summary, my_task, my_tasks
 from ..services.tasks import set_status
 
 router = APIRouter(prefix="/m")
@@ -31,12 +31,7 @@ def home(request: Request, booth: int | None = None, user: User = Depends(field_
 def tasks(request: Request, booth: int | None = None, user: User = Depends(field_required),
           db: Session = Depends(get_db)):
     b = current_booth(request, user, booth)
-    items = []
-    if b:
-        items = list(db.scalars(select(Task).where(Task.booth_id == b.id, Task.assignee_id == user.id)
-                                .order_by(Task.status == TaskStatus.done, Task.due_at.is_(None), Task.due_at)
-                                .limit(50)))
-    return render(request, "worker/tasks.html", ctx(request, user, db, b, "tasks", tasks=items))
+    return render(request, "worker/tasks.html", ctx(request, user, db, b, "tasks", tasks=my_tasks(db, user, b)))
 
 
 @router.get("/tasks/{task_id}")

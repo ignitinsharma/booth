@@ -688,6 +688,12 @@ class FieldHomeOut(BaseModel):
     announcements: list[FieldAnnouncementOut]  # waiting for me, newest first
 
 
+class FieldTasksOut(BaseModel):
+    booths: list[FieldBoothOut]
+    booth: FieldBoothOut | None
+    tasks: list[TaskOut]  # mine at the current booth: open by due date, completed last
+
+
 class FieldBadgesOut(BaseModel):
     unread: int
 
@@ -1039,9 +1045,13 @@ def tasks(status: TaskStatus | None = None, user: User = Depends(login_required)
     # open work first, by due date (no due date last); completed at the end - same as the Jinja /tasks page
     q = (q.options(selectinload(Task.booth), selectinload(Task.assignee))
          .order_by(Task.status == TaskStatus.done, Task.due_at.is_(None), Task.due_at, Task.id.desc()).limit(500))
-    return [TaskOut(id=t.id, title=t.title, booth=t.booth.number, assignee=t.assignee.name if t.assignee else None,
-                    priority=t.priority.value, status=t.display_status, due_at=t.due_at, booth_id=t.booth_id,
-                    due=when(t.due_at), overdue=t.is_overdue, state=t.status.value) for t in db.scalars(q)]
+    return [_task_out(t) for t in db.scalars(q)]
+
+
+def _task_out(t: Task) -> TaskOut:
+    return TaskOut(id=t.id, title=t.title, booth=t.booth.number, assignee=t.assignee.name if t.assignee else None,
+                   priority=t.priority.value, status=t.display_status, due_at=t.due_at, booth_id=t.booth_id,
+                   due=when(t.due_at), overdue=t.is_overdue, state=t.status.value)
 
 
 @router.get("/tasks/{task_id}", response_model=TaskDetailOut)
@@ -1339,3 +1349,11 @@ def field_ack(ann_id: int, user: User = Depends(field_required), db: Session = D
 @router.get("/m/badges", response_model=FieldBadgesOut)
 def field_badges(user: User = Depends(field_required), db: Session = Depends(get_db)):
     return FieldBadgesOut(unread=messaging.unread_total(db, user))
+
+
+@router.get("/m/tasks", response_model=FieldTasksOut)
+def field_tasks(request: Request, booth: int | None = None, user: User = Depends(field_required),
+                db: Session = Depends(get_db)):
+    b = field_service.current_booth(request, user, booth)
+    return FieldTasksOut(booths=[_field_booth(x) for x in user.booths], booth=_field_booth(b) if b else None,
+                         tasks=[_task_out(t) for t in field_service.my_tasks(db, user, b)])

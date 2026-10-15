@@ -673,3 +673,21 @@ def test_field_home_api(field, leader, db):
     assert field.get("/api/v1/m/badges").json()["unread"] >= 0
     for url in ("/api/v1/m/home", "/api/v1/m/badges"):
         assert leader.get(url).status_code == 403
+
+
+def test_field_tasks_api(field, leader, db):
+    b14, b15, b20 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15, 20))
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    r = field.get(f"/api/v1/m/tasks?booth={b14.id}").json()
+    assert r["booth"]["number"] == 14 and [b["number"] for b in r["booths"]] == [14, 15]
+    expected = {t.id for t in db.scalars(select(Task).where(Task.booth_id == b14.id, Task.assignee_id == harpreet.id))}
+    assert {t["id"] for t in r["tasks"]} == expected
+    states = [t["state"] for t in r["tasks"]]
+    assert states == sorted(states, key=lambda s: s == "done")  # completed last
+    assert all(t["booth"] == 14 and t["assignee"] == "Harpreet Singh" for t in r["tasks"])
+
+    r15 = field.get(f"/api/v1/m/tasks?booth={b15.id}").json()
+    assert r15["booth"]["number"] == 15 and all(t["booth"] == 15 for t in r15["tasks"])
+    assert field.get(f"/api/v1/m/tasks?booth={b20.id}").json()["booth"]["number"] == 15  # not theirs: ignored
+    field.get(f"/api/v1/m/tasks?booth={b14.id}")
+    assert leader.get("/api/v1/m/tasks").status_code == 403

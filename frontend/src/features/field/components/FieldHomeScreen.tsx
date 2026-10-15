@@ -5,11 +5,11 @@ import { ChevronRight, CloudOff, Loader2, Megaphone, MapPinOff } from "lucide-re
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { PillTabs } from "@/components/ui/pill-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useFieldHome } from "../hooks/useFieldHome";
+import { BoothSwitch } from "./BoothSwitch";
 
 function HomeSkeleton() {
   return (
@@ -41,9 +41,9 @@ export function FieldHomeScreen() {
         <EmptyState icon={MapPinOff} title="No booth assigned yet" message="Your leader will add you to a booth. It will appear here automatically." />
       ) : (
         <motion.div variants={stagger} initial="hidden" animate="show" className={cn("flex flex-col gap-4 transition-opacity", h.isSwitching && "opacity-60")}>
-          {h.showSwitch && (
+          {h.booth.show && (
             <motion.div variants={fadeUp}>
-              <PillTabs label="Current booth" items={h.boothItems} value={h.boothValue} onChange={h.setBooth} />
+              <BoothSwitch s={h.booth} />
             </motion.div>
           )}
 

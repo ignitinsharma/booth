@@ -1,20 +1,15 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, Flag, MapPin, MessageCircle, PenLine } from "lucide-react";
-import { useState } from "react";
 import { plural } from "@/lib/format";
 import { ANNOUNCE_PRIORITY } from "@/lib/status";
 import { fieldApi } from "../api";
+import { useBoothSwitch } from "./useBoothSwitch";
 
 export function useFieldHome() {
   const queryClient = useQueryClient();
-  // undefined = whatever booth the session already has; a number switches to it
-  const [switchTo, setSwitchTo] = useState<number | undefined>(undefined);
-  const { data, isPending, isPlaceholderData, error, refetch } = useQuery({
-    queryKey: ["field-home", switchTo ?? "current"],
-    queryFn: () => fieldApi.home(switchTo),
-    placeholderData: (prev) => prev,
-  });
+  const { data, isPending, error, refetch } = useQuery({ queryKey: ["field-home"], queryFn: () => fieldApi.home() });
+  const booth = useBoothSwitch(data?.booths, data?.booth);
 
   const ack = useMutation({
     mutationFn: fieldApi.ack,
@@ -24,17 +19,14 @@ export function useFieldHome() {
   const b = data?.booth;
   return {
     isLoading: isPending,
-    isSwitching: isPlaceholderData,
+    isSwitching: booth.isSwitching,
     error: error?.message ?? "",
     retry: () => refetch(),
     hello: data ? `${data.greeting}, ${data.first_name}` : "",
     covers: data?.covers ? `You cover ${data.covers.toLowerCase()}` : "",
     noBooth: !!data && !b,
 
-    boothItems: (data?.booths ?? []).map((x) => ({ value: String(x.id), label: `Booth ${x.number}` })),
-    showSwitch: (data?.booths.length ?? 0) > 1,
-    boothValue: b ? String(b.id) : "",
-    setBooth: (v: string) => setSwitchTo(Number(v)),
+    booth,
     boothTitle: b ? `Booth ${b.number} · ${b.village}` : "",
     stats: data
       ? [
