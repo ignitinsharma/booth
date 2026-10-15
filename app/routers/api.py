@@ -13,6 +13,7 @@ from ..db import get_db
 from ..models import AuditLog, Issue, IssueStatus, Message, Priority, Task, TaskEvent, TaskStatus, User
 from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, require_perm, staff_required
 from ..labels import ISSUE_KIND, booth_label
+from ..services import announcements as announcement_service
 from ..services import dashboard as dashboard_service
 from ..services import issues as issue_service
 from ..services import people as people_service
@@ -425,6 +426,36 @@ class NewMessageOut(BaseModel):
     label: str
 
 
+class AnnouncementOut(BaseModel):
+    id: int
+    title: str
+    body: str
+    priority: str  # normal | high | urgent
+    audience: str  # "Booths 14 & 15 · contacts only", "24 booths"
+    when: str
+    created_by: str | None
+    require_ack: bool
+    acknowledged: int
+    recipients: int
+
+
+class AnnouncementIn(BaseModel):
+    title: str
+    body: str
+    audience: str = "everyone"  # everyone | selected | contacts
+    booth_ids: list[int] = []
+    priority: str = "high"
+    require_ack: bool = True
+
+
+class CreatedOut(BaseModel):
+    id: int
+
+
+class RemindOut(BaseModel):
+    reminded: int
+
+
 class PasswordIn(BaseModel):
     current: str
     new: str
@@ -699,6 +730,43 @@ def task_create(body: TaskIn, user: User = Depends(require_perm("create_task")),
         raise HTTPException(400, str(e))
     db.commit()
     return TaskCreatedOut(id=task.id)
+
+
+@router.get("/announcements", response_model=list[AnnouncementOut])
+def announcements(user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    out = []
+    for a, acked, total in announcement_service.listing(db, user):
+        numbers = [b.number for b in a.booths]
+        where = booth_label(numbers) if len(numbers) <= 6 else f"{len(numbers)} booths"
+        out.append(AnnouncementOut(
+            id=a.id, title=a.title, body=a.body, priority=a.priority.value,
+            audience=where + (" · contacts only" if a.contacts_only else ""), when=when(a.created_at),
+            created_by=a.created_by.name if a.created_by else None, require_ack=a.require_ack,
+            acknowledged=acked, recipients=total))
+    return out
+
+
+@router.post("/announcements", response_model=CreatedOut)
+def announcement_publish(body: AnnouncementIn, user: User = Depends(require_perm("announce")),
+                         db: Session = Depends(get_db)):
+    try:
+        a = announcement_service.publish(db, user, title=body.title, body=body.body, audience=body.audience,
+                                         booth_ids=body.booth_ids, priority=body.priority,
+                                         require_ack=body.require_ack)
+    except announcement_service.AnnouncementError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return CreatedOut(id=a.id)
+
+
+@router.post("/announcements/{ann_id}/remind", response_model=RemindOut)
+def announcement_remind(ann_id: int, user: User = Depends(require_perm("announce")), db: Session = Depends(get_db)):
+    ann = announcement_service.get(db, user, ann_id)
+    if not ann:
+        raise HTTPException(404, "Announcement not found")
+    reminded = announcement_service.remind(db, user, ann)
+    db.commit()
+    return RemindOut(reminded=reminded)
 
 
 @router.get("/messages/new-options", response_model=NewMessageOptionsOut)

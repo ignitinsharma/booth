@@ -38,3 +38,10 @@ export const ISSUE_KIND: Record<IssueKind, string> = {
   urgent: "Urgent",
   other: "Other",
 };
+
+/** Announcements call "high" priority "Important" (app/labels.py ANNOUNCE_PRIORITY). */
+export const ANNOUNCE_PRIORITY: Record<"normal" | "high" | "urgent", { label: string; className: string } | null> = {
+  normal: null,
+  high: { label: "Important", className: "bg-tint-peach text-data-orange" },
+  urgent: { label: "Urgent", className: "bg-tint-peach text-data-red" },
+};

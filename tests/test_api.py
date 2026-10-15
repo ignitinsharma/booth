@@ -423,3 +423,38 @@ def test_new_message_api(leader, field, db):
     assert db.scalar(select(AuditLog).where(AuditLog.action == "Messaged 24 booth teams"))
     assert field.post("/api/v1/messages", json={"to": "everyone", "body": "x"},
                       headers={"X-CSRF-Token": csrf}).status_code == 403  # field people reply in their threads instead
+
+
+def test_announcements_api(leader, field, db):
+    from app.models import Acknowledgement, Message
+    csrf = leader.get("/api/v1/csrf").json()["token"]
+    post = lambda url, body=None: leader.post(url, json=body or {}, headers={"X-CSRF-Token": csrf})  # noqa: E731
+    b14, b15 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15))
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+
+    assert post("/api/v1/announcements", {"title": "", "body": "x"}).json()["detail"].startswith("Add a title")
+    assert post("/api/v1/announcements", {"title": "x", "body": "y", "audience": "selected"}).status_code == 400
+
+    new_id = post("/api/v1/announcements", {"title": "Headcount Saturday", "body": "Send it in", "audience": "selected",
+                                            "booth_ids": [b14.id, b15.id], "priority": "urgent"}).json()["id"]
+    listed = lambda aid: next(x for x in leader.get("/api/v1/announcements").json() if x["id"] == aid)  # noqa: E731
+    a = listed(new_id)
+    assert a["audience"] == "Booths 14 & 15" and a["priority"] == "urgent" and a["require_ack"]
+    assert a["acknowledged"] == 0 and a["recipients"] == len({p.id for b in (b14, b15) for p in b.people})
+    c = listed(post("/api/v1/announcements", {"title": "Contacts", "body": "Only you", "audience": "contacts",
+                                              "require_ack": False}).json()["id"])
+    assert c["audience"] == "24 booths · contacts only" and not c["require_ack"]
+    assert [x["id"] for x in leader.get("/api/v1/announcements").json()[:2]] == [c["id"], a["id"]]
+
+    db.add(Acknowledgement(announcement_id=a["id"], user_id=harpreet.id))
+    db.commit()
+    assert listed(a["id"])["acknowledged"] == 1
+    before = db.scalar(select(func.count()).select_from(Message))
+    r = post(f"/api/v1/announcements/{a['id']}/remind").json()
+    assert r["reminded"] == a["recipients"] - 1  # everyone except Harpreet
+    assert db.scalar(select(func.count()).select_from(Message)) == before + r["reminded"]
+
+    assert post("/api/v1/announcements/999999/remind").status_code == 404
+    assert field.get("/api/v1/announcements").status_code == 403
+    assert field.post("/api/v1/announcements", json={"title": "x", "body": "y"},
+                      headers={"X-CSRF-Token": csrf}).status_code == 403
