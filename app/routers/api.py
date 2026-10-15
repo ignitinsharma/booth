@@ -14,7 +14,7 @@ from ..models import (AuditLog, Constituency, Issue, IssueStatus, Message, Prior
                       User)
 from ..security import (PERMISSIONS, admin_required, can, csrf_token, login_required, logout_user, require_perm,
                         staff_required)
-from ..labels import ISSUE_KIND, booth_label
+from ..labels import ISSUE_KIND, ROLE, booth_label
 from ..services import announcements as announcement_service
 from ..services import dashboard as dashboard_service
 from ..services import issues as issue_service
@@ -647,6 +647,17 @@ class ImportOut(BaseModel):
     credentials: list[ImportCredentialOut]   # new people only
 
 
+class PermissionRowOut(BaseModel):
+    key: str
+    label: str
+    grants: dict[str, bool | str]  # role -> True, False or a limited grant such as "Own scope"
+
+
+class PermissionsOut(BaseModel):
+    roles: list[dict[str, str]]  # [{"key", "label"}] in column order
+    rows: list[PermissionRowOut]  # PERMISSIONS order (app/security.py)
+
+
 class NameIn(BaseModel):
     name: str
 
@@ -1252,3 +1263,11 @@ async def admin_import_people(constituency_id: int = Form(...), file: UploadFile
     result = import_service.import_people(db, user, const, rows, file.filename)
     db.commit()
     return _import_out(result)
+
+
+@router.get("/admin/permissions", response_model=PermissionsOut)
+def admin_permissions(user: User = Depends(admin_required)):
+    # rendered straight from the table the server enforces, so the page can't drift from the rules
+    return PermissionsOut(roles=[{"key": r.value, "label": ROLE[r.value]} for r in Role],
+                          rows=[PermissionRowOut(key=k, label=label, grants={r.value: g for r, g in grants.items()})
+                                for k, label, grants in PERMISSIONS])

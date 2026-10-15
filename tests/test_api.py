@@ -630,3 +630,16 @@ def test_admin_import_api(admin, leader, db):
     db.delete(const)
     db.commit()
     assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action.like("%Import Test%"))) == 2
+
+
+def test_admin_permissions_api(admin, leader, field):
+    from app.security import PERMISSIONS
+    r = admin.get("/api/v1/admin/permissions").json()
+    assert [x["key"] for x in r["roles"]] == ["admin", "leader", "field"]
+    assert r["roles"][0]["label"] == "Super admin"
+    assert [(x["key"], x["label"]) for x in r["rows"]] == [(k, label) for k, label, _ in PERMISSIONS]
+    for row, (_, _, grants) in zip(r["rows"], PERMISSIONS):
+        assert row["grants"] == {role.value: g for role, g in grants.items()}
+    assert next(x for x in r["rows"] if x["key"] == "view_reports")["grants"]["leader"] == "Own scope"
+    for c in (leader, field):
+        assert c.get("/api/v1/admin/permissions").status_code == 403

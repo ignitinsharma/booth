@@ -37,3 +37,9 @@ export type ImportResult = {
   errors: { line: number; message: string }[];
   credentials: { name: string; phone: string; password: string }[];
 };
+
+/** GET /api/v1/admin/permissions: the PERMISSIONS table in app/security.py */
+export type Permissions = {
+  roles: { key: Role; label: string }[];
+  rows: { key: string; label: string; grants: Record<Role, boolean | string> }[];
+};
