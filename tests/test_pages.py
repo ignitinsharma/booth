@@ -55,3 +55,8 @@ def test_api(leader, field):
     assert len(booths) == 24 and all(b["last_active"] for b in booths)
     assert {b["number"] for b in field.get("/api/v1/booths").json()} == {14, 15}
     assert field.get("/api/v1/tasks").status_code == 200
+    tasks = leader.get("/api/v1/tasks").json()
+    assert all(t["due"] and "booth_id" in t for t in tasks)
+    assert all(t["overdue"] == (t["status"] == "overdue") for t in tasks)
+    done = [i for i, t in enumerate(tasks) if t["status"] == "done"]
+    assert not done or done == list(range(done[0], len(tasks)))  # completed tasks come last

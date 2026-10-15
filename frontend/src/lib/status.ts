@@ -22,3 +22,10 @@ export const TASK_STATUS: Record<TaskStatus, { label: string; color: string }> =
   done: { label: "Completed", color: COLOR.green },
   overdue: { label: "Overdue", color: COLOR.red },
 };
+
+/** Only raised priorities get a chip, so normal tasks stay quiet. */
+export const PRIORITY: Record<"normal" | "high" | "urgent", { label: string; className: string } | null> = {
+  normal: null,
+  high: { label: "High", className: "bg-tint-peach text-data-orange" },
+  urgent: { label: "Urgent", className: "bg-tint-peach text-data-red" },
+};

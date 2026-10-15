@@ -274,8 +274,12 @@ class TaskOut(BaseModel):
     booth: int
     assignee: str | None
     priority: str
-    status: str
+    status: str  # pending | progress | done | overdue
     due_at: datetime | None
+    booth_id: int
+    due: str  # "Today 6:00 PM", "—"
+    overdue: bool
+    state: str  # stored status: pending | progress | done (status above shows "overdue" instead)
 
 
 class IssueOut(BaseModel):
@@ -493,9 +497,12 @@ def tasks(status: TaskStatus | None = None, user: User = Depends(login_required)
         q = q.where(Task.assignee_id == user.id)
     if status:
         q = q.where(Task.status == status)
-    q = q.options(selectinload(Task.booth), selectinload(Task.assignee)).order_by(Task.due_at).limit(500)
+    # open work first, by due date (no due date last); completed at the end - same as the Jinja /tasks page
+    q = (q.options(selectinload(Task.booth), selectinload(Task.assignee))
+         .order_by(Task.status == TaskStatus.done, Task.due_at.is_(None), Task.due_at, Task.id.desc()).limit(500))
     return [TaskOut(id=t.id, title=t.title, booth=t.booth.number, assignee=t.assignee.name if t.assignee else None,
-                    priority=t.priority.value, status=t.display_status, due_at=t.due_at) for t in db.scalars(q)]
+                    priority=t.priority.value, status=t.display_status, due_at=t.due_at, booth_id=t.booth_id,
+                    due=when(t.due_at), overdue=t.is_overdue, state=t.status.value) for t in db.scalars(q)]
 
 
 @router.get("/issues", response_model=list[IssueOut])
