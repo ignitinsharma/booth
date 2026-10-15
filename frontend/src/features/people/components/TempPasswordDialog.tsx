@@ -5,16 +5,26 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
-type Props = { personName: string; password: string | null; copied: boolean; onCopy: () => void; onClose: () => void };
+type Props = {
+  personName: string;
+  password: string | null;
+  copied: boolean;
+  onCopy: () => void;
+  onClose: () => void;
+  /** Set for a brand-new person: the dialog then reads as their login details. */
+  phone?: string;
+};
 
 /** Shows a freshly generated temporary password once. */
-export function TempPasswordDialog({ personName, password, copied, onCopy, onClose }: Props) {
+export function TempPasswordDialog({ personName, password, copied, onCopy, onClose, phone }: Props) {
   return (
     <AlertDialog open={!!password} onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>New password for {personName}</AlertDialogTitle>
-          <AlertDialogDescription>Share it with them now. It is shown only once.</AlertDialogDescription>
+          <AlertDialogTitle>{phone ? `Login for ${personName}` : `New password for ${personName}`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {phone && <>Phone {phone}. </>}Share the temporary password with them privately. It is shown only once.
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="flex items-center gap-2 rounded-item bg-surface-soft px-4 py-3">
           <code className="flex-1 text-lg font-medium tracking-wide text-ink">{password}</code>

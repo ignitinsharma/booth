@@ -1,17 +1,15 @@
 """People and the core screen: assigning one person to one or more booths."""
 import json
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from fastapi import APIRouter, Depends, Form, Request
+from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Assignment, Role, User
-from ..security import hash_password, require_perm, staff_required, temp_password
-from ..services import audit, scope
+from ..models import User
+from ..security import require_perm, staff_required
 from ..services import people as people_service
+from ..services import scope
 from ..web import flash, redirect, render, to_int
-from .auth import normalise_phone
 
 router = APIRouter()
 
@@ -31,15 +29,11 @@ def person_detail(request: Request, person_id: int, user: User = Depends(staff_r
 @router.get("/assign")
 def assign_form(request: Request, booth: int | None = None, person: int | None = None,
                 user: User = Depends(require_perm("assign_people")), db: Session = Depends(get_db)):
-    booths = scope.booths(db, user)
-    people = list(db.scalars(scope.people_query(user).where(User.is_active.is_(True)).order_by(User.name)
-                             .options(selectinload(User.assignments))))
-    covered = {a.booth_id for b in booths for a in b.assignments}
-    person_booths = {p.id: [a.booth_id for a in p.assignments] for p in people}
-    selected = set(person_booths.get(person, [])) if person else ({booth} if booth else set())
+    o = people_service.assign_options(db, user)
+    selected = set(o["person_booths"].get(person, [])) if person else ({booth} if booth else set())
     return render(request, "leader/assign.html", {
-        "booths": booths, "people": people, "covered": covered, "selected": selected, "person_id": person,
-        "person_booths_json": json.dumps(person_booths),
+        "booths": o["booths"], "people": o["people"], "covered": o["covered"], "selected": selected,
+        "person_id": person, "person_booths_json": json.dumps(o["person_booths"]),
     })
 
 
@@ -47,54 +41,13 @@ def assign_form(request: Request, booth: int | None = None, person: int | None =
 def assign_save(request: Request, person_id: str = Form(""), new_name: str = Form(""), new_phone: str = Form(""),
                 booth_ids: list[int] = Form(default=[]), contact: str = Form("none"),
                 user: User = Depends(require_perm("assign_people")), db: Session = Depends(get_db)):
-    allowed = {b.id: b for b in scope.booths(db, user)}
-    chosen = [allowed[i] for i in dict.fromkeys(booth_ids) if i in allowed]
-    pid = to_int(person_id)
-    password = None
-    if pid:
-        person = scope.get_person(db, user, pid)
-    else:
-        name, phone = new_name.strip(), normalise_phone(new_phone)
-        if not name or len(phone) < 10:
-            flash(request, "Enter a name and a 10-digit phone number for the new person", "err")
-            return redirect("/assign")
-        if db.scalar(select(User).where(User.phone == phone)):
-            flash(request, f"Someone with phone {phone} already exists — pick them from the list", "err")
-            return redirect("/assign")
-        password = temp_password()
-        person = User(name=name, phone=phone, role=Role.field, password_hash=hash_password(password))
-        db.add(person)
-        db.flush()
-        audit.log(db, user, f"Added {name} as a field person", kind="assign")
-
-    if person.role != Role.field:
-        raise HTTPException(400, "Only field people can be assigned to booths")
-
-    # Only booths inside this leader's scope are touched; assignments elsewhere are left alone.
-    current = {a.booth_id: a for a in person.assignments}
-    chosen_ids = {b.id for b in chosen}
-    added, removed = [], []
-    for bid, a in list(current.items()):
-        if bid in allowed and bid not in chosen_ids:
-            removed.append(allowed[bid])
-            person.assignments.remove(a)
-    for b in chosen:
-        if b.id not in current:
-            person.assignments.append(Assignment(booth_id=b.id, booth=b))
-            added.append(b)
-    if contact != "none" and chosen:
-        targets = chosen[:1] if contact == "first" else chosen
-        for b in targets:
-            for a in b.assignments:
-                a.is_contact = False
-            a = next(a for a in person.assignments if a.booth_id == b.id)
-            a.is_contact = True
-    for b in added:
-        audit.log(db, user, f"{person.name} assigned to Booth {b.number}", booth=b, kind="assign")
-    for b in removed:
-        audit.log(db, user, f"{person.name} removed from Booth {b.number}", booth=b, kind="assign")
+    try:
+        person, numbers, password = people_service.assign(db, user, to_int(person_id), new_name, new_phone,
+                                                          booth_ids, contact)
+    except people_service.AssignError as e:
+        flash(request, str(e), "err")
+        return redirect("/assign")
     db.commit()
-    numbers = sorted(b.number for b in chosen)
     msg = (f"{person.name} now covers {len(numbers)} booth{'s' if len(numbers) != 1 else ''}"
            + (": " + ", ".join(map(str, numbers)) if numbers else ""))
     flash(request, msg)

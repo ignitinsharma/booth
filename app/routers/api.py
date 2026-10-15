@@ -208,6 +208,39 @@ class TempPasswordOut(BaseModel):
     password: str
 
 
+class AssignBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    covered: bool  # someone is assigned
+
+
+class AssignPersonOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    booth_ids: list[int]
+
+
+class AssignOptionsOut(BaseModel):
+    booths: list[AssignBoothOut]
+    people: list[AssignPersonOut]
+
+
+class AssignIn(BaseModel):
+    person_id: int | None = None  # None: create a new field person from new_name + new_phone
+    new_name: str = ""
+    new_phone: str = ""
+    booth_ids: list[int] = []
+    contact: str = "none"  # none | first | all
+
+
+class AssignOut(BaseModel):
+    person_id: int
+    booths: list[int]
+    temp_password: str | None  # only for a newly created person; show once
+
+
 class PasswordIn(BaseModel):
     current: str
     new: str
@@ -430,6 +463,27 @@ def person_reset_password(person_id: int, user: User = Depends(require_perm("ass
     password = people_service.reset_password(db, user, scope.get_person(db, user, person_id))
     db.commit()
     return TempPasswordOut(password=password)
+
+
+@router.get("/assign/options", response_model=AssignOptionsOut)
+def assign_options(user: User = Depends(require_perm("assign_people")), db: Session = Depends(get_db)):
+    o = people_service.assign_options(db, user)
+    return AssignOptionsOut(
+        booths=[AssignBoothOut(id=b.id, number=b.number, village=b.village, covered=b.id in o["covered"])
+                for b in o["booths"]],
+        people=[AssignPersonOut(id=p.id, name=p.name, phone=p.phone, booth_ids=o["person_booths"][p.id])
+                for p in o["people"]])
+
+
+@router.post("/assign", response_model=AssignOut)
+def assign(body: AssignIn, user: User = Depends(require_perm("assign_people")), db: Session = Depends(get_db)):
+    try:
+        person, numbers, password = people_service.assign(db, user, body.person_id, body.new_name, body.new_phone,
+                                                          body.booth_ids, body.contact)
+    except people_service.AssignError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return AssignOut(person_id=person.id, booths=numbers, temp_password=password)
 
 
 @router.get("/tasks", response_model=list[TaskOut])

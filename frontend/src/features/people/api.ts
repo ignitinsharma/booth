@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import type { Person, PersonDetail } from "./types";
+import type { AssignInput, AssignOptions, AssignResult, Person, PersonDetail } from "./types";
 
 export const peopleApi = {
   list: () => api.get<Person[]>("/people"),
@@ -8,4 +8,6 @@ export const peopleApi = {
   makeContact: (id: number, boothId: number) => api.post<void>(`/people/${id}/booths/${boothId}/contact`),
   toggleActive: (id: number) => api.post<void>(`/people/${id}/active`),
   resetPassword: (id: number) => api.post<{ password: string }>(`/people/${id}/reset-password`),
+  assignOptions: () => api.get<AssignOptions>("/assign/options"),
+  assign: (body: AssignInput) => api.post<AssignResult>("/assign", body),
 };

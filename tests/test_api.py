@@ -208,3 +208,35 @@ def test_person_detail_and_actions(leader, field, db):
         db.commit()
 
     assert field.post(f"/api/v1/people/{harpreet.id}/active", headers={"X-CSRF-Token": csrf}).status_code == 403
+
+
+def test_assign_api(leader, field, db):
+    csrf = leader.get("/api/v1/csrf").json()["token"]
+    post = lambda body: leader.post("/api/v1/assign", json=body, headers={"X-CSRF-Token": csrf})  # noqa: E731
+
+    o = leader.get("/api/v1/assign/options").json()
+    by_number = {b["number"]: b["id"] for b in o["booths"]}
+    assert len(o["booths"]) == 24 and any(not b["covered"] for b in o["booths"])
+    assert field.get("/api/v1/assign/options").status_code == 403
+
+    # validation
+    assert post({"new_name": "", "new_phone": "9123412345"}).json()["detail"].startswith("Enter a name")
+    assert post({"new_name": "X", "new_phone": "123"}).status_code == 400
+    assert "already exists" in post({"new_name": "Dup", "new_phone": FIELD}).json()["detail"]
+
+    # new person: booths, contact = first, temporary password works
+    r = post({"new_name": "Api Person", "new_phone": "+91 91111 22222",
+              "booth_ids": [by_number[20], by_number[23]], "contact": "first"}).json()
+    assert r["booths"] == [20, 23] and r["temp_password"]
+    person = db.get(User, r["person_id"])
+    assert person.phone == "9111122222" and sorted(person.booth_numbers) == [20, 23]
+    assert next(a for a in person.assignments if a.booth.number == 20).is_contact
+    assert api_login(json_client(), "9111122222", r["temp_password"]).status_code == 200
+
+    # edit: replaces the set of booths, no password returned
+    r = post({"person_id": person.id, "booth_ids": [by_number[23]]}).json()
+    db.expire_all()
+    assert r["booths"] == [23] and r["temp_password"] is None and person.booth_numbers == [23]
+
+    db.delete(person)  # cleanup; assignments go with it (cascade)
+    db.commit()
