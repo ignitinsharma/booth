@@ -2,14 +2,16 @@ import csv
 import io
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import Assignment, Booth, Constituency, Role, User
 from ..security import admin_required, hash_password, temp_password
 from ..services import audit
 from ..services import org as org_service
+from ..services import people as people_service
+from ..services import users as user_service
 from ..web import flash, redirect, render, to_int
 from .auth import normalise_phone
 
@@ -50,36 +52,21 @@ def add_constituency(request: Request, name: str = Form(...), user: User = Depen
 
 @router.get("/users")
 def users_page(request: Request, role: str = "", user: User = Depends(admin_required), db: Session = Depends(get_db)):
-    q = select(User).options(selectinload(User.assignments).selectinload(Assignment.booth),
-                             selectinload(User.constituencies)).order_by(User.role, User.name)
-    if role in Role.__members__:
-        q = q.where(User.role == Role(role))
-    users = list(db.scalars(q.limit(500)))
-    counts = {r.value: n for r, n in db.execute(select(User.role, func.count()).group_by(User.role))}
-    constituencies = list(db.scalars(select(Constituency).order_by(Constituency.name)))
-    return render(request, "admin/users.html",
-                  {"users": users, "counts": counts, "role": role, "constituencies": constituencies})
+    return render(request, "admin/users.html", {**user_service.listing(db, role), "role": role})
 
 
 @router.post("/users")
 def create_user(request: Request, name: str = Form(...), phone: str = Form(...), role: str = Form(...),
                 constituency_ids: list[int] = Form(default=[]),
                 user: User = Depends(admin_required), db: Session = Depends(get_db)):
-    phone = normalise_phone(phone)
-    if role not in Role.__members__ or not name.strip() or len(phone) < 10:
-        flash(request, "Name, a 10-digit phone and a role are required", "err")
+    try:
+        new, password = user_service.create(db, user, name=name, phone=phone, role=role,
+                                            constituency_ids=constituency_ids)
+    except user_service.UserError as e:
+        flash(request, str(e), "err")
         return redirect("/admin/users")
-    if db.scalar(select(User).where(User.phone == phone)):
-        flash(request, f"Phone {phone} is already registered", "err")
-        return redirect("/admin/users")
-    password = temp_password()
-    new = User(name=name.strip(), phone=phone, role=Role(role), password_hash=hash_password(password))
-    if new.role == Role.leader:
-        new.constituencies = list(db.scalars(select(Constituency).where(Constituency.id.in_(constituency_ids))))
-    db.add(new)
-    audit.log(db, user, f"Account created for {new.name} ({role})", kind="admin")
     db.commit()
-    flash(request, f"Account created. {new.name} logs in with phone {phone} and temporary password "
+    flash(request, f"Account created. {new.name} logs in with phone {new.phone} and temporary password "
                    f"{password} — shown only once.", "info")
     return redirect("/admin/users")
 
@@ -90,9 +77,7 @@ def set_constituencies(request: Request, user_id: int, constituency_ids: list[in
     target = db.get(User, user_id)
     if not target or target.role != Role.leader:
         raise HTTPException(404)
-    target.constituencies = list(db.scalars(select(Constituency).where(Constituency.id.in_(constituency_ids))))
-    audit.log(db, user, f"{target.name}'s constituencies set to "
-              + (", ".join(c.name for c in target.constituencies) or "none"), kind="admin")
+    user_service.set_constituencies(db, user, target, constituency_ids)
     db.commit()
     flash(request, f"Updated constituencies for {target.name}")
     return redirect("/admin/users")
@@ -103,11 +88,11 @@ def toggle_user(request: Request, user_id: int, user: User = Depends(admin_requi
     target = db.get(User, user_id)
     if not target:
         raise HTTPException(404)
-    if target.id == user.id:
-        flash(request, "You cannot deactivate yourself", "err")
+    try:
+        user_service.toggle_active(db, user, target)
+    except user_service.UserError as e:
+        flash(request, str(e), "err")
         return redirect("/admin/users")
-    target.is_active = not target.is_active
-    audit.log(db, user, f"{target.name} {'reactivated' if target.is_active else 'deactivated'}", kind="admin")
     db.commit()
     return redirect("/admin/users")
 
@@ -118,9 +103,7 @@ def reset_user_password(request: Request, user_id: int, user: User = Depends(adm
     target = db.get(User, user_id)
     if not target:
         raise HTTPException(404)
-    password = temp_password()
-    target.password_hash = hash_password(password)
-    audit.log(db, user, f"Password reset for {target.name}", kind="admin")
+    password = people_service.reset_password(db, user, target)
     db.commit()
     flash(request, f"New temporary password for {target.name}: {password} — shown only once.", "info")
     return redirect("/admin/users")

@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePersonDetail } from "../hooks/usePersonDetail";
 import { PersonBooths } from "./PersonBooths";
-import { TempPasswordDialog } from "./TempPasswordDialog";
+import { TempPasswordDialog } from "@/components/shared/TempPasswordDialog";
 
 export function PersonDetailScreen() {
   const d = usePersonDetail();

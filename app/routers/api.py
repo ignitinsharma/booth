@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..config import settings
 from ..db import get_db
-from ..models import AuditLog, Issue, IssueStatus, Message, Priority, Task, TaskEvent, TaskStatus, User
+from ..models import AuditLog, Issue, IssueStatus, Message, Priority, Role, Task, TaskEvent, TaskStatus, User
 from ..security import (PERMISSIONS, admin_required, can, csrf_token, login_required, logout_user, require_perm,
                         staff_required)
 from ..labels import ISSUE_KIND, booth_label
@@ -23,6 +23,7 @@ from ..services import search as search_service
 from ..services import tasks as task_service
 from ..services import messaging, scope, stats
 from ..services import org as org_service
+from ..services import users as user_service
 from ..timeutil import ago, greeting, long_date, timedelta, utcnow, when
 from ..web import nav_counts
 from .auth import attempt_login, change_password
@@ -584,6 +585,46 @@ class OrgOut(BaseModel):
     totals: OrgTotalsOut
 
 
+class AccountOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    role: str                     # admin | leader | field
+    is_active: bool
+    booths: list[int]             # field people
+    constituency_ids: list[int]   # leaders
+    last_seen: str                # "2 hr ago", "never"
+
+
+class ConstituencyOptionOut(BaseModel):
+    id: int
+    name: str
+
+
+class AccountsOut(BaseModel):
+    users: list[AccountOut]       # role then name
+    counts: dict[str, int]        # per role
+    constituencies: list[ConstituencyOptionOut]
+
+
+class AccountIn(BaseModel):
+    name: str
+    phone: str
+    role: str = "field"
+    constituency_ids: list[int] = []
+
+
+class AccountCreatedOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    password: str  # temporary; show once
+
+
+class ConstituencyIdsIn(BaseModel):
+    constituency_ids: list[int] = []
+
+
 class NameIn(BaseModel):
     name: str
 
@@ -1098,3 +1139,59 @@ def admin_add_constituency(body: NameIn, user: User = Depends(admin_required), d
         raise HTTPException(400, str(e))
     db.commit()
     return CreatedOut(id=c.id)
+
+
+def _account(db: Session, user_id: int) -> User:
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(404, "Account not found")
+    return target
+
+
+@router.get("/admin/users", response_model=AccountsOut)
+def admin_users(user: User = Depends(admin_required), db: Session = Depends(get_db)):
+    o = user_service.listing(db)
+    counts = {r.value: o["counts"].get(r.value, 0) for r in Role}
+    return AccountsOut(
+        users=[AccountOut(id=u.id, name=u.name, phone=u.phone, role=u.role.value, is_active=u.is_active,
+                          booths=u.booth_numbers, constituency_ids=[c.id for c in u.constituencies],
+                          last_seen=ago(u.last_seen_at)) for u in o["users"]],
+        counts=counts, constituencies=[ConstituencyOptionOut(id=c.id, name=c.name) for c in o["constituencies"]])
+
+
+@router.post("/admin/users", response_model=AccountCreatedOut)
+def admin_create_user(body: AccountIn, user: User = Depends(admin_required), db: Session = Depends(get_db)):
+    try:
+        new, password = user_service.create(db, user, **body.model_dump())
+    except user_service.UserError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return AccountCreatedOut(id=new.id, name=new.name, phone=new.phone, password=password)
+
+
+@router.post("/admin/users/{user_id}/constituencies", status_code=204)
+def admin_set_constituencies(user_id: int, body: ConstituencyIdsIn, user: User = Depends(admin_required),
+                             db: Session = Depends(get_db)):
+    try:
+        user_service.set_constituencies(db, user, _account(db, user_id), body.constituency_ids)
+    except user_service.UserError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/admin/users/{user_id}/active", status_code=204)
+def admin_toggle_user(user_id: int, user: User = Depends(admin_required), db: Session = Depends(get_db)):
+    try:
+        user_service.toggle_active(db, user, _account(db, user_id))
+    except user_service.UserError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/admin/users/{user_id}/reset-password", response_model=TempPasswordOut)
+def admin_reset_password(user_id: int, user: User = Depends(admin_required), db: Session = Depends(get_db)):
+    password = people_service.reset_password(db, user, _account(db, user_id))
+    db.commit()
+    return TempPasswordOut(password=password)

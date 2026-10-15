@@ -1,6 +1,27 @@
+import type { Role } from "@/features/auth";
+
 /** GET /api/v1/admin/org (app/routers/api.py) */
 export type Org = {
   name: string;
   constituencies: { id: number; name: string; booths: number }[];
   totals: { constituencies: number; booths: number; people: number; assignments: number };
 };
+
+/** GET /api/v1/admin/users */
+export type Account = {
+  id: number;
+  name: string;
+  phone: string;
+  role: Role;
+  is_active: boolean;
+  booths: number[];
+  constituency_ids: number[];
+  last_seen: string;
+};
+export type Accounts = {
+  users: Account[];
+  counts: Record<Role, number>;
+  constituencies: { id: number; name: string }[];
+};
+export type AccountInput = { name: string; phone: string; role: Role; constituency_ids: number[] };
+export type AccountCreated = { id: number; name: string; phone: string; password: string };

@@ -1,0 +1,71 @@
+"use client";
+import { Loader2, UserPlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PillTabs } from "@/components/ui/pill-tabs";
+import { NEW_ROLES, useCreateUser } from "../hooks/useCreateUser";
+import type { AccountCreated } from "../types";
+import { ConstituencyPicker } from "./ConstituencyPicker";
+
+type Props = {
+  constituencies: { id: number; name: string }[];
+  onCreated: (created: AccountCreated) => void;
+  onClose: () => void;
+};
+
+/** Rendered only while open, so every opening starts with an empty form. */
+export function CreateUserDialog({ constituencies, onCreated, onClose }: Props) {
+  const c = useCreateUser(onCreated);
+  const f = c.fields;
+  return (
+    <Dialog open onOpenChange={(open) => !open && !c.isSaving && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Create account</DialogTitle>
+          <DialogDescription>A temporary password is shown once after saving</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={c.submit} noValidate aria-busy={c.isSaving} className="min-w-0">
+          <fieldset disabled={c.isSaving} className="flex min-w-0 flex-col gap-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-2">
+                <Label htmlFor="acc-name">Name</Label>
+                <Input id="acc-name" maxLength={120} value={f.name} onChange={(e) => c.setName(e.target.value)} autoFocus />
+              </div>
+              <div className="flex min-w-0 flex-col gap-2">
+                <Label htmlFor="acc-phone">Phone</Label>
+                <Input id="acc-phone" type="tel" inputMode="numeric" value={f.phone} onChange={(e) => c.setPhone(e.target.value)} placeholder="98140 12345" />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium text-ink">Role</span>
+              <PillTabs label="Role" items={NEW_ROLES} value={f.role} onChange={c.setRole} />
+            </div>
+
+            {c.isLeader && (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-ink">Constituencies</span>
+                <ConstituencyPicker constituencies={constituencies} selected={f.constituency_ids} onToggle={c.toggleConstituency} />
+              </div>
+            )}
+
+            <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
+              <p className="text-sm text-ink-muted sm:mr-auto">
+                {c.saveError ? <span role="alert" className="text-data-red">{c.saveError}</span> : f.role === "field" && "Assign booths from the Assign screen after."}
+              </p>
+              <Button type="button" variant="ghost" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!c.canSave}>
+                {c.isSaving ? <Loader2 className="animate-spin" /> : <UserPlus />}
+                {c.isSaving ? "Creating…" : "Create account"}
+              </Button>
+            </div>
+          </fieldset>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

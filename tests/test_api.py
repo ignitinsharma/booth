@@ -517,3 +517,56 @@ def test_admin_org_api(admin, leader, field, db):
     assert leader.post("/api/v1/admin/constituencies", json={"name": "X"}, headers={"X-CSRF-Token": lc}).status_code == 403
     db.delete(db.get(Constituency, new_id))
     db.commit()
+
+
+def test_admin_users_api(admin, leader, field, db):
+    from app.models import Constituency
+    csrf = admin.get("/api/v1/csrf").json()["token"]
+    post = lambda url, body=None: admin.post(url, json=body or {}, headers={"X-CSRF-Token": csrf})  # noqa: E731
+    o = admin.get("/api/v1/admin/users").json()
+    assert set(o["counts"]) == {"admin", "leader", "field"}
+    assert sum(o["counts"].values()) == len(o["users"])
+    simran = next(u for u in o["users"] if u["phone"] == LEADER)
+    assert simran["role"] == "leader" and simran["constituency_ids"]
+    assert next(u for u in o["users"] if u["phone"] == FIELD)["booths"] == [14, 15]
+    ludhiana = db.scalar(select(Constituency).where(Constituency.name == "Ludhiana"))
+
+    bad = [{"name": "", "phone": "9876500001", "role": "field"}, {"name": "A", "phone": "123", "role": "field"},
+           {"name": "A", "phone": "9876500001", "role": "boss"}]
+    for body in bad:
+        assert post("/api/v1/admin/users", body).json()["detail"] == "Name, a 10-digit phone and a role are required"
+    assert post("/api/v1/admin/users", {"name": "Dup", "phone": LEADER, "role": "field"}).json()["detail"] \
+        == f"Phone {LEADER} is already registered"
+
+    new = post("/api/v1/admin/users", {"name": " New Leader ", "phone": "+91 98765 00001", "role": "leader",
+                                       "constituency_ids": [ludhiana.id]}).json()
+    assert new["name"] == "New Leader" and new["phone"] == "9876500001" and len(new["password"]) >= 8
+    c = json_client()
+    assert api_login(c, "9876500001", new["password"]).json()["role"] == "leader"
+    row = lambda uid: next(u for u in admin.get("/api/v1/admin/users").json()["users"] if u["id"] == uid)  # noqa: E731
+    assert row(new["id"])["constituency_ids"] == [ludhiana.id]
+
+    assert post(f"/api/v1/admin/users/{new['id']}/constituencies", {"constituency_ids": []}).status_code == 204
+    assert row(new["id"])["constituency_ids"] == []
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    assert post(f"/api/v1/admin/users/{harpreet.id}/constituencies", {"constituency_ids": [ludhiana.id]}).json()[
+        "detail"] == "Only leaders have constituencies"
+
+    assert post(f"/api/v1/admin/users/{new['id']}/active").status_code == 204
+    assert row(new["id"])["is_active"] is False
+    assert post(f"/api/v1/admin/users/{new['id']}/active").status_code == 204
+    assert row(new["id"])["is_active"] is True
+    me = admin.get("/api/v1/me").json()["id"]
+    assert post(f"/api/v1/admin/users/{me}/active").json()["detail"] == "You cannot deactivate yourself"
+
+    pw = post(f"/api/v1/admin/users/{new['id']}/reset-password").json()["password"]
+    assert pw != new["password"] and api_login(json_client(), "9876500001", pw).status_code == 200
+    assert post("/api/v1/admin/users/999999/active").status_code == 404
+
+    for cl in (leader, field):
+        assert cl.get("/api/v1/admin/users").status_code == 403
+    lc = leader.get("/api/v1/csrf").json()["token"]
+    assert leader.post("/api/v1/admin/users", json={"name": "X", "phone": "9876500002", "role": "admin"},
+                       headers={"X-CSRF-Token": lc}).status_code == 403
+    db.delete(db.get(User, new["id"]))
+    db.commit()

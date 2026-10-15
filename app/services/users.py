@@ -1,0 +1,62 @@
+"""Accounts for the admin People & roles page. Shared by the Jinja /admin/users page and the JSON API."""
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from ..models import Assignment, Constituency, Role, User
+from ..routers.auth import normalise_phone
+from ..security import hash_password, temp_password
+from . import audit
+
+
+class UserError(ValueError):
+    """A message to show the admin."""
+
+
+def listing(db: Session, role: str = "") -> dict:
+    """Accounts (role then name, at most 500), counts per role and the constituency options."""
+    q = select(User).options(selectinload(User.assignments).selectinload(Assignment.booth),
+                             selectinload(User.constituencies)).order_by(User.role, User.name)
+    if role in Role.__members__:
+        q = q.where(User.role == Role(role))
+    return {
+        "users": list(db.scalars(q.limit(500))),
+        "counts": {r.value: n for r, n in db.execute(select(User.role, func.count()).group_by(User.role))},
+        "constituencies": list(db.scalars(select(Constituency).order_by(Constituency.name))),
+    }
+
+
+def _constituencies(db: Session, ids: list[int]) -> list[Constituency]:
+    return list(db.scalars(select(Constituency).where(Constituency.id.in_(ids)))) if ids else []
+
+
+def create(db: Session, actor: User, *, name: str, phone: str, role: str,
+           constituency_ids: list[int]) -> tuple[User, str]:
+    """Create an account and return it with its temporary password (show it once)."""
+    phone = normalise_phone(phone)
+    if role not in Role.__members__ or not name.strip() or len(phone) < 10:
+        raise UserError("Name, a 10-digit phone and a role are required")
+    if db.scalar(select(User).where(User.phone == phone)):
+        raise UserError(f"Phone {phone} is already registered")
+    password = temp_password()
+    new = User(name=name.strip()[:120], phone=phone, role=Role(role), password_hash=hash_password(password))
+    if new.role == Role.leader:
+        new.constituencies = _constituencies(db, constituency_ids)
+    db.add(new)
+    audit.log(db, actor, f"Account created for {new.name} ({role})", kind="admin")
+    db.flush()
+    return new, password
+
+
+def set_constituencies(db: Session, actor: User, target: User, constituency_ids: list[int]) -> None:
+    if target.role != Role.leader:
+        raise UserError("Only leaders have constituencies")
+    target.constituencies = _constituencies(db, constituency_ids)
+    audit.log(db, actor, f"{target.name}'s constituencies set to "
+              + (", ".join(c.name for c in target.constituencies) or "none"), kind="admin")
+
+
+def toggle_active(db: Session, actor: User, target: User) -> None:
+    if target.id == actor.id:
+        raise UserError("You cannot deactivate yourself")
+    target.is_active = not target.is_active
+    audit.log(db, actor, f"{target.name} {'reactivated' if target.is_active else 'deactivated'}", kind="admin")

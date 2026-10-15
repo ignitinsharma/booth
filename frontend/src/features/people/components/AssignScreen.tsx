@@ -11,7 +11,7 @@ import { PillTabs } from "@/components/ui/pill-tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CONTACT_OPTIONS, useAssignForm } from "../hooks/useAssignForm";
-import { TempPasswordDialog } from "./TempPasswordDialog";
+import { TempPasswordDialog } from "@/components/shared/TempPasswordDialog";
 
 export function AssignScreen() {
   const f = useAssignForm();
