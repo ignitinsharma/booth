@@ -458,3 +458,30 @@ def test_announcements_api(leader, field, db):
     assert field.get("/api/v1/announcements").status_code == 403
     assert field.post("/api/v1/announcements", json={"title": "x", "body": "y"},
                       headers={"X-CSRF-Token": csrf}).status_code == 403
+
+
+def test_reports_api(leader, admin, field, db):
+    from app.models import AuditLog
+    r = leader.get("/api/v1/reports?range=30d").json()
+    assert r["range"] == "30d" and r["label"] == "Last 30 days"
+    assert r["summary"]["booths"] == len(r["booths"]) == 24  # demo leader's booths only
+    assert r["summary"]["people"] == len(r["people"])
+    assert r["summary"]["done"] == sum(b["done"] for b in r["booths"])
+    assert r["summary"]["uncovered"] == sum(1 for b in r["booths"] if b["people"] == 0)
+    scores = [b["score"] for b in r["booths"]]
+    assert scores == sorted(scores)
+    assert {b["status"] for b in r["booths"]} <= {"good", "attention", "critical"}
+    assert [p["name"] for p in r["people"]] == sorted(p["name"] for p in r["people"])
+    assert leader.get("/api/v1/reports?range=bogus").json()["range"] == "7d"
+    assert admin.get("/api/v1/reports").json()["summary"]["booths"] >= 24
+    assert field.get("/api/v1/reports").status_code == 403
+
+    before = db.scalar(select(func.count()).select_from(AuditLog))
+    res = leader.get("/api/v1/reports/booths.csv?range=today")
+    assert res.status_code == 200 and res.headers["content-type"].startswith("text/csv")
+    assert 'filename="booths-today-' in res.headers["content-disposition"]
+    assert res.text.startswith("﻿Constituency,Booth,Village") and len(res.text.strip().splitlines()) == 25
+    res = leader.get("/api/v1/reports/people.csv")
+    assert res.text.startswith("﻿Name,Phone,Booths") and 'filename="people-7d-' in res.headers["content-disposition"]
+    assert db.scalar(select(func.count()).select_from(AuditLog)) == before + 2
+    assert field.get("/api/v1/reports/booths.csv").status_code == 403

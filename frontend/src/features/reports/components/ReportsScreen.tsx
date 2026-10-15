@@ -1,0 +1,152 @@
+"use client";
+import { CircleCheck, CloudOff, Download, MapPin, MapPinOff, TriangleAlert, UsersRound } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { StatTile } from "@/components/shared/StatTile";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { PillTabs } from "@/components/ui/pill-tabs";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+import { useReports } from "../hooks/useReports";
+import { ReportHeader, ReportRow } from "./ReportRow";
+
+const BOOTH_COLUMNS =
+  "md:grid md:grid-cols-[minmax(0,2.4fr)_repeat(6,minmax(0,0.8fr))_1rem] md:items-center md:gap-4";
+const PEOPLE_COLUMNS =
+  "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_repeat(4,minmax(0,0.8fr))_minmax(0,1fr)_1rem] md:items-center md:gap-4";
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-sm font-medium text-ink">
+        {title}
+        {hint && <span className="ml-2 font-normal text-ink-subtle">{hint}</span>}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function TableSkeleton({ label }: { label: string }) {
+  return (
+    <Card aria-busy aria-label={label} className="gap-2 px-5">
+      {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10 rounded-item" />)}
+    </Card>
+  );
+}
+
+export function ReportsScreen() {
+  const r = useReports();
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow={r.subtitle || " "}
+        title="Reports"
+        actions={
+          r.canExport && (
+            <>
+              <Button variant="outline" nativeButton={false} render={<a href={r.csv.booths} download />}>
+                <Download /> Booths CSV
+              </Button>
+              <Button variant="outline" nativeButton={false} render={<a href={r.csv.people} download />}>
+                <Download /> People CSV
+              </Button>
+            </>
+          )
+        }
+      />
+
+      <PillTabs label="Date range" items={r.ranges} value={r.range} onChange={r.setRange} />
+
+      {r.error ? (
+        <EmptyState icon={CloudOff} title="Couldn't load reports" message={r.error} action={<Button variant="outline" onClick={r.retry}>Try again</Button>} />
+      ) : (
+        <div aria-busy={r.isSwitching} className={cn("flex flex-col gap-8 transition-opacity", r.isSwitching && "opacity-60")}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {r.summary ? (
+              <>
+                <StatTile label="Booths" value={r.summary.booths} icon={MapPin} />
+                <StatTile label="Tasks completed" value={r.summary.done} icon={CircleCheck} />
+                <StatTile label="Issues raised" value={r.summary.issues} icon={TriangleAlert} />
+                <StatTile label="Booths with nobody" value={r.summary.uncovered} icon={MapPinOff} href="/booths?filter=Uncovered" />
+              </>
+            ) : (
+              [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-card" />)
+            )}
+          </div>
+
+          <Section title="Booth performance" hint="lowest score first">
+            {r.isLoading ? (
+              <TableSkeleton label="Loading booth performance" />
+            ) : r.booths.length === 0 ? (
+              <EmptyState icon={MapPin} title="No booths yet" message="Booths in your constituencies show up here." />
+            ) : (
+              <Card size="sm">
+                <CardContent className="px-2">
+                  <ReportHeader columns={BOOTH_COLUMNS} labels={["Booth", "People", "Completed", "Overdue", "Open issues", "Updates", "Score"]} />
+                  <ul className="flex flex-col">
+                    {r.booths.map((b) => (
+                      <ReportRow
+                        key={b.id}
+                        href={`/booths/${b.id}`}
+                        columns={BOOTH_COLUMNS}
+                        title={
+                          <>
+                            <span className="rounded-pill bg-surface-soft px-2 py-0.5 text-xs font-medium tabular-nums text-ink">Booth {b.number}</span>
+                            <span className="truncate text-sm text-ink">{b.village}</span>
+                          </>
+                        }
+                        stats={[
+                          { label: "People", value: b.people, className: b.people === 0 ? "text-data-red" : undefined },
+                          { label: "Completed", value: b.done },
+                          { label: "Overdue", value: b.overdue, className: b.overdue > 0 ? "text-data-red" : undefined },
+                          { label: "Open issues", value: b.open_issues },
+                          { label: "Updates", value: b.updates },
+                          { label: "Score", value: <span className="font-semibold" style={{ color: b.health.color }}>{b.score}</span> },
+                        ]}
+                      />
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
+          </Section>
+
+          <Section title="People performance">
+            {r.isLoading ? (
+              <TableSkeleton label="Loading people performance" />
+            ) : r.people.length === 0 ? (
+              <EmptyState icon={UsersRound} title="No people yet" message="People assigned to your booths show up here." />
+            ) : (
+              <Card size="sm">
+                <CardContent className="px-2">
+                  <ReportHeader columns={PEOPLE_COLUMNS} labels={["Person", "Booths", "Completed", "Overdue now", "Issues raised", "Daily updates", "Last seen"]} />
+                  <ul className="flex flex-col">
+                    {r.people.map((p) => (
+                      <ReportRow
+                        key={p.id}
+                        href={`/people/${p.id}`}
+                        columns={PEOPLE_COLUMNS}
+                        title={<span className="truncate text-sm font-semibold text-ink">{p.name}</span>}
+                        stats={[
+                          { label: "Booths", value: p.boothsLabel },
+                          { label: "Completed", value: p.done },
+                          { label: "Overdue now", value: p.overdue, className: p.overdue > 0 ? "text-data-red" : undefined },
+                          { label: "Issues raised", value: p.issues },
+                          { label: "Daily updates", value: p.updates },
+                          { label: "Last seen", value: p.last_seen, className: "text-ink-subtle md:text-xs" },
+                        ]}
+                      />
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
+          </Section>
+        </div>
+      )}
+    </div>
+  );
+}

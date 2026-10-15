@@ -17,6 +17,7 @@ from ..services import announcements as announcement_service
 from ..services import dashboard as dashboard_service
 from ..services import issues as issue_service
 from ..services import people as people_service
+from ..services import reports as report_service
 from ..services import search as search_service
 from ..services import tasks as task_service
 from ..services import messaging, scope, stats
@@ -521,6 +522,47 @@ def _me(user: User) -> MeOut:
                  campaign=settings.campaign_name)
 
 
+class ReportSummaryOut(BaseModel):
+    booths: int
+    people: int
+    done: int
+    issues: int
+    uncovered: int
+
+
+class ReportBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    people: int
+    done: int          # completed in range
+    overdue: int       # now
+    open_issues: int   # now
+    updates: int       # daily updates in range
+    score: int
+    status: str        # good | attention | critical
+
+
+class ReportPersonOut(BaseModel):
+    id: int
+    name: str
+    booths: list[int]
+    done: int          # completed in range
+    overdue: int       # now
+    issues: int        # raised in range
+    updates: int       # daily updates in range
+    last_seen: str     # "2 hr ago", "never"
+
+
+class ReportOut(BaseModel):
+    range: str        # today | 7d | 30d (unknown values fall back to 7d)
+    label: str        # "Last 7 days"
+    date: str
+    summary: ReportSummaryOut
+    booths: list[ReportBoothOut]  # lowest score first
+    people: list[ReportPersonOut]
+
+
 @router.get("/csrf")
 def csrf(request: Request):
     """The session's CSRF token. Send it as X-CSRF-Token on every POST/PUT/PATCH/DELETE."""
@@ -730,6 +772,33 @@ def task_create(body: TaskIn, user: User = Depends(require_perm("create_task")),
         raise HTTPException(400, str(e))
     db.commit()
     return TaskCreatedOut(id=task.id)
+
+
+@router.get("/reports", response_model=ReportOut)
+def reports(range: str = "7d", user: User = Depends(require_perm("view_reports")), db: Session = Depends(get_db)):
+    rng = report_service.clean_range(range)
+    r = report_service.report(db, user, rng)
+    return ReportOut(
+        range=rng, label=report_service.RANGES[rng][0],
+        date=long_date(), summary=ReportSummaryOut(**r["summary"]),
+        booths=[ReportBoothOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, people=len(s.people),
+                               done=done, overdue=s.overdue, open_issues=s.open_issues, updates=updates,
+                               score=s.score, status=s.status) for s, done, _raised, updates in r["brows"]],
+        people=[ReportPersonOut(id=p.id, name=p.name, booths=p.booth_numbers, done=done, overdue=overdue,
+                                issues=issues, updates=updates, last_seen=ago(p.last_seen_at))
+                for p, done, overdue, issues, updates in r["prows"]])
+
+
+@router.get("/reports/booths.csv")
+def reports_booths_csv(range: str = "7d", user: User = Depends(require_perm("export_data")),
+                       db: Session = Depends(get_db)):
+    return report_service.booths_csv(db, user, range)
+
+
+@router.get("/reports/people.csv")
+def reports_people_csv(range: str = "7d", user: User = Depends(require_perm("export_data")),
+                       db: Session = Depends(get_db)):
+    return report_service.people_csv(db, user, range)
 
 
 @router.get("/announcements", response_model=list[AnnouncementOut])
