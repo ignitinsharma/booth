@@ -6,42 +6,29 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
-from ..models import Assignment, Booth, Constituency, Organisation, Role, User
+from ..models import Assignment, Booth, Constituency, Role, User
 from ..security import admin_required, hash_password, temp_password
 from ..services import audit
+from ..services import org as org_service
 from ..web import flash, redirect, render, to_int
 from .auth import normalise_phone
 
 router = APIRouter(prefix="/admin")
 
 
-def _org(db: Session) -> Organisation:
-    org = db.scalar(select(Organisation).limit(1))
-    if not org:
-        org = Organisation(name="Campaign team")
-        db.add(org)
-        db.flush()
-    return org
-
-
 @router.get("")
 def org_page(request: Request, user: User = Depends(admin_required), db: Session = Depends(get_db)):
-    org = _org(db)
-    rows = db.execute(select(Constituency, func.count(Booth.id)).outerjoin(Booth)
-                      .group_by(Constituency.id).order_by(Constituency.name)).all()
-    totals = {
-        "booths": db.scalar(select(func.count()).select_from(Booth)),
-        "assignments": db.scalar(select(func.count()).select_from(Assignment)),
-        "people": db.scalar(select(func.count()).select_from(User).where(User.role == Role.field)),
-    }
-    return render(request, "admin/org.html", {"org": org, "rows": rows, "totals": totals})
+    return render(request, "admin/org.html", org_service.overview(db))
 
 
 @router.post("/org")
 def org_rename(request: Request, name: str = Form(...), user: User = Depends(admin_required),
                db: Session = Depends(get_db)):
-    org = _org(db)
-    org.name = name.strip()[:200] or org.name
+    try:
+        org_service.rename(db, user, name)
+    except org_service.OrgError as e:
+        flash(request, str(e), "err")
+        return redirect("/admin")
     db.commit()
     return redirect("/admin")
 
@@ -49,16 +36,13 @@ def org_rename(request: Request, name: str = Form(...), user: User = Depends(adm
 @router.post("/constituencies")
 def add_constituency(request: Request, name: str = Form(...), user: User = Depends(admin_required),
                      db: Session = Depends(get_db)):
-    org = _org(db)
-    name = name.strip()
-    if not name or db.scalar(select(Constituency).where(Constituency.organisation_id == org.id,
-                                                        Constituency.name == name)):
-        flash(request, "Enter a new, unique constituency name", "err")
+    try:
+        c = org_service.add_constituency(db, user, name)
+    except org_service.OrgError as e:
+        flash(request, str(e), "err")
         return redirect("/admin")
-    db.add(Constituency(organisation_id=org.id, name=name))
-    audit.log(db, user, f"Constituency {name} added", kind="admin")
     db.commit()
-    flash(request, f"Constituency {name} added")
+    flash(request, f"Constituency {c.name} added")
     return redirect("/admin")
 
 

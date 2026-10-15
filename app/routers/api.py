@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session, selectinload
 from ..config import settings
 from ..db import get_db
 from ..models import AuditLog, Issue, IssueStatus, Message, Priority, Task, TaskEvent, TaskStatus, User
-from ..security import PERMISSIONS, can, csrf_token, login_required, logout_user, require_perm, staff_required
+from ..security import (PERMISSIONS, admin_required, can, csrf_token, login_required, logout_user, require_perm,
+                        staff_required)
 from ..labels import ISSUE_KIND, booth_label
 from ..services import announcements as announcement_service
 from ..services import dashboard as dashboard_service
@@ -21,6 +22,7 @@ from ..services import reports as report_service
 from ..services import search as search_service
 from ..services import tasks as task_service
 from ..services import messaging, scope, stats
+from ..services import org as org_service
 from ..timeutil import ago, greeting, long_date, timedelta, utcnow, when
 from ..web import nav_counts
 from .auth import attempt_login, change_password
@@ -563,6 +565,29 @@ class ReportOut(BaseModel):
     people: list[ReportPersonOut]
 
 
+class ConstituencyOut(BaseModel):
+    id: int
+    name: str
+    booths: int
+
+
+class OrgTotalsOut(BaseModel):
+    constituencies: int
+    booths: int
+    people: int        # field people
+    assignments: int
+
+
+class OrgOut(BaseModel):
+    name: str
+    constituencies: list[ConstituencyOut]  # name order
+    totals: OrgTotalsOut
+
+
+class NameIn(BaseModel):
+    name: str
+
+
 @router.get("/csrf")
 def csrf(request: Request):
     """The session's CSRF token. Send it as X-CSRF-Token on every POST/PUT/PATCH/DELETE."""
@@ -1045,3 +1070,31 @@ def issue_ack(issue_id: int, user: User = Depends(require_perm("resolve_issue"))
     if issue_service.acknowledge(db, issue_service.get(db, user, issue_id), user):
         db.commit()
     return Response(status_code=204)
+
+
+@router.get("/admin/org", response_model=OrgOut)
+def admin_org(user: User = Depends(admin_required), db: Session = Depends(get_db)):
+    o = org_service.overview(db)
+    db.commit()  # get_org creates the organisation on first use
+    return OrgOut(name=o["org"].name, totals=OrgTotalsOut(**o["totals"]),
+                  constituencies=[ConstituencyOut(id=c.id, name=c.name, booths=n) for c, n in o["rows"]])
+
+
+@router.post("/admin/org", status_code=204)
+def admin_org_rename(body: NameIn, user: User = Depends(admin_required), db: Session = Depends(get_db)):
+    try:
+        org_service.rename(db, user, body.name)
+    except org_service.OrgError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/admin/constituencies", response_model=CreatedOut)
+def admin_add_constituency(body: NameIn, user: User = Depends(admin_required), db: Session = Depends(get_db)):
+    try:
+        c = org_service.add_constituency(db, user, body.name)
+    except org_service.OrgError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return CreatedOut(id=c.id)

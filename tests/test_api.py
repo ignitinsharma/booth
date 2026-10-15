@@ -485,3 +485,35 @@ def test_reports_api(leader, admin, field, db):
     assert res.text.startswith("﻿Name,Phone,Booths") and 'filename="people-7d-' in res.headers["content-disposition"]
     assert db.scalar(select(func.count()).select_from(AuditLog)) == before + 2
     assert field.get("/api/v1/reports/booths.csv").status_code == 403
+
+
+def test_admin_org_api(admin, leader, field, db):
+    from app.models import AuditLog, Constituency
+    csrf = admin.get("/api/v1/csrf").json()["token"]
+    post = lambda url, body: admin.post(url, json=body, headers={"X-CSRF-Token": csrf})  # noqa: E731
+    o = admin.get("/api/v1/admin/org").json()
+    assert o["totals"]["constituencies"] == len(o["constituencies"]) >= 1
+    assert o["totals"]["booths"] == sum(c["booths"] for c in o["constituencies"])
+    assert [c["name"] for c in o["constituencies"]] == sorted(c["name"] for c in o["constituencies"])
+
+    audits = lambda: db.scalar(select(func.count()).select_from(AuditLog))  # noqa: E731
+    before = audits()
+    assert post("/api/v1/admin/org", {"name": "  "}).json()["detail"] == "Enter a name for the organisation"
+    assert post("/api/v1/admin/org", {"name": " Team Punjab "}).status_code == 204
+    assert admin.get("/api/v1/admin/org").json()["name"] == "Team Punjab"
+    assert post("/api/v1/admin/org", {"name": "Team Punjab"}).status_code == 204  # unchanged: no audit entry
+    assert audits() == before + 1
+
+    new_id = post("/api/v1/admin/constituencies", {"name": "Amritsar North"}).json()["id"]
+    added = next(c for c in admin.get("/api/v1/admin/org").json()["constituencies"] if c["id"] == new_id)
+    assert added == {"id": new_id, "name": "Amritsar North", "booths": 0}
+    assert post("/api/v1/admin/constituencies", {"name": "Amritsar North"}).status_code == 400
+    assert post("/api/v1/admin/constituencies", {"name": ""}).status_code == 400
+    assert audits() == before + 2
+
+    for c in (leader, field):
+        assert c.get("/api/v1/admin/org").status_code == 403
+    lc = leader.get("/api/v1/csrf").json()["token"]
+    assert leader.post("/api/v1/admin/constituencies", json={"name": "X"}, headers={"X-CSRF-Token": lc}).status_code == 403
+    db.delete(db.get(Constituency, new_id))
+    db.commit()
