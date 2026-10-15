@@ -83,6 +83,7 @@ export function useTaskForm() {
     personItems: [{ value: NOBODY, label: "Unassigned" }, ...(booth?.people ?? []).map((x) => ({ value: String(x.id), label: x.name }))],
     nobodyAtBooth: !!booth && booth.people.length === 0,
     isFollowUp: !!p?.issue_id,
+    subtitle: p?.issue_id ? "Follow-up for a reported issue" : "Assigned work shows on their phone immediately",
     canSave: !save.isPending && f.title.trim() !== "" && f.boothId !== "",
     isSaving: save.isPending || save.isSuccess,
     saveError: save.error?.message ?? "",
