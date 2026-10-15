@@ -15,3 +15,21 @@ export type Task = {
   /** Stored status; `status` shows "overdue" instead when late. */
   state: "pending" | "progress" | "done";
 };
+
+/** GET /api/v1/tasks/new-options and POST /api/v1/tasks (app/routers/api.py) */
+export type TaskOptions = {
+  booths: { id: number; number: number; village: string; people: { id: number; name: string }[] }[];
+  prefill: { booth_id: number | null; assignee_id: number | null; title: string; instructions: string; issue_id: number | null };
+  today: string;
+};
+export type Priority = Task["priority"];
+export type TaskInput = {
+  title: string;
+  booth_id: number;
+  assignee_id: number | null;
+  priority: Priority;
+  due_date: string;
+  due_time: string;
+  instructions: string;
+  issue_id: number | null;
+};

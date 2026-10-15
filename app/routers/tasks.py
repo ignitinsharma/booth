@@ -1,14 +1,13 @@
-from datetime import date, time
-
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
-from ..models import Issue, IssueStatus, Priority, Role, Task, TaskEvent, TaskStatus, User
+from ..models import Role, Task, TaskEvent, TaskStatus, User
 from ..security import require_perm, staff_required
 from ..services import audit, scope
-from ..timeutil import local_to_utc, local_today, timedelta, utcnow
+from ..services import tasks as task_service
+from ..timeutil import timedelta, utcnow
 from ..web import Page, flash, redirect, render, to_int
 
 router = APIRouter()
@@ -52,19 +51,7 @@ def task_list(request: Request, status: str = "all", page: int = 1,
 @router.get("/tasks/new")
 def task_form(request: Request, booth: int | None = None, person: int | None = None, issue: int | None = None,
               user: User = Depends(require_perm("create_task")), db: Session = Depends(get_db)):
-    booths = scope.booths(db, user)
-    prefill = {"booth_id": booth, "assignee_id": person, "title": "", "instructions": "", "issue_id": issue}
-    if issue:
-        iss = db.scalar(select(Issue).where(Issue.id == issue, Issue.booth_id.in_(scope.booth_ids(user))))
-        if iss:
-            prefill.update(booth_id=iss.booth_id, assignee_id=iss.reported_by_id,
-                           title=f"Follow up on issue #{iss.id}", instructions=iss.text)
-    people = {b.id: [{"id": a.user.id, "name": a.user.name} for a in b.assignments if a.user.is_active]
-              for b in booths}
-    return render(request, "leader/task_form.html", {
-        "booths": booths, "people_by_booth": people, "prefill": prefill,
-        "today": local_today().isoformat(),
-    })
+    return render(request, "leader/task_form.html", task_service.new_options(db, user, booth, person, issue))
 
 
 @router.post("/tasks")
@@ -72,45 +59,15 @@ def task_create(request: Request, title: str = Form(...), booth_id: int = Form(.
                 priority: str = Form("normal"), due_date: str = Form(""), due_time: str = Form(""),
                 instructions: str = Form(""), issue_id: str = Form(""),
                 user: User = Depends(require_perm("create_task")), db: Session = Depends(get_db)):
-    booth = scope.get_booth(db, user, booth_id)
-    assignee = None
-    aid = to_int(assignee_id)
-    if aid:
-        assignee = next((a.user for a in booth.assignments if a.user_id == aid), None)
-        if not assignee:
-            flash(request, "That person is not assigned to this booth", "err")
-            return redirect(f"/tasks/new?booth={booth.id}")
-    due_at = None
-    if due_date:
-        try:
-            due_at = local_to_utc(date.fromisoformat(due_date),
-                                  time.fromisoformat(due_time) if due_time else time(18, 0))
-        except ValueError:
-            flash(request, "Due date or time is not valid", "err")
-            return redirect(f"/tasks/new?booth={booth.id}")
-    title = title.strip()[:200]
-    if not title:
-        flash(request, "Give the task a title", "err")
-        return redirect(f"/tasks/new?booth={booth.id}")
-    task = Task(booth_id=booth.id, assignee=assignee, created_by_id=user.id, title=title,
-                instructions=instructions.strip(), priority=Priority(priority) if priority in Priority.__members__
-                else Priority.normal, due_at=due_at)
-    db.add(task)
-    db.flush()
-    task.events.append(TaskEvent(author_id=user.id, kind="created",
-                                 note=f"Assigned to {assignee.name}" if assignee else "Created"))
-    iid = to_int(issue_id)
-    if iid:
-        iss = db.scalar(select(Issue).where(Issue.id == iid, Issue.booth_id == booth.id))
-        if iss:
-            iss.follow_up_task_id = task.id
-            if iss.status == IssueStatus.open:
-                iss.status = IssueStatus.ack
-                iss.acknowledged_at = utcnow()
-    audit.log(db, user, f"Task #{task.id} “{title}” created" + (f" for {assignee.name}" if assignee else ""),
-              booth=booth, kind="task")
+    try:
+        task = task_service.create(db, user, title=title, booth_id=booth_id, assignee_id=to_int(assignee_id),
+                                   priority=priority, due_date=due_date, due_time=due_time,
+                                   instructions=instructions, issue_id=to_int(issue_id))
+    except task_service.TaskError as e:
+        flash(request, str(e), "err")
+        return redirect(f"/tasks/new?booth={booth_id}")
     db.commit()
-    flash(request, f"Task #{task.id} created" + (f" and sent to {assignee.first_name}" if assignee else ""))
+    flash(request, f"Task #{task.id} created" + (f" and sent to {task.assignee.first_name}" if task.assignee else ""))
     return redirect(f"/tasks/{task.id}")
 
 

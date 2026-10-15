@@ -66,10 +66,11 @@ export function useAssignForm() {
     isLoading: isPending,
     loadError: error?.message ?? "",
     retry: () => refetch(),
-    personItems: {
-      [NEW]: "+ New person",
-      ...Object.fromEntries((data?.people ?? []).map((p) => [String(p.id), `${p.name} (${p.phone})`])),
-    },
+    // an array, not an object: objects put number-like keys first, which would push "+ New person" to the end
+    personItems: [
+      { value: NEW, label: "+ New person" },
+      ...(data?.people ?? []).map((p) => ({ value: String(p.id), label: `${p.name} (${p.phone})` })),
+    ],
     personId,
     setPerson: (id: string | null) => {
       const next = data?.people.find((p) => String(p.id) === id);

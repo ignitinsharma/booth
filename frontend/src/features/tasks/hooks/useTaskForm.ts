@@ -1,0 +1,95 @@
+"use client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { tasksApi } from "../api";
+import type { Priority } from "../types";
+
+export const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
+  { value: "normal", label: "Normal" },
+  { value: "high", label: "High" },
+  { value: "urgent", label: "Urgent" },
+];
+
+const NOBODY = "none";
+
+type Fields = { title: string; boothId: string; assigneeId: string; priority: Priority; dueDate: string; dueTime: string; instructions: string };
+
+export function useTaskForm() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const params = useSearchParams();
+  const query = `?${new URLSearchParams([...params.entries()].filter(([k]) => ["booth", "person", "issue"].includes(k)))}`;
+  const { data, isPending, error, refetch } = useQuery({ queryKey: ["task-options", query], queryFn: () => tasksApi.newOptions(query) });
+
+  // Start from the server's pre-fill; only the user's changes are kept in state.
+  const [edits, setEdits] = useState<Partial<Fields>>({});
+  const p = data?.prefill;
+  const startBooth = data?.booths.find((b) => b.id === p?.booth_id) ?? data?.booths[0];
+  const f: Fields = {
+    title: p?.title ?? "",
+    boothId: startBooth ? String(startBooth.id) : "",
+    assigneeId: startBooth?.people.some((x) => x.id === p?.assignee_id) ? String(p!.assignee_id) : NOBODY,
+    priority: "normal",
+    dueDate: data?.today ?? "",
+    dueTime: "18:00",
+    instructions: p?.instructions ?? "",
+    ...edits,
+  };
+  const booth = data?.booths.find((b) => String(b.id) === f.boothId);
+
+  const save = useMutation({
+    mutationFn: () =>
+      tasksApi.create({
+        title: f.title,
+        booth_id: Number(f.boothId),
+        assignee_id: f.assigneeId === NOBODY ? null : Number(f.assigneeId),
+        priority: f.priority,
+        due_date: f.dueDate,
+        due_time: f.dueTime,
+        instructions: f.instructions,
+        issue_id: p?.issue_id ?? null,
+      }),
+    onSuccess: async ({ id }) => {
+      await Promise.all(["tasks", "booth", "booths", "person", "people", "dashboard", "nav-counts"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+      router.push(`/tasks/${id}`);
+    },
+  });
+
+  // any change clears an old error
+  const set = <K extends keyof Fields>(key: K, value: Fields[K]) => {
+    if (save.isError) save.reset();
+    setEdits((e) => ({ ...e, [key]: value }));
+  };
+
+  return {
+    isLoading: isPending,
+    loadError: error?.message ?? "",
+    retry: () => refetch(),
+    noBooths: !!data && data.booths.length === 0,
+    fields: f,
+    setTitle: (v: string) => set("title", v),
+    setInstructions: (v: string) => set("instructions", v),
+    setPriority: (v: Priority) => set("priority", v),
+    setDueDate: (v: string) => set("dueDate", v),
+    setDueTime: (v: string) => set("dueTime", v),
+    setAssignee: (v: string | null) => set("assigneeId", v ?? NOBODY),
+    setBooth: (v: string | null) => {
+      if (save.isError) save.reset();
+      setEdits((e) => ({ ...e, boothId: v ?? "", assigneeId: NOBODY })); // people differ per booth
+    },
+    // arrays, not objects: objects put number-like keys first and would reorder the options
+    boothItems: (data?.booths ?? []).map((b) => ({ value: String(b.id), label: `Booth ${b.number} · ${b.village}` })),
+    personItems: [{ value: NOBODY, label: "Unassigned" }, ...(booth?.people ?? []).map((x) => ({ value: String(x.id), label: x.name }))],
+    nobodyAtBooth: !!booth && booth.people.length === 0,
+    isFollowUp: !!p?.issue_id,
+    canSave: !save.isPending && f.title.trim() !== "" && f.boothId !== "",
+    isSaving: save.isPending || save.isSuccess,
+    saveError: save.error?.message ?? "",
+    submit: (event: React.FormEvent) => {
+      event.preventDefault();
+      save.mutate();
+    },
+    cancel: () => router.back(),
+  };
+}

@@ -16,6 +16,7 @@ from ..labels import ISSUE_KIND, booth_label
 from ..services import dashboard as dashboard_service
 from ..services import people as people_service
 from ..services import search as search_service
+from ..services import tasks as task_service
 from ..services import scope, stats
 from ..timeutil import ago, greeting, long_date, when
 from ..web import nav_counts
@@ -239,6 +240,42 @@ class AssignOut(BaseModel):
     person_id: int
     booths: list[int]
     temp_password: str | None  # only for a newly created person; show once
+
+
+class TaskBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    people: list[dict]  # [{"id", "name"}] active people at the booth
+
+
+class TaskPrefillOut(BaseModel):
+    booth_id: int | None
+    assignee_id: int | None
+    title: str
+    instructions: str
+    issue_id: int | None
+
+
+class TaskOptionsOut(BaseModel):
+    booths: list[TaskBoothOut]
+    prefill: TaskPrefillOut
+    today: str  # YYYY-MM-DD in the campaign timezone
+
+
+class TaskIn(BaseModel):
+    title: str
+    booth_id: int
+    assignee_id: int | None = None
+    priority: str = "normal"
+    due_date: str = ""  # YYYY-MM-DD
+    due_time: str = ""  # HH:MM; empty means 18:00
+    instructions: str = ""
+    issue_id: int | None = None
+
+
+class TaskCreatedOut(BaseModel):
+    id: int
 
 
 class PasswordIn(BaseModel):
@@ -488,6 +525,26 @@ def assign(body: AssignIn, user: User = Depends(require_perm("assign_people")), 
         raise HTTPException(400, str(e))
     db.commit()
     return AssignOut(person_id=person.id, booths=numbers, temp_password=password)
+
+
+@router.get("/tasks/new-options", response_model=TaskOptionsOut)
+def task_options(booth: int | None = None, person: int | None = None, issue: int | None = None,
+                 user: User = Depends(require_perm("create_task")), db: Session = Depends(get_db)):
+    o = task_service.new_options(db, user, booth, person, issue)
+    return TaskOptionsOut(
+        booths=[TaskBoothOut(id=b.id, number=b.number, village=b.village, people=o["people_by_booth"][b.id])
+                for b in o["booths"]],
+        prefill=TaskPrefillOut(**o["prefill"]), today=o["today"])
+
+
+@router.post("/tasks", response_model=TaskCreatedOut)
+def task_create(body: TaskIn, user: User = Depends(require_perm("create_task")), db: Session = Depends(get_db)):
+    try:
+        task = task_service.create(db, user, **body.model_dump())
+    except task_service.TaskError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return TaskCreatedOut(id=task.id)
 
 
 @router.get("/tasks", response_model=list[TaskOut])

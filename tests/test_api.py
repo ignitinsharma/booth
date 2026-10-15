@@ -240,3 +240,35 @@ def test_assign_api(leader, field, db):
 
     db.delete(person)  # cleanup; assignments go with it (cascade)
     db.commit()
+
+
+def test_create_task_api(leader, field, db):
+    from app.models import AuditLog, Issue, IssueStatus
+    csrf = leader.get("/api/v1/csrf").json()["token"]
+    post = lambda body: leader.post("/api/v1/tasks", json=body, headers={"X-CSRF-Token": csrf})  # noqa: E731
+    b14 = db.scalar(select(Booth).where(Booth.number == 14))
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+
+    o = leader.get("/api/v1/tasks/new-options", params={"booth": b14.id}).json()
+    assert o["prefill"]["booth_id"] == b14.id and o["today"]
+    assert {p["id"] for p in next(b for b in o["booths"] if b["id"] == b14.id)["people"]} >= {harpreet.id}
+    assert field.get("/api/v1/tasks/new-options").status_code == 403
+
+    # validation
+    assert post({"title": " ", "booth_id": b14.id}).json()["detail"] == "Give the task a title"
+    assert post({"title": "x", "booth_id": b14.id, "due_date": "2030-13-40"}).json()["detail"].startswith("Due date")
+    outsider = db.scalar(select(User).where(User.phone == "9800000005"))
+    assert post({"title": "x", "booth_id": b14.id, "assignee_id": outsider.id}).status_code == 400
+
+    # issue follow-up: links the issue and acknowledges it if open
+    issue = db.scalar(select(Issue).where(Issue.booth_id == b14.id, Issue.status == IssueStatus.open))
+    r = post({"title": "API task", "booth_id": b14.id, "assignee_id": harpreet.id, "priority": "high",
+              "due_date": "2030-01-01", "due_time": "09:30", "instructions": "Do it",
+              "issue_id": issue.id if issue else None})
+    assert r.status_code == 200
+    task = db.get(Task, r.json()["id"])
+    assert task.assignee_id == harpreet.id and task.priority.value == "high" and task.events[0].kind == "created"
+    assert db.scalar(select(AuditLog).where(AuditLog.action.like(f"Task #{task.id} %")))
+    if issue:
+        db.expire_all()
+        assert issue.follow_up_task_id == task.id and issue.status == IssueStatus.ack

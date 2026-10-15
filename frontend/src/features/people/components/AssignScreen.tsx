@@ -43,9 +43,9 @@ export function AssignScreen() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(f.personItems).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
+                  {f.personItems.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
