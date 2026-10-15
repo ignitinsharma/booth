@@ -25,3 +25,15 @@ export type Accounts = {
 };
 export type AccountInput = { name: string; phone: string; role: Role; constituency_ids: number[] };
 export type AccountCreated = { id: number; name: string; phone: string; password: string };
+
+export type ImportKind = "booths" | "people";
+
+/** POST /api/v1/admin/import/{booths|people}. Any problem means nothing was imported. */
+export type ImportResult = {
+  file: string;
+  read: number;
+  created: number;
+  updated: number;
+  errors: { line: number; message: string }[];
+  credentials: { name: string; phone: string; password: string }[];
+};

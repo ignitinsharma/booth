@@ -570,3 +570,63 @@ def test_admin_users_api(admin, leader, field, db):
                        headers={"X-CSRF-Token": lc}).status_code == 403
     db.delete(db.get(User, new["id"]))
     db.commit()
+
+
+def test_admin_import_api(admin, leader, db):
+    from app.models import Assignment, AuditLog, Constituency
+    csrf = admin.get("/api/v1/csrf").json()["token"]
+    const = Constituency(organisation_id=1, name="Import Test")
+    db.add(const)
+    db.commit()
+
+    def upload(kind, text, **form):
+        return admin.post(f"/api/v1/admin/import/{kind}", headers={"X-CSRF-Token": csrf},
+                          data={"constituency_id": str(form.pop("cid", const.id)), **form},
+                          files={"file": (f"{kind}.csv", text.encode(), "text/csv")})
+
+    head = "booth_number,village,polling_location,electors\n"
+    bad = upload("booths", head + "901,Alpha,School,100\nx,Beta,,10\n902,,,5\n901,Gamma,,1\n").json()
+    assert bad["created"] == 0 and bad["read"] == 4
+    assert [(e["line"], e["message"]) for e in bad["errors"]] == [
+        (3, "booth_number is missing or not a number"), (4, "Booth 902: village is empty"),
+        (5, "Booth 901 appears more than once in the file")]
+    assert not db.scalars(select(Booth).where(Booth.constituency_id == const.id)).all()
+
+    ok = upload("booths", "﻿" + head + "901,Alpha,School,100\n902,Beta,,50\n").json()
+    assert (ok["created"], ok["updated"], ok["errors"]) == (2, 0, [])
+    dup = upload("booths", head + "901,Alpha New,,120\n").json()
+    assert dup["errors"][0]["message"].startswith("Booth 901 already exists")
+    upd = upload("booths", head + "901,Alpha New,,120\n", update_existing="true").json()
+    assert upd["updated"] == 1
+    db.expire_all()
+    assert db.scalar(select(Booth).where(Booth.constituency_id == const.id, Booth.number == 901)).village == "Alpha New"
+
+    people = "name,phone,booth_numbers\n"
+    assert upload("people", people + f"Simran,{LEADER},901\n").json()["errors"][0]["message"] \
+        == f"{LEADER} belongs to a leader account"
+    assert "do not exist in Import Test" in upload("people", people + "Ann,9876511111,999\n").json()["errors"][0]["message"]
+    r = upload("people", people + 'New Worker,98765 11111,"901,902"\n' + f"Harpreet,{FIELD},902\n").json()
+    assert (r["created"], r["updated"], r["errors"]) == (1, 1, [])
+    assert r["credentials"][0]["name"] == "New Worker" and r["credentials"][0]["phone"] == "9876511111"
+    assert api_login(json_client(), "9876511111", r["credentials"][0]["password"]).status_code == 200
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    db.expire_all()
+    assert 902 in harpreet.booth_numbers
+
+    assert upload("booths", head, cid=999999).status_code == 404
+    big = upload("booths", "x" * (5 * 1024 * 1024 + 10))
+    assert big.status_code == 400 and big.json()["detail"] == "CSV is larger than 5 MB"
+    lc = leader.get("/api/v1/csrf").json()["token"]
+    assert leader.post("/api/v1/admin/import/booths", headers={"X-CSRF-Token": lc}, data={"constituency_id": str(const.id)},
+                       files={"file": ("b.csv", b"x", "text/csv")}).status_code == 403
+
+    # tidy up so other tests see the demo data unchanged
+    booth_ids = [b.id for b in db.scalars(select(Booth).where(Booth.constituency_id == const.id))]
+    for a in db.scalars(select(Assignment).where(Assignment.booth_id.in_(booth_ids))):
+        db.delete(a)
+    db.delete(db.scalar(select(User).where(User.phone == "9876511111")))
+    for b in db.scalars(select(Booth).where(Booth.id.in_(booth_ids))):
+        db.delete(b)
+    db.delete(const)
+    db.commit()
+    assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action.like("%Import Test%"))) == 2

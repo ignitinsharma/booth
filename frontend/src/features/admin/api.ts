@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import type { AccountCreated, AccountInput, Accounts, Org } from "./types";
+import type { AccountCreated, AccountInput, Accounts, ImportKind, ImportResult, Org } from "./types";
 
 export const adminApi = {
   org: () => api.get<Org>("/admin/org"),
@@ -10,4 +10,11 @@ export const adminApi = {
   setConstituencies: (id: number, constituency_ids: number[]) => api.post<void>(`/admin/users/${id}/constituencies`, { constituency_ids }),
   toggleActive: (id: number) => api.post<void>(`/admin/users/${id}/active`),
   resetPassword: (id: number) => api.post<{ password: string }>(`/admin/users/${id}/reset-password`),
+  importCsv: (kind: ImportKind, constituencyId: number, file: File, updateExisting: boolean) => {
+    const form = new FormData();
+    form.set("constituency_id", String(constituencyId));
+    form.set("file", file);
+    if (kind === "booths") form.set("update_existing", String(updateExisting));
+    return api.post<ImportResult>(`/admin/import/${kind}`, form);
+  },
 };

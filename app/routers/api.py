@@ -3,14 +3,15 @@ Uses the same session login and scoping rules.
 Interactive docs at /api/docs when DEBUG=1."""
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import case, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..config import settings
 from ..db import get_db
-from ..models import AuditLog, Issue, IssueStatus, Message, Priority, Role, Task, TaskEvent, TaskStatus, User
+from ..models import (AuditLog, Constituency, Issue, IssueStatus, Message, Priority, Role, Task, TaskEvent, TaskStatus,
+                      User)
 from ..security import (PERMISSIONS, admin_required, can, csrf_token, login_required, logout_user, require_perm,
                         staff_required)
 from ..labels import ISSUE_KIND, booth_label
@@ -22,6 +23,7 @@ from ..services import reports as report_service
 from ..services import search as search_service
 from ..services import tasks as task_service
 from ..services import messaging, scope, stats
+from ..services import imports as import_service
 from ..services import org as org_service
 from ..services import users as user_service
 from ..timeutil import ago, greeting, long_date, timedelta, utcnow, when
@@ -625,6 +627,26 @@ class ConstituencyIdsIn(BaseModel):
     constituency_ids: list[int] = []
 
 
+class ImportProblemOut(BaseModel):
+    line: int
+    message: str
+
+
+class ImportCredentialOut(BaseModel):
+    name: str
+    phone: str
+    password: str  # temporary; show once
+
+
+class ImportOut(BaseModel):
+    file: str
+    read: int
+    created: int
+    updated: int
+    errors: list[ImportProblemOut]           # any problem means nothing was imported
+    credentials: list[ImportCredentialOut]   # new people only
+
+
 class NameIn(BaseModel):
     name: str
 
@@ -1195,3 +1217,38 @@ def admin_reset_password(user_id: int, user: User = Depends(admin_required), db:
     password = people_service.reset_password(db, user, _account(db, user_id))
     db.commit()
     return TempPasswordOut(password=password)
+
+
+async def _import_input(db: Session, constituency_id: int, file: UploadFile) -> tuple[Constituency, list]:
+    const = db.get(Constituency, constituency_id)
+    if not const:
+        raise HTTPException(404, "Constituency not found")
+    try:
+        return const, await import_service.read_csv(file)
+    except import_service.CsvError as e:
+        raise HTTPException(400, str(e))
+
+
+def _import_out(r: dict) -> ImportOut:
+    return ImportOut(file=r["file"], read=r["read"], created=r["created"], updated=r["updated"],
+                     errors=[ImportProblemOut(line=n, message=m) for n, m in r["errors"]],
+                     credentials=[ImportCredentialOut(name=n, phone=p, password=pw) for n, p, pw in r["credentials"]])
+
+
+@router.post("/admin/import/booths", response_model=ImportOut)
+async def admin_import_booths(constituency_id: int = Form(...), file: UploadFile = File(...),
+                              update_existing: bool = Form(False), user: User = Depends(admin_required),
+                              db: Session = Depends(get_db)):
+    const, rows = await _import_input(db, constituency_id, file)
+    result = import_service.import_booths(db, user, const, rows, file.filename, update_existing)
+    db.commit()
+    return _import_out(result)
+
+
+@router.post("/admin/import/people", response_model=ImportOut)
+async def admin_import_people(constituency_id: int = Form(...), file: UploadFile = File(...),
+                              user: User = Depends(admin_required), db: Session = Depends(get_db)):
+    const, rows = await _import_input(db, constituency_id, file)
+    result = import_service.import_people(db, user, const, rows, file.filename)
+    db.commit()
+    return _import_out(result)

@@ -1,0 +1,102 @@
+"use client";
+import { FileUp, Loader2, Upload } from "lucide-react";
+import { useId } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { PillTabs } from "@/components/ui/pill-tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { UPDATE_OPTIONS, useImport } from "../hooks/useImport";
+import type { ImportKind } from "../types";
+import { ImportResultCard } from "./ImportResultCard";
+
+type Props = {
+  kind: ImportKind;
+  title: string;
+  constituencyLabel: string;
+  sample: string[];
+  note?: string;
+  constituencies: { id: number; name: string }[];
+};
+
+export function ImportCard({ kind, title, constituencyLabel, sample, note, constituencies }: Props) {
+  const i = useImport(kind, constituencies);
+  const id = useId();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={i.submit} noValidate aria-busy={i.isRunning} className="min-w-0">
+          <fieldset disabled={i.isRunning} className="flex min-w-0 flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`${id}-const`}>{constituencyLabel}</Label>
+              <Select items={i.constituencyItems} value={i.constituency} onValueChange={(v) => i.setConstituency(v as string | null)}>
+                <SelectTrigger id={`${id}-const`} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {i.constituencyItems.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium text-ink">File</span>
+              <div className="flex min-w-0 items-center gap-3">
+                <Button variant="outline" nativeButton={false} render={<label htmlFor={`${id}-file`} />} className="shrink-0 cursor-pointer">
+                  <FileUp /> Choose CSV
+                </Button>
+                <span className="min-w-0 truncate text-sm text-ink-muted">{i.fileName || "No file chosen"}</span>
+                <input
+                  id={`${id}-file`}
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="sr-only"
+                  onChange={(e) => i.setFile(e.target.files?.[0] ?? null)}
+                />
+              </div>
+            </div>
+
+            {kind === "booths" && (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-ink">Update booths that already exist</span>
+                <PillTabs label="Update booths that already exist" items={UPDATE_OPTIONS} value={i.update} onChange={i.setUpdate} />
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs text-ink-muted">Columns, with an example row</span>
+              <pre className="overflow-x-auto rounded-item bg-surface-soft px-4 py-3 font-mono text-xs leading-6 text-ink">{sample.join("\n")}</pre>
+              {note && <p className="text-xs text-ink-muted">{note}</p>}
+            </div>
+
+            {i.runError && <p role="alert" className="text-sm text-data-red">{i.runError}</p>}
+            <Button type="submit" className="self-start" disabled={!i.canRun}>
+              {i.isRunning ? <Loader2 className="animate-spin" /> : <Upload />}
+              {i.isRunning ? "Importing…" : "Run import"}
+            </Button>
+
+            {i.result && (
+              <ImportResultCard
+                ok={i.result.ok}
+                title={i.result.title}
+                counts={i.result.counts}
+                errors={i.result.errors}
+                moreErrors={i.result.moreErrors}
+                credentials={i.result.credentials}
+                copied={i.copied}
+                onCopy={i.copyPasswords}
+              />
+            )}
+          </fieldset>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
