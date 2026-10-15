@@ -735,3 +735,49 @@ def test_field_task_actions_api(field, leader, db):
         db.delete(e)
     db.delete(db.get(Task, tid))
     db.commit()
+
+
+def test_field_report_api(field, leader, db):
+    from app.models import Issue
+    b14, b15, b20 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15, 20))
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    fc = field.get("/api/v1/csrf").json()["token"]
+    post = lambda data, files=None: field.post("/api/v1/m/issues", data=data, files=files,  # noqa: E731
+                                               headers={"X-CSRF-Token": fc})
+
+    field.get(f"/api/v1/m/home?booth={b15.id}")
+    o = field.get("/api/v1/m/report-options").json()
+    assert o["booth"]["number"] == 15 and o["blocking"] is None and [b["number"] for b in o["booths"]] == [14, 15]
+    assert {"value": "task_problem", "label": "Task problem"} in o["kinds"]
+    mine = db.scalar(select(Task).where(Task.booth_id == b14.id, Task.assignee_id == harpreet.id))
+    o = field.get(f"/api/v1/m/report-options?task={mine.id}").json()
+    assert o["booth"]["number"] == 14 and o["blocking"] == {"id": mine.id, "title": mine.title}
+    others = db.scalar(select(Task).where(Task.assignee_id != harpreet.id))
+    assert field.get(f"/api/v1/m/report-options?task={others.id}").status_code == 404
+
+    assert post({"booth_id": b14.id, "text": " "}).json()["detail"].startswith("Tell us what happened")
+    assert post({"booth_id": b20.id, "text": "x"}).status_code == 403
+    assert post({"booth_id": b14.id, "text": "x", "task_id": others.id}).status_code == 404
+    assert post({"booth_id": b14.id}, {"voice": ("v.exe", b"x", "application/octet-stream")}).status_code == 400
+
+    created = []
+    r = post({"booth_id": b14.id, "kind": "task_problem", "text": "Road blocked", "priority": "urgent",
+              "task_id": mine.id, "latitude": "30.9", "longitude": "75.85"})
+    created.append(r.json()["id"])
+    i = leader.get(f"/api/v1/issues/{created[-1]}").json()
+    assert i["text"] == "Road blocked" and i["kind"] == "task_problem" and i["priority"] == "urgent"
+    assert i["blocking_task"]["id"] == mine.id and (i["latitude"], i["longitude"]) == (30.9, 75.85)
+    r = post({"booth_id": b15.id, "kind": "nonsense", "priority": "x"},
+             {"photo": ("p.png", b"\x89PNG\r\n\x1a\nfake", "image/png"), "voice": ("v.webm", b"\x1aE\xdf\xa3fake", "audio/webm")})
+    created.append(r.json()["id"])
+    i = leader.get(f"/api/v1/issues/{created[-1]}").json()
+    assert i["text"] == "(voice note / photo only)" and i["kind"] == "other" and i["priority"] == "normal"
+    assert i["photo"].startswith("/media/") and i["voice"].startswith("/media/") and i["latitude"] is None
+    for url in (i["photo"], i["voice"]):
+        assert leader.get(url).status_code == 200 and field.get(url).status_code == 200
+
+    assert leader.get("/api/v1/m/report-options").status_code == 403
+    for iid in created:
+        db.delete(db.get(Issue, iid))
+    db.commit()
+    field.get(f"/api/v1/m/home?booth={b14.id}")

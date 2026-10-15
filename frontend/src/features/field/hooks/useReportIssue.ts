@@ -1,0 +1,104 @@
+"use client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "@/hooks/useLocation";
+import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
+import { fieldApi } from "../api";
+import type { ReportInput } from "../types";
+
+export const URGENCY: { value: ReportInput["priority"]; label: string }[] = [
+  { value: "normal", label: "Normal" },
+  { value: "high", label: "High" },
+  { value: "urgent", label: "Urgent" },
+];
+
+export function useReportIssue() {
+  const queryClient = useQueryClient();
+  const task = Number(useSearchParams().get("task")) || null;
+  const { data: o, isPending, error, refetch } = useQuery({ queryKey: ["field-report-options", task], queryFn: () => fieldApi.reportOptions(task) });
+  const voice = useVoiceRecorder();
+  const location = useLocation();
+
+  // null = use the default from the server (the blocking task's booth, else the current booth)
+  const [booth, setBooth] = useState<number | null>(null);
+  const [kind, setKind] = useState<string | null>(null);
+  const [priority, setPriority] = useState<ReportInput["priority"]>("normal");
+  const [text, setText] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const preview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  const boothId = booth ?? o?.booth?.id ?? o?.booths[0]?.id ?? null;
+  const kindValue = kind ?? (o?.blocking ? "task_problem" : "problem");
+
+  const send = useMutation({
+    mutationFn: () =>
+      fieldApi.report({
+        booth_id: boothId!,
+        kind: kindValue,
+        text: text.trim(),
+        priority,
+        task_id: o?.blocking?.id ?? null,
+        latitude: location.coords?.latitude ?? null,
+        longitude: location.coords?.longitude ?? null,
+        photo,
+        voice: voice.file,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["field-home"] }),
+  });
+  const touched = () => send.isError && send.reset();
+
+  return {
+    isLoading: isPending,
+    error: error?.message ?? "",
+    retry: () => refetch(),
+    noBooth: !!o && o.booths.length === 0,
+    blocking: o?.blocking ? `About task #${o.blocking.id}: ${o.blocking.title}` : "",
+    backHref: o?.blocking ? `/m/tasks/${o.blocking.id}` : "/m",
+    backLabel: o?.blocking ? `Task #${o.blocking.id}` : "Home",
+
+    boothItems: (o?.booths ?? []).map((b) => ({ value: String(b.id), label: `Booth ${b.number}` })),
+    booth: boothId ? String(boothId) : "",
+    setBooth: (v: string) => setBooth(Number(v)),
+    kindItems: o?.kinds ?? [],
+    kind: kindValue,
+    setKind,
+    priority,
+    setPriority,
+    text,
+    setText: (v: string) => {
+      touched();
+      setText(v);
+    },
+
+    photoPreview: preview,
+    setPhoto: (f: File | null) => {
+      touched();
+      setPhoto(f);
+    },
+    voice,
+    location,
+    locationLabel: location.coords ? `Location added (±${location.coords.accuracy} m)` : "",
+
+    canSend: !!boothId && (text.trim() !== "" || !!photo || !!voice.file) && !voice.isRecording && !send.isPending,
+    isSending: send.isPending,
+    sendError: send.error?.message ?? "",
+    submit: (event: React.FormEvent) => {
+      event.preventDefault();
+      send.mutate();
+    },
+    sentId: send.data?.id ?? null,
+    reportAnother: () => {
+      send.reset();
+      setText("");
+      setPhoto(null);
+      voice.clear();
+      location.clear();
+      setPriority("normal");
+      setKind(null);
+    },
+  };
+}

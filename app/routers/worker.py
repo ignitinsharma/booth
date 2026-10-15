@@ -4,14 +4,13 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
-from ..models import (AuditLog, Booth, DailyUpdate, Issue, IssueKind, Message, Priority, Task, TaskStatus,
-                      User)
+from ..models import AuditLog, Booth, DailyUpdate, Issue, Message, Task, TaskStatus, User
 from ..security import field_required
 from ..services import audit, messaging, uploads
 from ..timeutil import day_start_utc, local_today, timedelta, utcnow
 from ..web import flash, redirect, render, to_int
-from ..services.field import (acknowledge, complete_task, current_booth, home_summary, my_task, my_tasks, send_update,
-                              start_task)
+from ..services.field import (ReportError, acknowledge, complete_task, current_booth, home_summary, my_task, my_tasks,
+                              own_booth, report_issue, send_update, start_task)
 
 router = APIRouter(prefix="/m")
 
@@ -83,33 +82,14 @@ async def report_submit(request: Request, booth_id: int = Form(...), kind: str =
                         latitude: str = Form(""), longitude: str = Form(""),
                         photo: UploadFile | None = File(None), voice: UploadFile | None = File(None),
                         user: User = Depends(field_required), db: Session = Depends(get_db)):
-    booth = next((b for b in user.booths if b.id == booth_id), None)
-    if not booth:
-        raise HTTPException(403, "You are not assigned to that booth")
-    photo_name = await uploads.save(photo, "image")
-    voice_name = await uploads.save(voice, "audio")
-    if not text.strip() and not voice_name and not photo_name:
-        flash(request, "Tell us what happened — type, add a photo or record a voice note", "err")
+    own_booth(user, booth_id)  # before any file is saved
+    try:
+        issue = report_issue(db, user, booth_id=booth_id, kind=kind, text=text, priority=priority,
+                             task_id=to_int(task_id), latitude=latitude, longitude=longitude,
+                             photo=await uploads.save(photo, "image"), voice=await uploads.save(voice, "audio"))
+    except ReportError as e:
+        flash(request, str(e), "err")
         return redirect("/m/report")
-    tid = to_int(task_id)
-    blocking = my_task(db, user, tid) if tid else None
-
-    def _float(v):
-        try:
-            return float(v)
-        except ValueError:
-            return None
-
-    issue = Issue(booth_id=booth.id, reported_by_id=user.id,
-                  kind=IssueKind(kind) if kind in IssueKind.__members__ else IssueKind.other,
-                  priority=Priority(priority) if priority in Priority.__members__ else Priority.normal,
-                  text=text.strip() or "(voice note / photo only)", attachment=photo_name, voice=voice_name,
-                  latitude=_float(latitude), longitude=_float(longitude),
-                  blocking_task_id=blocking.id if blocking else None)
-    db.add(issue)
-    db.flush()
-    audit.log(db, user, f"Issue #{issue.id} reported" + (f" (blocking task #{blocking.id})" if blocking else ""),
-              booth=booth, kind="issue")
     db.commit()
     flash(request, f"Issue #{issue.id} sent to your leader")
     return redirect("/m")

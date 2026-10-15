@@ -694,6 +694,13 @@ class FieldTasksOut(BaseModel):
     tasks: list[TaskOut]  # mine at the current booth: open by due date, completed last
 
 
+class FieldReportOptionsOut(BaseModel):
+    booths: list[FieldBoothOut]
+    booth: FieldBoothOut | None           # preselected: the blocking task's booth, else the current booth
+    blocking: dict[str, int | str] | None  # {"id", "title"} when reporting from "Something is blocking me"
+    kinds: list[dict[str, str]]            # [{"value", "label"}]
+
+
 class FieldBadgesOut(BaseModel):
     unread: int
 
@@ -1399,3 +1406,36 @@ def field_task_complete(task_id: int, body: NoteIn, user: User = Depends(field_r
     field_service.complete_task(db, user, field_service.my_task(db, user, task_id), body.note)
     db.commit()
     return Response(status_code=204)
+
+
+@router.get("/m/report-options", response_model=FieldReportOptionsOut)
+def field_report_options(request: Request, task: int | None = None, user: User = Depends(field_required),
+                         db: Session = Depends(get_db)):
+    blocking = field_service.my_task(db, user, task) if task else None
+    b = blocking.booth if blocking else field_service.current_booth(request, user)
+    return FieldReportOptionsOut(
+        booths=[_field_booth(x) for x in user.booths], booth=_field_booth(b) if b else None,
+        blocking={"id": blocking.id, "title": blocking.title} if blocking else None,
+        kinds=[{"value": k, "label": label} for k, label in ISSUE_KIND.items()])
+
+
+@router.post("/m/issues", response_model=CreatedOut)
+async def field_report(booth_id: int = Form(...), kind: str = Form("problem"), text: str = Form(""),
+                       priority: str = Form("normal"), task_id: int | None = Form(None), latitude: str = Form(""),
+                       longitude: str = Form(""), photo: UploadFile | None = File(None),
+                       voice: UploadFile | None = File(None), user: User = Depends(field_required),
+                       db: Session = Depends(get_db)):
+    field_service.own_booth(user, booth_id)  # before any file is saved
+    if task_id:
+        field_service.my_task(db, user, task_id)
+    if not text.strip() and not (photo and photo.filename) and not (voice and voice.filename):
+        raise HTTPException(400, "Tell us what happened — type, add a photo or record a voice note")
+    try:
+        issue = field_service.report_issue(
+            db, user, booth_id=booth_id, kind=kind, text=text, priority=priority, task_id=task_id,
+            latitude=latitude, longitude=longitude, photo=await uploads.save(photo, "image"),
+            voice=await uploads.save(voice, "audio"))
+    except field_service.ReportError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return CreatedOut(id=issue.id)

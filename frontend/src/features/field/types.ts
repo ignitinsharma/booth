@@ -26,3 +26,22 @@ export type FieldTask = {
   overdue: boolean;
 };
 export type FieldTasks = { booths: FieldBooth[]; booth: FieldBooth | null; tasks: FieldTask[] };
+
+/** GET /api/v1/m/report-options */
+export type ReportOptions = {
+  booths: FieldBooth[];
+  booth: FieldBooth | null;
+  blocking: { id: number; title: string } | null;
+  kinds: { value: string; label: string }[];
+};
+export type ReportInput = {
+  booth_id: number;
+  kind: string;
+  text: string;
+  priority: "normal" | "high" | "urgent";
+  task_id: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  photo: File | null;
+  voice: File | null;
+};

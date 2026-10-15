@@ -4,8 +4,8 @@ from fastapi import HTTPException, Request
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..models import (Acknowledgement, Announcement, Assignment, Booth, DailyUpdate, Issue, IssueStatus, Task,
-                      TaskEvent, TaskStatus, User, announcement_booths)
+from ..models import (Acknowledgement, Announcement, Assignment, Booth, DailyUpdate, Issue, IssueKind, IssueStatus,
+                      Priority, Task, TaskEvent, TaskStatus, User, announcement_booths)
 from ..timeutil import local_today, timedelta, utcnow
 from . import audit
 from .tasks import set_status
@@ -108,3 +108,42 @@ def send_update(db: Session, user: User, task: Task, note: str, photo: str | Non
 
 def complete_task(db: Session, user: User, task: Task, note: str = "") -> None:
     set_status(db, task, user, TaskStatus.done, note.strip())
+
+
+class ReportError(ValueError):
+    """A message to show the field person."""
+
+
+def _float(v: str) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def own_booth(user: User, booth_id: int) -> Booth:
+    """One of the user's booths; check this before saving any upload."""
+    booth = next((b for b in user.booths if b.id == booth_id), None)
+    if not booth:
+        raise HTTPException(403, "You are not assigned to that booth")
+    return booth
+
+
+def report_issue(db: Session, user: User, *, booth_id: int, kind: str, text: str, priority: str,
+                 task_id: int | None, latitude: str, longitude: str, photo: str | None, voice: str | None) -> Issue:
+    """An issue from the field. Needs text, a photo or a voice note; the booth (and a blocking task) must be theirs."""
+    booth = own_booth(user, booth_id)
+    if not text.strip() and not voice and not photo:
+        raise ReportError("Tell us what happened — type, add a photo or record a voice note")
+    blocking = my_task(db, user, task_id) if task_id else None
+    issue = Issue(booth_id=booth.id, reported_by_id=user.id,
+                  kind=IssueKind(kind) if kind in IssueKind.__members__ else IssueKind.other,
+                  priority=Priority(priority) if priority in Priority.__members__ else Priority.normal,
+                  text=text.strip() or "(voice note / photo only)", attachment=photo, voice=voice,
+                  latitude=_float(latitude), longitude=_float(longitude),
+                  blocking_task_id=blocking.id if blocking else None)
+    db.add(issue)
+    db.flush()
+    audit.log(db, user, f"Issue #{issue.id} reported" + (f" (blocking task #{blocking.id})" if blocking else ""),
+              booth=booth, kind="issue")
+    return issue

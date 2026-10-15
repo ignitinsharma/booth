@@ -12,14 +12,16 @@ type Props<T extends string> = {
   onChange: (value: T) => void;
   label: string;
   className?: string;
+  /** Wrap onto more lines instead of scrolling sideways (for longer lists every option must stay visible). */
+  wrap?: boolean;
 };
 
 /** Pill segmented control with a sliding dark highlight (DESIGN.md §6). Scrolls sideways on small screens. */
-export function PillTabs<T extends string>({ items, value, onChange, label, className }: Props<T>) {
+export function PillTabs<T extends string>({ items, value, onChange, label, className, wrap }: Props<T>) {
   const id = useId();
   return (
     <Tabs value={value} onValueChange={(v) => onChange(v as T)} className={cn("min-w-0", className)}>
-      <TabsList variant="line" aria-label={label} className="h-auto! max-w-full justify-start gap-2 overflow-x-auto p-0">
+      <TabsList variant="line" aria-label={label} className={cn("h-auto! max-w-full justify-start gap-2 p-0", wrap ? "flex-wrap" : "overflow-x-auto")}>
         {items.map((item) => (
           <TabsTrigger
             key={item.value}
