@@ -1,5 +1,5 @@
 """JSON auth API used by the Next.js frontend: CSRF token, login, logout, /me permissions."""
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models import Booth, Task, User
 from app.security import hash_password, verify_password
@@ -325,3 +325,37 @@ def test_issues_api_and_ack(leader, field, db):
     assert leader.post("/api/v1/issues/999999/ack", headers={"X-CSRF-Token": csrf}).status_code == 404
     assert field.post(f"/api/v1/issues/{issue.id}/ack", headers={"X-CSRF-Token": csrf}).status_code == 403
     assert leader.get("/issues").status_code == 200
+
+
+def test_issue_detail_and_actions(leader, field, db):
+    from app.models import Issue, IssueStatus, Message
+    csrf = leader.get("/api/v1/csrf").json()["token"]
+    post = lambda url, body=None: leader.post(url, json=body or {}, headers={"X-CSRF-Token": csrf})  # noqa: E731
+    issue = db.scalar(select(Issue).where(Issue.status.in_([IssueStatus.open, IssueStatus.ack])).order_by(Issue.id))
+
+    d = leader.get(f"/api/v1/issues/{issue.id}").json()
+    assert d["booth_number"] == issue.booth.number and d["text"] == issue.text and d["closed_by"] is None
+    assert leader.get("/api/v1/issues/999999").status_code == 404
+    assert field.get(f"/api/v1/issues/{issue.id}").status_code == 403
+
+    messages_before = db.scalar(select(func.count()).select_from(Message))
+    r = post(f"/api/v1/issues/{issue.id}/ask", {"question": "Which lane exactly?"})
+    assert r.status_code == 200 and r.json()["thread_id"]
+
+    assert post(f"/api/v1/issues/{issue.id}/resolve", {"note": "  "}).json()["detail"] == \
+        "A note is required to close an issue"
+    assert post(f"/api/v1/issues/{issue.id}/resolve", {"note": "Fixed by the panchayat"}).status_code == 204
+    db.expire_all()
+    assert issue.status == IssueStatus.resolved and issue.resolution_note == "Fixed by the panchayat"
+    d = leader.get(f"/api/v1/issues/{issue.id}").json()
+    assert d["closed_by"] and d["closed"] and d["resolution_note"] == "Fixed by the panchayat"
+    assert db.scalar(select(func.count()).select_from(Message)) == messages_before + 2  # question + resolution
+
+    assert post(f"/api/v1/issues/{issue.id}/reopen").status_code == 204
+    db.expire_all()
+    assert issue.status == IssueStatus.ack and issue.resolved_at is None
+    assert post(f"/api/v1/issues/{issue.id}/dismiss", {"note": "Duplicate"}).status_code == 204
+    db.expire_all()
+    assert issue.status == IssueStatus.dismissed
+    post(f"/api/v1/issues/{issue.id}/reopen")  # leave it open for later tests
+    assert field.post(f"/api/v1/issues/{issue.id}/reopen", headers={"X-CSRF-Token": csrf}).status_code == 403

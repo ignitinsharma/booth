@@ -18,3 +18,27 @@ export type Issue = {
   follow_up_task_id: number | null;
   resolved_this_week: boolean;
 };
+
+/** GET /api/v1/issues/{id} (IssueDetailOut in app/routers/api.py) */
+export type IssueDetail = {
+  id: number;
+  booth_id: number;
+  booth_number: number;
+  village: string;
+  kind: IssueKind;
+  priority: Issue["priority"];
+  status: IssueStatus;
+  text: string;
+  reported_by: string | null;
+  reported: string;
+  acknowledged: string;
+  follow_up_task: { id: number; title: string } | null;
+  blocking_task: { id: number; title: string } | null;
+  latitude: number | null;
+  longitude: number | null;
+  photo: string | null;
+  voice: string | null;
+  closed_by: string | null;
+  closed: string | null;
+  resolution_note: string;
+};
