@@ -4,9 +4,9 @@ from fastapi import HTTPException, Request
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..models import (Acknowledgement, Announcement, Assignment, Booth, DailyUpdate, Issue, IssueKind, IssueStatus,
+from ..models import (Acknowledgement, Announcement, Assignment, AuditLog, Booth, DailyUpdate, Issue, IssueKind, IssueStatus,
                       Priority, Task, TaskEvent, TaskStatus, User, announcement_booths)
-from ..timeutil import local_today, timedelta, utcnow
+from ..timeutil import day_start_utc, local_today, timedelta, utcnow
 from . import audit
 from .tasks import set_status
 
@@ -190,3 +190,16 @@ def save_daily(db: Session, user: User, booth: Booth, summary: str, households: 
     if is_new:
         audit.log(db, user, f"Daily update submitted for Booth {booth.number}", booth=booth, kind="update")
     return is_new
+
+
+def me_summary(db: Session, user: User) -> dict:
+    """The field Me page: my task and issue counts, and what I did today (oldest first)."""
+    count = lambda *where: db.scalar(select(func.count()).select_from(where[0]).where(*where[1:])) or 0  # noqa: E731
+    return {
+        "task_total": count(Task, Task.assignee_id == user.id),
+        "task_done": count(Task, Task.assignee_id == user.id, Task.status == TaskStatus.done),
+        "issues": count(Issue, Issue.reported_by_id == user.id),
+        "today": list(db.scalars(select(AuditLog).where(AuditLog.actor_id == user.id,
+                                                         AuditLog.created_at >= day_start_utc(local_today()))
+                                 .order_by(AuditLog.created_at).limit(30))),
+    }

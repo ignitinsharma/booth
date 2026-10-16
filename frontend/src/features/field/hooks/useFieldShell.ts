@@ -10,7 +10,7 @@ const TABS = [
   { href: "/m", label: "Home", icon: House, exact: true },
   { href: "/m/tasks", label: "Tasks", icon: ListChecks },
   { href: "/m/messages", label: "Messages", icon: MessageCircle, badge: true },
-  { href: "/m/me", label: "Me", icon: UserRound },
+  { href: "/m/me", label: "Me", icon: UserRound, also: ["/m/password"] },
 ];
 
 /** The field app frame: who is signed in, the tab bar and its unread badge. Staff are sent to their dashboard. */
@@ -31,7 +31,7 @@ export function useFieldShell() {
     covers: booths.length === 0 ? "" : booths.length === 1 ? `Booth ${booths[0]}` : `Booths ${booths.slice(0, -1).join(", ")} & ${booths.at(-1)}`,
     tabs: TABS.map((t) => ({
       ...t,
-      active: t.exact ? pathname === t.href : pathname === t.href || pathname.startsWith(`${t.href}/`),
+      active: t.exact ? pathname === t.href : pathname === t.href || pathname.startsWith(`${t.href}/`) || !!t.also?.includes(pathname),
       count: t.badge ? (data?.unread ?? 0) : 0,
     })),
   };

@@ -882,3 +882,26 @@ def test_field_messages_api(field, leader, db):
                       headers={"X-CSRF-Token": fc}).status_code == 404
     b14_thread = next(t for t in threads if t["title"] == "Booth 14 team")
     assert field.get(f"/api/v1/messages/threads/{b14_thread['id']}").json()["subtitle"].endswith(b14.village)
+
+
+def test_field_me_api(field, leader, db):
+    from app.models import DailyUpdate, Issue
+    from app.timeutil import local_today
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    b14 = db.scalar(select(Booth).where(Booth.number == 14))
+    for u in db.scalars(select(DailyUpdate).where(DailyUpdate.user_id == harpreet.id, DailyUpdate.date == local_today())):
+        db.delete(u)  # so the submit below is new (and audited)
+    db.commit()
+    fc = field.get("/api/v1/csrf").json()["token"]
+    field.post("/api/v1/m/daily", json={"booth_id": b14.id, "summary": "Me page test"}, headers={"X-CSRF-Token": fc})
+
+    m = field.get("/api/v1/m/me").json()
+    assert m["name"] == "Harpreet Singh" and m["initials"] == "HS" and m["phone"] == FIELD
+    assert m["covers"] == "Booths 14 & 15" and m["booths"] == 2
+    count = lambda *w: db.scalar(select(func.count()).select_from(w[0]).where(*w[1:]))  # noqa: E731
+    assert m["tasks_total"] == count(Task, Task.assignee_id == harpreet.id)
+    assert m["tasks_done"] == count(Task, Task.assignee_id == harpreet.id, Task.status == "done")
+    assert m["issues"] == count(Issue, Issue.reported_by_id == harpreet.id)
+    assert "Daily update submitted for Booth 14" in [t["action"] for t in m["today"]]
+    assert all(t["time"].endswith(("AM", "PM")) for t in m["today"])
+    assert leader.get("/api/v1/m/me").status_code == 403

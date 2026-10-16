@@ -13,43 +13,49 @@ const FIELDS: { name: PasswordField; label: string; autoComplete: string }[] = [
   { name: "confirm", label: "Repeat new password", autoComplete: "new-password" },
 ];
 
-export function ChangePasswordScreen() {
+/** The change-password form on its own, shared by the leader page and the field app (/m/password). */
+export function ChangePasswordForm({ className }: { className?: string }) {
   const form = useChangePasswordForm();
+  return (
+    <Card className={className ?? "max-w-md px-6"}>
+      <form onSubmit={form.submit} className="flex flex-col gap-4" noValidate>
+        {FIELDS.map((field) => (
+          <div key={field.name} className="flex flex-col gap-2">
+            <Label htmlFor={field.name}>{field.label}</Label>
+            <Input
+              id={field.name}
+              type="password"
+              autoComplete={field.autoComplete}
+              value={form.values[field.name]}
+              onChange={(e) => form.setField(field.name, e.target.value)}
+              aria-invalid={!!form.error}
+              required
+            />
+          </div>
+        ))}
 
+        <p role="status" className="flex min-h-5 items-center gap-2 text-sm">
+          {form.error && <span className="text-danger">{form.error}</span>}
+          {form.saved && (
+            <span className="flex items-center gap-2 text-success">
+              <CircleCheck size={18} strokeWidth={1.75} /> Password changed
+            </span>
+          )}
+        </p>
+
+        <Button type="submit" size="lg" disabled={!form.canSubmit} className="self-start">
+          {form.isSaving ? "Saving…" : "Save password"}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+export function ChangePasswordScreen() {
   return (
     <>
       <PageHeader eyebrow="Account" title="Change password" />
-      <Card className="max-w-md px-6">
-        <form onSubmit={form.submit} className="flex flex-col gap-4" noValidate>
-          {FIELDS.map((field) => (
-            <div key={field.name} className="flex flex-col gap-2">
-              <Label htmlFor={field.name}>{field.label}</Label>
-              <Input
-                id={field.name}
-                type="password"
-                autoComplete={field.autoComplete}
-                value={form.values[field.name]}
-                onChange={(e) => form.setField(field.name, e.target.value)}
-                aria-invalid={!!form.error}
-                required
-              />
-            </div>
-          ))}
-
-          <p role="status" className="flex min-h-5 items-center gap-2 text-sm">
-            {form.error && <span className="text-danger">{form.error}</span>}
-            {form.saved && (
-              <span className="flex items-center gap-2 text-success">
-                <CircleCheck size={18} strokeWidth={1.75} /> Password changed
-              </span>
-            )}
-          </p>
-
-          <Button type="submit" size="lg" disabled={!form.canSubmit} className="self-start">
-            {form.isSaving ? "Saving…" : "Save password"}
-          </Button>
-        </form>
-      </Card>
+      <ChangePasswordForm />
     </>
   );
 }

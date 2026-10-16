@@ -1,17 +1,17 @@
 """The field person's phone app. Everything is scoped to the booth currently selected."""
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
-from ..models import AuditLog, Booth, Issue, Message, Task, TaskStatus, User
+from ..models import Booth, Message, User
 from ..security import field_required
 from ..services import messaging, uploads
-from ..timeutil import day_start_utc, local_today
+from ..timeutil import local_today
 from ..web import flash, redirect, render, to_int
 from ..services.field import (ReportError, acknowledge, booths_progress, complete_task, current_booth, daily_summary,
-                              home_summary, my_task, my_tasks, own_booth, report_issue, save_daily, send_update,
-                              start_task)
+                              home_summary, me_summary, my_task, my_tasks, own_booth, report_issue, save_daily,
+                              send_update, start_task)
 
 router = APIRouter(prefix="/m")
 
@@ -164,16 +164,8 @@ def ack(request: Request, ann_id: int, user: User = Depends(field_required), db:
 
 @router.get("/me")
 def me(request: Request, user: User = Depends(field_required), db: Session = Depends(get_db)):
-    task_total = db.scalar(select(func.count()).select_from(Task).where(Task.assignee_id == user.id)) or 0
-    task_done = db.scalar(select(func.count()).select_from(Task).where(
-        Task.assignee_id == user.id, Task.status == TaskStatus.done)) or 0
-    issues = db.scalar(select(func.count()).select_from(Issue).where(Issue.reported_by_id == user.id)) or 0
-    today = list(db.scalars(select(AuditLog).where(AuditLog.actor_id == user.id,
-                                                   AuditLog.created_at >= day_start_utc(local_today()))
-                            .order_by(AuditLog.created_at).limit(30)))
     return render(request, "worker/me.html", ctx(request, user, db, current_booth(request, user), "me",
-                                                task_total=task_total, task_done=task_done, issues=issues,
-                                                today=today))
+                                                **me_summary(db, user)))
 
 
 @router.get("/offline")

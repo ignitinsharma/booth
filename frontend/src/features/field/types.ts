@@ -62,3 +62,16 @@ export type FieldDaily = {
   existing: { summary: string; households_visited: number; has_problem: boolean } | null;
 };
 export type DailyInput = { booth_id: number; summary: string; households_visited: number; has_problem: boolean };
+
+/** GET /api/v1/m/me */
+export type FieldMe = {
+  name: string;
+  initials: string;
+  phone: string;
+  covers: string;
+  booths: number;
+  tasks_total: number;
+  tasks_done: number;
+  issues: number;
+  today: { time: string; action: string }[];
+};

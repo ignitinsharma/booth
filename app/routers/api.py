@@ -27,7 +27,7 @@ from ..services import field as field_service
 from ..services import imports as import_service
 from ..services import org as org_service
 from ..services import users as user_service
-from ..timeutil import ago, greeting, long_date, timedelta, utcnow, when
+from ..timeutil import ago, clock, greeting, long_date, timedelta, utcnow, when
 from ..web import nav_counts
 from .auth import attempt_login, change_password
 
@@ -741,6 +741,23 @@ class FieldDailyIn(BaseModel):
 class FieldDailySavedOut(BaseModel):
     created: bool
     booth_number: int
+
+
+class FieldActivityOut(BaseModel):
+    time: str    # "10:42 AM" in the campaign timezone
+    action: str
+
+
+class FieldMeOut(BaseModel):
+    name: str
+    initials: str
+    phone: str
+    covers: str  # "Booths 14 & 15", "" with no booths
+    booths: int
+    tasks_total: int
+    tasks_done: int
+    issues: int  # reported by me
+    today: list[FieldActivityOut]  # my actions today, oldest first
 
 
 class FieldBadgesOut(BaseModel):
@@ -1513,3 +1530,12 @@ def field_daily_save(body: FieldDailyIn, user: User = Depends(field_required), d
     created = field_service.save_daily(db, user, booth, body.summary, body.households_visited, body.has_problem)
     db.commit()
     return FieldDailySavedOut(created=created, booth_number=booth.number)
+
+
+@router.get("/m/me", response_model=FieldMeOut)
+def field_me(user: User = Depends(field_required), db: Session = Depends(get_db)):
+    m = field_service.me_summary(db, user)
+    return FieldMeOut(name=user.name, initials=user.initials, phone=user.phone,
+                      covers=booth_label(user.booth_numbers) if user.booths else "", booths=len(user.booths),
+                      tasks_total=m["task_total"], tasks_done=m["task_done"], issues=m["issues"],
+                      today=[FieldActivityOut(time=clock(e.created_at), action=e.action) for e in m["today"]])
