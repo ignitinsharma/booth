@@ -1046,7 +1046,8 @@ def new_message(body: NewMessageIn, user: User = Depends(staff_required), db: Se
 
 
 @router.get("/messages/threads", response_model=list[ThreadSummaryOut])
-def message_threads(user: User = Depends(staff_required), db: Session = Depends(get_db)):
+def message_threads(user: User = Depends(login_required), db: Session = Depends(get_db)):
+    """Everyone's inbox (leaders and the field app); messaging only returns conversations the user may see."""
     out = []
     for t in messaging.summaries(db, user):
         last = None
@@ -1061,7 +1062,7 @@ def message_threads(user: User = Depends(staff_required), db: Session = Depends(
 
 
 @router.get("/messages/threads/{thread_id}", response_model=ThreadOut)
-def message_thread(thread_id: int, user: User = Depends(staff_required), db: Session = Depends(get_db)):
+def message_thread(thread_id: int, user: User = Depends(login_required), db: Session = Depends(get_db)):
     t = messaging.get_thread(db, user, thread_id)  # 404 if not visible to the user
     msgs = list(db.scalars(select(Message).where(Message.thread_id == t.id).order_by(Message.created_at.desc())
                            .limit(100).options(selectinload(Message.sender))))

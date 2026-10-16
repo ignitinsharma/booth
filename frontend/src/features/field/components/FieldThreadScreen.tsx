@@ -1,0 +1,49 @@
+"use client";
+import Link from "next/link";
+import { ArrowLeft, SearchX, TriangleAlert } from "lucide-react";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Conversation } from "@/features/messages";
+import { useFieldThread } from "../hooks/useFieldMessages";
+
+export function FieldThreadScreen() {
+  const t = useFieldThread();
+  if (t.notFound) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Link href="/m/messages" className="inline-flex w-fit items-center gap-1.5 rounded-pill text-sm text-ink-muted hover:text-ink">
+          <ArrowLeft size={16} strokeWidth={1.75} /> Messages
+        </Link>
+        <EmptyState icon={SearchX} title="Conversation not found" message="It may belong to a booth you no longer cover." />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      {/* fills the space between the top bar and the tab bar, so the message box stays in view */}
+      <Card size="sm" className="h-[calc(100dvh-13rem)] min-h-80 gap-0 py-0">
+        <Conversation
+          thread={t.thread}
+          loading={t.threadLoading}
+          error={t.threadError}
+          onRetryLoad={t.retryThread}
+          pending={t.pending}
+          onRetrySend={t.retry}
+          onBack={t.back}
+          canSend
+          draft={t.draft}
+          onDraft={t.setDraft}
+          onKey={t.onComposerKey}
+          onSubmit={t.submit}
+          canSubmit={t.canSubmit}
+          boothLink={false}
+          alwaysShowBack
+        />
+      </Card>
+      <Button variant="ghost" className="self-center" nativeButton={false} render={<Link href="/m/report" />}>
+        <TriangleAlert /> Turn this into an issue report
+      </Button>
+    </div>
+  );
+}

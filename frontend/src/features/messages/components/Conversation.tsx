@@ -22,6 +22,10 @@ type Props = {
   onKey: (e: React.KeyboardEvent) => void;
   onSubmit: (e: React.FormEvent) => void;
   canSubmit: boolean;
+  /** Leaders get an "Open booth" link; the field app has no booth page to open. */
+  boothLink?: boolean;
+  /** The leaders' inbox shows the list beside the conversation on wide screens; the field app never does. */
+  alwaysShowBack?: boolean;
 };
 
 function Bubble({ mine, sender, body, meta, failed }: { mine: boolean; sender?: string; body: string; meta: React.ReactNode; failed?: boolean }) {
@@ -50,7 +54,7 @@ export function Conversation(p: Props) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-3 border-b border-border/60 px-5 py-4">
-        <button onClick={p.onBack} aria-label="Back to conversations" className="-ml-1 rounded-pill p-1 text-ink-muted hover:text-ink lg:hidden">
+        <button onClick={p.onBack} aria-label="Back to conversations" className={cn("-ml-1 rounded-pill p-1 text-ink-muted hover:text-ink", !p.alwaysShowBack && "lg:hidden")}>
           <ArrowLeft size={20} strokeWidth={1.75} />
         </button>
         {p.thread ? (
@@ -64,7 +68,7 @@ export function Conversation(p: Props) {
             <Skeleton className="h-3 w-56 rounded-pill" />
           </div>
         )}
-        {p.thread?.booth_id && (
+        {p.boothLink !== false && p.thread?.booth_id && (
           <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/booths/${p.thread.booth_id}`} />}>
             Open booth <ArrowUpRight />
           </Button>

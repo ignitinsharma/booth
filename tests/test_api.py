@@ -393,7 +393,7 @@ def test_messages_api(leader, field, db):
     db.add(other)
     db.commit()
     assert leader.get(f"/api/v1/messages/threads/{other.id}").status_code == 404
-    assert field.get("/api/v1/messages/threads").status_code == 403
+    assert field.get(f"/api/v1/messages/threads/{other.id}").status_code == 404
 
 
 def test_new_message_api(leader, field, db):
@@ -847,3 +847,38 @@ def test_field_daily_api(field, leader, db):
     assert post({"booth_id": b20.id, "summary": "x"}).status_code == 403
     assert leader.get("/api/v1/m/daily").status_code == 403
     field.get(f"/api/v1/m/home?booth={b14.id}")
+
+
+def test_field_messages_api(field, leader, db):
+    from app.models import Thread
+    from app.services import messaging
+    b14, b15, b20 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15, 20))
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    simran = db.scalar(select(User).where(User.phone == LEADER))
+    dm = messaging.direct_thread(db, simran, harpreet)
+    messaging.post(db, dm, simran, "Can you check booth 15 today?")
+    db.commit()
+
+    threads = field.get("/api/v1/messages/threads").json()  # booth threads are created for field people
+    titles = {t["title"] for t in threads}
+    assert {"Booth 14 team", "Booth 15 team"} <= titles and "Booth 20 team" not in titles
+    mine = next(t for t in threads if t["id"] == dm.id)
+    assert mine["unread"] >= 1 and mine["last"].startswith("Simran:")
+    unread_before = field.get("/api/v1/m/badges").json()["unread"]
+
+    d = field.get(f"/api/v1/messages/threads/{dm.id}").json()
+    assert d["messages"][-1]["body"] == "Can you check booth 15 today?" and not d["messages"][-1]["mine"]
+    assert field.get("/api/v1/m/badges").json()["unread"] == unread_before - mine["unread"]
+
+    fc = field.get("/api/v1/csrf").json()["token"]
+    assert field.post(f"/api/v1/messages/threads/{dm.id}", json={"body": "On my way"},
+                      headers={"X-CSRF-Token": fc}).status_code == 204
+    assert leader.get(f"/api/v1/messages/threads/{dm.id}").json()["messages"][-1]["body"] == "On my way"
+
+    other_booth = messaging.booth_thread(db, b20)
+    db.commit()
+    assert field.get(f"/api/v1/messages/threads/{other_booth.id}").status_code == 404
+    assert field.post(f"/api/v1/messages/threads/{other_booth.id}", json={"body": "x"},
+                      headers={"X-CSRF-Token": fc}).status_code == 404
+    b14_thread = next(t for t in threads if t["title"] == "Booth 14 team")
+    assert field.get(f"/api/v1/messages/threads/{b14_thread['id']}").json()["subtitle"].endswith(b14.village)
