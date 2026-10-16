@@ -37,11 +37,11 @@ export function IssueActions(p: Props) {
         <CardHeader>
           <CardTitle>
             {p.closedLabel}
-            {p.closedBy && <span className="text-sm font-normal text-ink-muted"> by {p.closedBy} · {p.closed}</span>}
+            {p.closedBy && <span className="text-sm font-normal text-text-subtle"> by {p.closedBy} · {p.closed}</span>}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <p className="text-sm whitespace-pre-wrap text-ink">{p.resolutionNote || "—"}</p>
+          <p className="text-sm whitespace-pre-wrap text-text">{p.resolutionNote || "—"}</p>
           <Button variant="outline" onClick={p.onReopen} disabled={p.busy} className="self-start">
             <RotateCcw /> Reopen issue
           </Button>
@@ -68,7 +68,7 @@ export function IssueActions(p: Props) {
               />
               <div className="flex flex-wrap items-center justify-end gap-3">
                 {p.askedThreadHref && (
-                  <p className="mr-auto flex items-center gap-1.5 text-sm text-data-green">
+                  <p className="mr-auto flex items-center gap-1.5 text-sm text-success">
                     <CircleCheck size={16} strokeWidth={1.75} /> Question sent.{" "}
                     <Link href={p.askedThreadHref} className="underline underline-offset-4">
                       Open conversation

@@ -4,7 +4,7 @@ import { BoothChipPicker } from "@/components/shared/BoothChipPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ACK_OPTIONS, AUDIENCES, PRIORITIES, type useNewAnnouncement } from "../hooks/useNewAnnouncement";
@@ -14,8 +14,8 @@ type Props = { a: ReturnType<typeof useNewAnnouncement> };
 function AnnouncementFormSkeleton() {
   const block = (h: string, w = "w-full") => (
     <div className="flex flex-col gap-2">
-      <Skeleton className="h-4 w-24 rounded-pill" />
-      <Skeleton className={`${h} ${w} rounded-pill`} />
+      <Skeleton className="h-4 w-24 rounded-md" />
+      <Skeleton className={`${h} ${w} rounded-md`} />
     </div>
   );
   return (
@@ -23,16 +23,16 @@ function AnnouncementFormSkeleton() {
       {block("h-12")}
       {block("h-9", "max-w-md")}
       <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-24 rounded-pill" />
-        <Skeleton className="h-28 rounded-item" />
+        <Skeleton className="h-4 w-24 rounded-md" />
+        <Skeleton className="h-28 rounded-md" />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {block("h-9")}
         {block("h-9", "w-40")}
       </div>
       <div className="flex justify-end gap-3">
-        <Skeleton className="h-10 w-24 rounded-pill" />
-        <Skeleton className="h-10 w-28 rounded-pill" />
+        <Skeleton className="h-10 w-24 rounded-md" />
+        <Skeleton className="h-10 w-28 rounded-md" />
       </div>
     </div>
   );
@@ -45,8 +45,8 @@ export function AnnouncementForm({ a }: Props) {
   if (a.loadError) {
     return (
       <div className="flex flex-col items-start gap-3 py-4">
-        <p className="text-sm font-medium text-ink">Couldn&apos;t load your booths</p>
-        <p className="text-sm text-ink-muted">{a.loadError}</p>
+        <p className="text-sm font-medium text-text">Couldn&apos;t load your booths</p>
+        <p className="text-sm text-text-subtle">{a.loadError}</p>
         <Button variant="outline" onClick={a.retry}>
           Try again
         </Button>
@@ -54,7 +54,7 @@ export function AnnouncementForm({ a }: Props) {
     );
   }
   if (a.isLoading) return <AnnouncementFormSkeleton />;
-  if (a.noBooths) return <p className="py-4 text-sm text-ink-muted">You have no booths yet. Ask an admin to give you a constituency first.</p>;
+  if (a.noBooths) return <p className="py-4 text-sm text-text-subtle">You have no booths yet. Ask an admin to give you a constituency first.</p>;
 
   return (
     <form onSubmit={a.submit} noValidate aria-busy={a.isSaving} className="min-w-0">
@@ -65,8 +65,8 @@ export function AnnouncementForm({ a }: Props) {
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium text-ink">Audience</span>
-          <PillTabs label="Audience" items={AUDIENCES} value={f.audience} onChange={a.setAudience} />
+          <span className="text-sm font-medium text-text">Audience</span>
+          <ChoiceGroup label="Audience" items={AUDIENCES} value={f.audience} onChange={a.setAudience} />
         </div>
 
         {f.audience === "selected" && (
@@ -88,18 +88,18 @@ export function AnnouncementForm({ a }: Props) {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-2">
-            <span className="text-sm font-medium text-ink">Priority</span>
-            <PillTabs label="Priority" items={PRIORITIES} value={f.priority} onChange={a.setPriority} />
+            <span className="text-sm font-medium text-text">Priority</span>
+            <ChoiceGroup label="Priority" items={PRIORITIES} value={f.priority} onChange={a.setPriority} />
           </div>
           <div className="flex min-w-0 flex-col gap-2">
-            <span className="text-sm font-medium text-ink">Require acknowledgement</span>
-            <PillTabs label="Require acknowledgement" items={ACK_OPTIONS} value={f.ack} onChange={a.setAck} />
+            <span className="text-sm font-medium text-text">Require acknowledgement</span>
+            <ChoiceGroup label="Require acknowledgement" items={ACK_OPTIONS} value={f.ack} onChange={a.setAck} />
           </div>
         </div>
 
         <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
-          <p className="text-sm text-ink-muted sm:mr-auto">
-            {a.saveError ? <span role="alert" className="text-data-red">{a.saveError}</span> : a.summary}
+          <p className="text-sm text-text-subtle sm:mr-auto">
+            {a.saveError ? <span role="alert" className="text-danger">{a.saveError}</span> : a.summary}
           </p>
           <Button type="button" variant="ghost" onClick={a.cancel}>
             Cancel

@@ -4,11 +4,11 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-// Grows from 18rem into the free space while focused or holding text, shrinks back when empty.
+// Grows from 16rem into the free space while focused or holding text, shrinks back when empty.
 // flex-grow (not width) is animated so the whole 500ms is visible movement. Needs a flex-row parent.
 const EXPAND = {
-  sm: "sm:w-auto sm:grow-0 sm:basis-72 sm:focus-within:grow sm:has-[input:not(:placeholder-shown)]:grow",
-  lg: "lg:w-auto lg:grow-0 lg:basis-72 lg:focus-within:grow lg:has-[input:not(:placeholder-shown)]:grow",
+  sm: "sm:w-auto sm:grow-0 sm:basis-64 sm:focus-within:grow sm:has-[input:not(:placeholder-shown)]:grow",
+  lg: "lg:w-auto lg:grow-0 lg:basis-64 lg:focus-within:grow lg:has-[input:not(:placeholder-shown)]:grow",
 };
 
 type Props = {
@@ -26,7 +26,7 @@ type Props = {
   className?: string;
 };
 
-/** The one search box used everywhere: pill, leading icon, smooth expand. */
+/** The one search box used everywhere: leading icon, smooth expand. */
 export function SearchInput({
   placeholder, action, defaultValue, value, onChange, name = "q", autoFocus, expandFrom = "sm", className,
 }: Props) {
@@ -37,7 +37,7 @@ export function SearchInput({
   );
   const field = (
     <>
-      <Search size={18} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-subtle" />
+      <Search size={16} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-text-subtlest" />
       <Input
         name={name}
         type="search"
@@ -45,7 +45,7 @@ export function SearchInput({
         autoFocus={autoFocus}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="bg-surface/70 pl-11"
+        className="pl-8"
       />
     </>
   );

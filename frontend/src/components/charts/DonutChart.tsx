@@ -30,8 +30,8 @@ export function DonutChart({ segments, centerValue, centerLabel, size = 168 }: P
         </Pie>
       </PieChart>
       <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden>
-        <span className="text-2xl font-medium tabular-nums text-ink">{centerValue}</span>
-        <span className="text-xs text-ink-muted">{centerLabel}</span>
+        <span className="text-2xl font-medium tabular-nums text-text">{centerValue}</span>
+        <span className="text-xs text-text-subtle">{centerLabel}</span>
       </div>
     </div>
   );

@@ -1,11 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, ChevronDown, KeyRound, LogOut, Mail } from "lucide-react";
+import { Bell, ChevronDown, KeyRound, LogOut, Mail, Plus, type LucideIcon } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
+import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type User = { name: string; initials: string; roleLabel: string; campaign: string };
@@ -15,49 +17,68 @@ type Props = {
   user?: User;
   unreadMessages: boolean;
   openIssues: boolean;
+  /** "Create" menu entries the user is allowed to use. */
+  createItems: { href: string; label: string; icon: LucideIcon }[];
   onLogout: () => void;
 };
 
-/** Logo, quick links with notification dots, and the user menu (DESIGN.md §7 Topbar). */
-export function Topbar({ user, unreadMessages, openIssues, onLogout }: Props) {
+/** White 56px Jira-style top bar (DESIGN.md §7): logo, Create, search, notifications, user menu. */
+export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout }: Props) {
   return (
-    <header className="flex items-center gap-3 px-4 py-4 md:px-6">
-      <Link href="/dashboard" className="flex items-center gap-3 rounded-pill">
-        <Image src="/icon.svg" alt="" width={40} height={40} className="rounded-item" loading="eager" />
-        <div className="leading-tight">
-          <div className="text-sm font-semibold text-ink">BoothOps</div>
-          {user ? <div className="text-xs text-ink-muted">{user.campaign}</div> : <Skeleton className="mt-1 h-3 w-32" />}
-        </div>
+    <header className="flex h-14 items-center gap-2 border-b border-border bg-surface px-3 md:gap-3 md:px-4">
+      <Link href="/dashboard" className="flex shrink-0 items-center gap-2 rounded-md p-1 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus">
+        <Image src="/icon.svg" alt="" width={28} height={28} className="rounded-md" loading="eager" />
+        <span className="text-base font-semibold text-text">BoothOps</span>
       </Link>
 
-      <div className="ml-auto flex items-center gap-2">
+      {createItems.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button />}>
+            <Plus /> <span className="hidden sm:inline">Create</span> <ChevronDown className="hidden sm:block" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-52">
+            {createItems.map((c) => (
+              <DropdownMenuItem key={c.href} render={<Link href={c.href} />}>
+                <c.icon size={16} strokeWidth={1.75} /> {c.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+
+      <div className="ml-auto flex min-w-0 items-center gap-1">
+        <SearchInput action="/search" placeholder="Search" expandFrom="lg" className="mr-1 hidden md:flex lg:basis-56" />
         <IconButton href="/messages" icon={Mail} label="Messages" dot={unreadMessages} className="hidden md:inline-flex" />
         <IconButton href="/issues" icon={Bell} label="Open issues" dot={openIssues} />
         {!user ? (
-          <Skeleton className="size-10 rounded-pill" />
+          <Skeleton className="size-8 rounded-full" />
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <button className="flex items-center gap-2 rounded-pill p-1 pr-2 text-left transition-colors hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark" />
+                <button className="flex items-center gap-2 rounded-md p-1 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus" />
               }
             >
-              <Avatar size="lg">
-                <AvatarFallback className="bg-dark text-dark-foreground">{user.initials}</AvatarFallback>
+              <Avatar size="sm">
+                <AvatarFallback className="bg-primary text-xs font-semibold text-text-inverse">{user.initials}</AvatarFallback>
               </Avatar>
-              <span className="hidden leading-tight md:block">
-                <span className="block text-sm font-semibold text-ink">{user.name}</span>
-                <span className="block text-xs text-ink-muted">{user.roleLabel}</span>
+              <span className="hidden leading-tight xl:block">
+                <span className="block text-sm font-medium whitespace-nowrap text-text">{user.name}</span>
+                <span className="block text-xs text-text-subtlest">{user.roleLabel}</span>
               </span>
-              <ChevronDown size={18} strokeWidth={1.75} className="hidden text-ink-muted md:block" />
+              <ChevronDown size={16} strokeWidth={1.75} className="hidden text-text-subtle xl:block" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem render={<Link href="/account/password" />}>
-                <KeyRound size={18} strokeWidth={1.75} /> Change password
-              </DropdownMenuItem>
+            <DropdownMenuContent align="end" className="w-56">
+              <div className="px-2 py-1.5">
+                <p className="text-sm font-medium text-text">{user.name}</p>
+                <p className="text-xs text-text-subtlest">{user.roleLabel} · {user.campaign}</p>
+              </div>
               <DropdownMenuSeparator />
+              <DropdownMenuItem render={<Link href="/account/password" />}>
+                <KeyRound size={16} strokeWidth={1.75} /> Change password
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={onLogout}>
-                <LogOut size={18} strokeWidth={1.75} /> Sign out
+                <LogOut size={16} strokeWidth={1.75} /> Sign out
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

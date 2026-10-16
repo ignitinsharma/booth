@@ -7,7 +7,7 @@ import { StatTile } from "@/components/shared/StatTile";
 import { TempPasswordDialog } from "@/components/shared/TempPasswordDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUsers } from "../hooks/useUsers";
@@ -48,20 +48,20 @@ export function UsersScreen() {
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {u.isLoading
-              ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-card" />)
+              ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)
               : u.roleTiles.map((t) => <StatTile key={t.role} label={t.label} value={t.value} icon={ROLE_ICON[t.role]} href={t.href} />)}
           </div>
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <PillTabs className="lg:shrink-0" label="Filter by role" items={u.filters} value={u.filter} onChange={u.setFilter} />
+            <PageTabs className="lg:shrink-0" label="Filter by role" items={u.filters} value={u.filter} onChange={u.setFilter} />
             <SearchInput value={u.query} onChange={u.setQuery} placeholder="Name or phone" expandFrom="lg" />
           </div>
 
-          {u.actionError && !u.editing && <p role="alert" className="text-sm text-data-red">{u.actionError}</p>}
+          {u.actionError && !u.editing && <p role="alert" className="text-sm text-danger">{u.actionError}</p>}
 
           {u.isLoading ? (
             <Card aria-busy aria-label="Loading accounts" className="gap-2 px-5">
-              {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-12 rounded-item" />)}
+              {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-12 rounded-md" />)}
             </Card>
           ) : u.accounts.length === 0 ? (
             <EmptyState
@@ -73,7 +73,7 @@ export function UsersScreen() {
           ) : (
             <Card size="sm">
               <CardContent className="px-2">
-                <div className={`hidden px-3 pb-2 text-xs font-medium text-ink-subtle ${ACCOUNT_COLUMNS}`} aria-hidden>
+                <div className={`hidden px-3 pb-2 text-xs font-medium text-text-subtlest ${ACCOUNT_COLUMNS}`} aria-hidden>
                   <span>Name</span>
                   <span>Role</span>
                   <span>Scope</span>

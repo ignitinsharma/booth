@@ -10,9 +10,9 @@ export function StatLegend({ items }: { items: LegendItem[] }) {
       {items.map((item) => {
         const row = (
           <>
-            <span className="size-2 shrink-0 rounded-pill" style={{ background: item.color }} aria-hidden />
-            <span className="text-sm text-ink-muted">{item.label}</span>
-            <span className="ml-auto text-sm font-medium tabular-nums text-ink">{item.value}</span>
+            <span className="size-2 shrink-0 rounded-full" style={{ background: item.color }} aria-hidden />
+            <span className="text-sm text-text-subtle">{item.label}</span>
+            <span className="ml-auto text-sm font-medium tabular-nums text-text">{item.value}</span>
           </>
         );
         return (
@@ -20,10 +20,10 @@ export function StatLegend({ items }: { items: LegendItem[] }) {
             {item.href ? (
               <Link
                 href={item.href}
-                className="group flex items-center gap-3 rounded-item px-2 py-1.5 transition-colors hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-dark"
+                className="group flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus"
               >
                 {row}
-                <ChevronRight size={16} strokeWidth={1.75} className="text-ink-subtle opacity-0 transition-opacity group-hover:opacity-100" />
+                <ChevronRight size={16} strokeWidth={1.75} className="text-text-subtlest opacity-0 transition-opacity group-hover:opacity-100" />
               </Link>
             ) : (
               <div className="flex items-center gap-3 px-2 py-1.5">{row}</div>

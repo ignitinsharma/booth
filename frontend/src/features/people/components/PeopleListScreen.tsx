@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePeopleList } from "../hooks/usePeopleList";
@@ -29,7 +29,7 @@ export function PeopleListScreen() {
       />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <PillTabs className="lg:shrink-0" label="Filter people" items={list.filters} value={list.filter} onChange={list.setFilter} />
+        <PageTabs className="lg:shrink-0" label="Filter people" items={list.filters} value={list.filter} onChange={list.setFilter} />
         <SearchInput value={list.query} onChange={list.setQuery} placeholder="Name or phone" expandFrom="lg" />
       </div>
 
@@ -42,7 +42,7 @@ export function PeopleListScreen() {
         />
       ) : list.isLoading ? (
         <Card aria-busy aria-label="Loading people" className="gap-2 px-5">
-          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10 rounded-item" />)}
+          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}
         </Card>
       ) : list.people.length === 0 ? (
         <EmptyState
@@ -54,7 +54,7 @@ export function PeopleListScreen() {
       ) : (
         <Card size="sm">
           <CardContent className="px-2">
-            <div className={`hidden px-3 pb-2 text-xs font-medium text-ink-subtle ${PEOPLE_COLUMNS}`} aria-hidden>
+            <div className={`hidden px-3 pb-2 text-xs font-medium text-text-subtlest ${PEOPLE_COLUMNS}`} aria-hidden>
               <span className="pl-9">Person</span>
               <span>Phone</span>
               <span>Booths</span>
@@ -83,7 +83,7 @@ export function PeopleListScreen() {
         </Card>
       )}
 
-      <p className="text-xs text-ink-subtle">One person can cover any number of booths. Adding a booth immediately adds it to their phone.</p>
+      <p className="text-xs text-text-subtlest">One person can cover any number of booths. Adding a booth immediately adds it to their phone.</p>
     </div>
   );
 }

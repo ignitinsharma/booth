@@ -3,9 +3,16 @@ import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const sizes = { sm: "size-8", md: "size-10", lg: "size-11" } as const;
-// "dark" is shadcn's `default` variant, because --primary maps to --color-dark
-const variants = { outline: "outline", dark: "default", ghost: "ghost" } as const;
+// Square, rounded-md icon buttons (DESIGN.md §4.1): avatars and dots are the only circles.
+const sizes = { sm: "size-7", md: "size-8", lg: "size-10" } as const;
+const variants = {
+  /** Jira "default": white with a 1px border */
+  outline: "border-border bg-surface text-text-subtle hover:bg-surface-hover hover:text-text",
+  /** selected / primary */
+  dark: "bg-primary text-text-inverse hover:bg-primary-hover",
+  /** Jira "subtle": no border */
+  ghost: "text-text-subtle hover:bg-surface-hover hover:text-text",
+} as const;
 
 type Props = Omit<React.ComponentProps<typeof Button>, "children" | "size" | "variant"> & {
   icon: LucideIcon;
@@ -18,19 +25,20 @@ type Props = Omit<React.ComponentProps<typeof Button>, "children" | "size" | "va
   dot?: boolean;
 };
 
-export function IconButton({ icon: Icon, label, variant = "outline", size = "md", href, dot, className, ...props }: Props) {
+export function IconButton({ icon: Icon, label, variant = "ghost", size = "md", href, dot, className, ...props }: Props) {
   return (
     <Button
       aria-label={label}
-      variant={variants[variant]}
+      title={label}
+      variant="ghost"
       size="icon"
       nativeButton={!href}
       render={href ? <Link href={href} /> : undefined}
-      className={cn("relative rounded-pill transition-transform hover:scale-105 active:scale-95", sizes[size], className)}
+      className={cn("relative", variants[variant], sizes[size], className)}
       {...props}
     >
-      <Icon size={20} strokeWidth={1.75} />
-      {dot && <span className="absolute top-1.5 right-1.5 size-2 rounded-pill bg-data-red ring-2 ring-surface" />}
+      <Icon size={size === "lg" ? 20 : 18} strokeWidth={1.75} />
+      {dot && <span className="absolute top-1 right-1 size-2 rounded-full bg-danger ring-2 ring-surface" />}
     </Button>
   );
 }

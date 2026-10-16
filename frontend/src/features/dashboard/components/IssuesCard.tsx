@@ -7,9 +7,9 @@ type Props = { urgent: number; open: number; resolved: number };
 
 export function IssuesCard({ urgent, open, resolved }: Props) {
   const stats = [
-    { label: "Urgent", value: urgent, className: urgent > 0 ? "text-data-red" : "text-ink" },
-    { label: "Open", value: open, className: "text-ink" },
-    { label: "Resolved this week", value: resolved, className: "text-ink" },
+    { label: "Urgent", value: urgent, className: urgent > 0 ? "text-danger" : "text-text" },
+    { label: "Open", value: open, className: "text-text" },
+    { label: "Resolved this week", value: resolved, className: "text-text" },
   ];
   return (
     <Card>
@@ -24,7 +24,7 @@ export function IssuesCard({ urgent, open, resolved }: Props) {
           {stats.map((s) => (
             <div key={s.label}>
               <div className={cn("text-2xl font-medium tabular-nums", s.className)}>{s.value}</div>
-              <div className="text-xs text-ink-muted">{s.label}</div>
+              <div className="text-xs text-text-subtle">{s.label}</div>
             </div>
           ))}
         </div>

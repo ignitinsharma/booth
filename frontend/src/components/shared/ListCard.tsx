@@ -11,7 +11,7 @@ export function ListCard({ rows, empty, footer }: Props) {
     <Card size="sm">
       <CardContent className="px-2">
         {rows.length === 0 ? (
-          <div className="px-3 py-6 text-sm text-ink-muted">{empty}</div>
+          <div className="px-3 py-6 text-sm text-text-subtle">{empty}</div>
         ) : (
           <ul className="flex flex-col">
             {rows.map(({ key, ...row }) => <ListRow key={key} {...row} />)}

@@ -38,97 +38,111 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* Small, crisp corners (DESIGN.md §2): nothing above 8px */
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
+  --radius-4xl: 8px;
 }
 
-/* BoothOps design tokens (DESIGN.md §2). Tune values here only. */
+/* BoothOps design tokens: Jira / Atlassian style (DESIGN.md §2). Tune values here only.
+   --color-primary and --color-border come from the shadcn variables below. */
 @theme {
   /* Surfaces */
-  --color-canvas: #f3f5f9;
+  --color-page: #f7f8f9;
   --color-surface: #ffffff;
-  --color-surface-soft: #f8f9fc;
-  --color-hairline: #e8ebf1;
+  --color-surface-hover: #f1f2f4;
+  --color-surface-pressed: #dcdfe4;
+  --color-border-strong: #b3b9c4;
 
   /* Text */
-  --color-ink: #0f172a;
-  --color-ink-muted: #64748b;
-  --color-ink-subtle: #94a3b8;
+  --color-text: #172b4d;
+  --color-text-subtle: #44546f;
+  --color-text-subtlest: #626f86;
+  --color-text-disabled: #8993a4;
+  --color-text-inverse: #ffffff;
 
-  /* Brand / action */
-  --color-dark: #0f1419;
-  --color-dark-foreground: #ffffff;
+  /* Primary (brand / action) */
+  --color-primary-hover: #0055cc;
+  --color-primary-pressed: #09326c;
+  --color-primary-subtle: #e9f2ff;
+  --color-primary-subtle-text: #0055cc;
+  --color-focus: #388bff;
 
-  /* Pastel card tints */
-  --color-tint-peach: #fdeee0;
-  --color-tint-sky: #e9f1fc;
-  --color-tint-lilac: #f6e8fa;
-  --color-tint-mint: #e8f7ee;
+  /* Status: bold (fills, bars, dots) */
+  --color-success: #1f845a;
+  --color-warning: #f5cd47;
+  --color-danger: #c9372c;
+  --color-info: #0c66e4;
+  --color-discovery: #6e5dc6;
 
-  /* Data / status */
-  --color-data-orange: #ea8a2e;
-  --color-data-blue: #4f86f0;
-  --color-data-purple: #6b21c8;
-  --color-data-red: #e0524e;
-  --color-data-green: #3fae49;
-  --color-data-yellow: #f2c233;
-  --color-track: #e4e6eb;
+  /* Status: subtle (lozenge background / text) */
+  --color-success-subtle: #dcfff1;
+  --color-success-subtle-text: #216e4e;
+  --color-warning-subtle: #fff7d6;
+  --color-warning-subtle-text: #7f5f01;
+  --color-danger-subtle: #ffeceb;
+  --color-danger-subtle-text: #ae2e24;
+  --color-info-subtle: #e9f2ff;
+  --color-info-subtle-text: #0055cc;
+  --color-discovery-subtle: #f3f0ff;
+  --color-discovery-subtle-text: #5e4db2;
+  --color-neutral-subtle: #f1f2f4;
+  --color-neutral-subtle-text: #44546f;
 
-  /* Radius */
-  --radius-pill: 9999px;
-  --radius-card: 1.5rem;
-  --radius-item: 1rem;
-  --radius-shell: 1.75rem;
+  /* Data viz */
+  --color-data-blue: #1d7afc;
+  --color-data-teal: #2898bd;
+  --color-data-green: #22a06b;
+  --color-data-yellow: #e2b203;
+  --color-data-orange: #faa53d;
+  --color-data-red: #e34935;
+  --color-data-purple: #8270db;
+  --color-data-gray: #8590a2;
+  --color-track: #ebecf0;
 
-  /* Shadows */
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.08);
-  --shadow-pop: 0 12px 32px -12px rgb(15 23 42 / 0.18);
+  /* Shadows: only floating layers (dropdowns, popovers, modals) */
+  --shadow-raised: 0 1px 1px rgb(9 30 66 / 0.25), 0 0 1px rgb(9 30 66 / 0.31);
+  --shadow-overlay: 0 8px 12px rgb(9 30 66 / 0.15), 0 0 1px rgb(9 30 66 / 0.31);
 }
 
 /* shadcn theme variables, pointed at our tokens. No dark theme in this app. */
 :root {
-  --background: var(--color-canvas);
-  --foreground: var(--color-ink);
+  --background: var(--color-page);
+  --foreground: var(--color-text);
   --card: var(--color-surface);
-  --card-foreground: var(--color-ink);
+  --card-foreground: var(--color-text);
   --popover: var(--color-surface);
-  --popover-foreground: var(--color-ink);
-  --primary: var(--color-dark);
-  --primary-foreground: var(--color-dark-foreground);
-  --secondary: var(--color-surface-soft);
-  --secondary-foreground: var(--color-ink);
-  --muted: var(--color-surface-soft);
-  --muted-foreground: var(--color-ink-muted);
-  --accent: var(--color-surface-soft);
-  --accent-foreground: var(--color-ink);
-  --destructive: var(--color-data-red);
-  --border: var(--color-hairline);
-  --input: var(--color-hairline);
-  --ring: var(--color-dark);
-  --radius: 1rem;
-  --chart-1: var(--color-data-orange);
-  --chart-2: var(--color-data-blue);
-  --chart-3: var(--color-data-purple);
-  --chart-4: var(--color-data-green);
+  --popover-foreground: var(--color-text);
+  --primary: #0c66e4;
+  --primary-foreground: var(--color-text-inverse);
+  --secondary: var(--color-neutral-subtle);
+  --secondary-foreground: var(--color-text);
+  --muted: var(--color-neutral-subtle);
+  --muted-foreground: var(--color-text-subtle);
+  --accent: var(--color-surface-hover);
+  --accent-foreground: var(--color-text);
+  --destructive: var(--color-danger);
+  --border: #dcdfe4;
+  --input: #dcdfe4;
+  --ring: var(--color-focus);
+  --radius: 8px;
+  --chart-1: var(--color-data-blue);
+  --chart-2: var(--color-data-green);
+  --chart-3: var(--color-data-orange);
+  --chart-4: var(--color-data-purple);
   --chart-5: var(--color-data-yellow);
   --sidebar: var(--color-surface);
-  --sidebar-foreground: var(--color-ink);
-  --sidebar-primary: var(--color-dark);
-  --sidebar-primary-foreground: var(--color-dark-foreground);
-  --sidebar-accent: var(--color-surface-soft);
-  --sidebar-accent-foreground: var(--color-ink);
-  --sidebar-border: var(--color-hairline);
-  --sidebar-ring: var(--color-dark);
-}
-
-/* Page backdrop: warm-to-cool gradient behind the app shell */
-.app-backdrop {
-  background: linear-gradient(135deg, #f0b27a 0%, #c9b8b0 30%, #8fa6d8 65%, #4a6fd8 100%);
+  --sidebar-foreground: var(--color-text);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--color-text-inverse);
+  --sidebar-accent: var(--color-primary-subtle);
+  --sidebar-accent-foreground: var(--color-primary-subtle-text);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--color-focus);
 }
 
 @layer base {
@@ -136,7 +150,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-sm text-foreground;
   }
   html {
     @apply font-sans;

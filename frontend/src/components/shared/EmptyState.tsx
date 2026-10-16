@@ -14,12 +14,12 @@ type Props = {
 export function EmptyState({ icon: Icon, title, message, action, className }: Props) {
   return (
     <Card className={cn("items-center px-6 py-12 text-center", className)}>
-      <span className="flex size-12 items-center justify-center rounded-pill bg-surface-soft text-ink-muted">
+      <span className="flex size-12 items-center justify-center rounded-md bg-neutral-subtle text-text-subtle">
         <Icon size={22} strokeWidth={1.75} />
       </span>
       <div className="space-y-1">
-        <h2 className="text-lg font-medium text-ink">{title}</h2>
-        {message && <p className="text-sm text-ink-muted">{message}</p>}
+        <h2 className="text-lg font-medium text-text">{title}</h2>
+        {message && <p className="text-sm text-text-subtle">{message}</p>}
       </div>
       {action}
     </Card>

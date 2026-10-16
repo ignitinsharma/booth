@@ -20,8 +20,8 @@ export function ImportScreen() {
         <EmptyState icon={CloudOff} title="Couldn't load constituencies" message={p.error} action={<Button variant="outline" onClick={p.retry}>Try again</Button>} />
       ) : p.isLoading ? (
         <div aria-busy aria-label="Loading import" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-          <Skeleton className="h-[30rem] rounded-card" />
-          <Skeleton className="h-[26rem] rounded-card" />
+          <Skeleton className="h-[30rem] rounded-lg" />
+          <Skeleton className="h-[26rem] rounded-lg" />
         </div>
       ) : p.constituencies.length === 0 ? (
         <EmptyState

@@ -11,13 +11,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useFieldTask } from "../hooks/useFieldTask";
+import { Lozenge } from "@/components/ui/lozenge";
 
-const BIG = "h-12 w-full rounded-pill text-base";
+const BIG = "h-12 w-full rounded-md text-base";
 
 export function FieldTaskScreen() {
   const f = useFieldTask();
   const back = (
-    <Link href="/m/tasks" className="inline-flex w-fit items-center gap-1.5 rounded-pill text-sm text-ink-muted hover:text-ink">
+    <Link href="/m/tasks" className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
       <ArrowLeft size={16} strokeWidth={1.75} /> My tasks
     </Link>
   );
@@ -28,9 +29,9 @@ export function FieldTaskScreen() {
     return (
       <div aria-busy aria-label="Loading task" className="flex flex-col gap-4">
         {back}
-        <Skeleton className="h-48 rounded-card" />
-        <Skeleton className="h-12 rounded-pill" />
-        <Skeleton className="h-40 rounded-card" />
+        <Skeleton className="h-48 rounded-lg" />
+        <Skeleton className="h-12 rounded-md" />
+        <Skeleton className="h-40 rounded-lg" />
       </div>
     );
   }
@@ -42,23 +43,23 @@ export function FieldTaskScreen() {
 
       <Card className="gap-3 px-5">
         <div className="flex items-center justify-between gap-2">
-          <span className={cn("rounded-pill px-2 py-0.5 text-xs font-medium", t.chip.className)}>{t.chip.label}</span>
-          <span className={cn("text-xs tabular-nums", t.overdue ? "text-data-red" : "text-ink-muted")}>{t.due}</span>
+          <Lozenge tone={t.chip.tone}>{t.chip.label}</Lozenge>
+          <span className={cn("text-xs tabular-nums", t.overdue ? "text-danger" : "text-text-subtle")}>{t.due}</span>
         </div>
-        <h1 className="text-lg font-semibold text-ink">{t.title}</h1>
-        <p className="flex items-center gap-2 text-xs text-ink-muted">
+        <h1 className="text-lg font-semibold text-text">{t.title}</h1>
+        <p className="flex items-center gap-2 text-xs text-text-subtle">
           {t.meta} ·
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-pill" style={{ background: t.status.color }} aria-hidden /> {t.status.label}
+            <span className="size-2 rounded-full" style={{ background: t.status.color }} aria-hidden /> {t.status.label}
           </span>
         </p>
         <div className="border-t border-border/60 pt-3">
-          <p className="mb-1 text-xs font-medium text-ink-muted">Instructions</p>
-          <p className="text-sm whitespace-pre-wrap text-ink">{t.instructions}</p>
+          <p className="mb-1 text-xs font-medium text-text-subtle">Instructions</p>
+          <p className="text-sm whitespace-pre-wrap text-text">{t.instructions}</p>
         </div>
       </Card>
 
-      {f.actionError && <p role="alert" className="text-sm text-data-red">{f.actionError}</p>}
+      {f.actionError && <p role="alert" className="text-sm text-danger">{f.actionError}</p>}
 
       {f.isOpen &&
         (f.isPendingTask ? (
@@ -75,13 +76,13 @@ export function FieldTaskScreen() {
                 {f.preview ? (
                   <div className="relative w-fit">
                     {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen photo */}
-                    <img src={f.preview} alt="Photo to send" className="max-h-40 rounded-item border border-border/60 object-cover" />
+                    <img src={f.preview} alt="Photo to send" className="max-h-40 rounded-md border border-border/60 object-cover" />
                     <button
                       type="button"
                       aria-label="Remove photo"
                       onClick={() => f.setPhoto(null)}
                       disabled={f.isSending}
-                      className="absolute -top-2 -right-2 flex size-7 items-center justify-center rounded-pill bg-dark text-dark-foreground shadow-card"
+                      className="absolute -top-2 -right-2 flex size-7 items-center justify-center rounded-md bg-primary text-text-inverse"
                     >
                       <X size={14} />
                     </button>
@@ -106,7 +107,7 @@ export function FieldTaskScreen() {
                   {f.isSending ? <Loader2 className="animate-spin" /> : <Send />}
                   {f.isSending ? "Sending…" : "Send update"}
                 </Button>
-                {f.sent && !f.note && <p className="text-sm text-data-green">Update sent to your leader</p>}
+                {f.sent && !f.note && <p className="text-sm text-success">Update sent to your leader</p>}
               </form>
             </Card>
             <ConfirmButton
@@ -117,7 +118,7 @@ export function FieldTaskScreen() {
               disabled={f.isCompleting}
               variant="default"
               size="lg"
-              className={cn(BIG, "bg-data-green text-dark-foreground hover:bg-data-green/90")}
+              className={cn(BIG, "bg-success text-text-inverse hover:bg-success/90")}
             >
               {f.isCompleting ? <Loader2 className="animate-spin" /> : <CircleCheck />}
               {f.isCompleting ? "Completing…" : "Mark complete"}

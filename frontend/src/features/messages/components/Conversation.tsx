@@ -31,17 +31,17 @@ type Props = {
 function Bubble({ mine, sender, body, meta, failed }: { mine: boolean; sender?: string; body: string; meta: React.ReactNode; failed?: boolean }) {
   return (
     <li className={cn("flex max-w-[85%] flex-col gap-1", mine ? "items-end self-end" : "items-start")}>
-      {sender && <span className="px-1 text-xs font-medium text-ink-muted">{sender}</span>}
+      {sender && <span className="px-1 text-xs font-medium text-text-subtle">{sender}</span>}
       <p
         className={cn(
-          "rounded-card px-4 py-2.5 text-sm whitespace-pre-wrap",
-          mine ? "rounded-br-item bg-dark text-dark-foreground" : "rounded-bl-item border border-border/60 bg-surface text-ink",
+          "rounded-lg px-4 py-2.5 text-sm whitespace-pre-wrap",
+          mine ? "rounded-br-md bg-primary text-text-inverse" : "rounded-bl-md border border-border/60 bg-surface text-text",
           failed && "opacity-60"
         )}
       >
         {body}
       </p>
-      <span className="px-1 text-xs text-ink-subtle">{meta}</span>
+      <span className="px-1 text-xs text-text-subtlest">{meta}</span>
     </li>
   );
 }
@@ -54,18 +54,18 @@ export function Conversation(p: Props) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-3 border-b border-border/60 px-5 py-4">
-        <button onClick={p.onBack} aria-label="Back to conversations" className={cn("-ml-1 rounded-pill p-1 text-ink-muted hover:text-ink", !p.alwaysShowBack && "lg:hidden")}>
+        <button onClick={p.onBack} aria-label="Back to conversations" className={cn("-ml-1 rounded-md p-1 text-text-subtle hover:text-text", !p.alwaysShowBack && "lg:hidden")}>
           <ArrowLeft size={20} strokeWidth={1.75} />
         </button>
         {p.thread ? (
           <div className="min-w-0 flex-1">
-            <p className="truncate text-base font-semibold text-ink">{p.thread.title}</p>
-            <p className="truncate text-xs text-ink-muted">{p.thread.subtitle}</p>
+            <p className="truncate text-base font-semibold text-text">{p.thread.title}</p>
+            <p className="truncate text-xs text-text-subtle">{p.thread.subtitle}</p>
           </div>
         ) : (
           <div className="flex-1 space-y-1.5">
-            <Skeleton className="h-4 w-40 rounded-pill" />
-            <Skeleton className="h-3 w-56 rounded-pill" />
+            <Skeleton className="h-4 w-40 rounded-md" />
+            <Skeleton className="h-3 w-56 rounded-md" />
           </div>
         )}
         {p.boothLink !== false && p.thread?.booth_id && (
@@ -78,19 +78,19 @@ export function Conversation(p: Props) {
       <ol ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5" aria-live="polite">
         {p.error ? (
           <li className="m-auto flex flex-col items-center gap-2 text-sm">
-            <span className="text-ink">Couldn&apos;t load this conversation</span>
-            <button onClick={p.onRetryLoad} className="font-medium text-ink underline underline-offset-4">Try again</button>
+            <span className="text-text">Couldn&apos;t load this conversation</span>
+            <button onClick={p.onRetryLoad} className="font-medium text-text underline underline-offset-4">Try again</button>
           </li>
         ) : p.loading ? (
           [0, 1, 2, 3].map((i) => (
             <li key={i} aria-busy className={cn("w-2/3", i % 2 && "self-end")}>
-              <Skeleton className="h-12 rounded-card" />
+              <Skeleton className="h-12 rounded-lg" />
             </li>
           ))
         ) : (
           <>
             {p.thread?.messages.length === 0 && p.pending.length === 0 && (
-              <li className="m-auto text-sm text-ink-muted">No messages yet. Say hello.</li>
+              <li className="m-auto text-sm text-text-subtle">No messages yet. Say hello.</li>
             )}
             {p.thread?.messages.map((m) => (
               <Bubble key={m.id} mine={m.mine} sender={m.mine ? undefined : m.sender} body={m.body} meta={m.when} />
@@ -103,7 +103,7 @@ export function Conversation(p: Props) {
                 failed={m.failed}
                 meta={
                   m.failed ? (
-                    <span className="text-data-red">
+                    <span className="text-danger">
                       Not sent ·{" "}
                       <button onClick={() => p.onRetrySend(m.key)} className="font-medium underline underline-offset-2">
                         Retry
@@ -129,9 +129,9 @@ export function Conversation(p: Props) {
             aria-label="Message"
             rows={1}
             disabled={p.loading || !!p.error}
-            className="max-h-36 min-h-12 rounded-card py-3"
+            className="max-h-36 min-h-12 rounded-lg py-3"
           />
-          <Button type="submit" size="icon" aria-label="Send" disabled={!p.canSubmit || p.loading} className="size-12 shrink-0 rounded-pill">
+          <Button type="submit" size="icon" aria-label="Send" disabled={!p.canSubmit || p.loading} className="size-12 shrink-0 rounded-full">
             <SendHorizontal />
           </Button>
         </form>

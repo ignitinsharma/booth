@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import { NEW_ROLES, useCreateUser } from "../hooks/useCreateUser";
 import type { AccountCreated } from "../types";
 import { ConstituencyPicker } from "./ConstituencyPicker";
@@ -40,20 +40,20 @@ export function CreateUserDialog({ constituencies, onCreated, onClose }: Props) 
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-ink">Role</span>
-              <PillTabs label="Role" items={NEW_ROLES} value={f.role} onChange={c.setRole} />
+              <span className="text-sm font-medium text-text">Role</span>
+              <ChoiceGroup label="Role" items={NEW_ROLES} value={f.role} onChange={c.setRole} />
             </div>
 
             {c.isLeader && (
               <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-ink">Constituencies</span>
+                <span className="text-sm font-medium text-text">Constituencies</span>
                 <ConstituencyPicker constituencies={constituencies} selected={f.constituency_ids} onToggle={c.toggleConstituency} />
               </div>
             )}
 
             <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
-              <p className="text-sm text-ink-muted sm:mr-auto">
-                {c.saveError ? <span role="alert" className="text-data-red">{c.saveError}</span> : f.role === "field" && "Assign booths from the Assign screen after."}
+              <p className="text-sm text-text-subtle sm:mr-auto">
+                {c.saveError ? <span role="alert" className="text-danger">{c.saveError}</span> : f.role === "field" && "Assign booths from the Assign screen after."}
               </p>
               <Button type="button" variant="ghost" onClick={onClose}>
                 Cancel

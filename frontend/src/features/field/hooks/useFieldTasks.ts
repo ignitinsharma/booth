@@ -5,14 +5,14 @@ import { fieldApi } from "../api";
 import type { FieldTask } from "../types";
 import { useBoothSwitch } from "./useBoothSwitch";
 
-const PRIORITY_EDGE = { normal: "var(--color-ink-subtle)", high: "var(--color-data-orange)", urgent: "var(--color-data-red)" };
-const NORMAL = { label: "Normal", className: "bg-surface-soft text-ink-muted" };
+const PRIORITY_EDGE = { normal: "var(--color-text-subtlest)", high: "var(--color-data-orange)", urgent: "var(--color-data-red)" };
+const NORMAL = { label: "Normal", tone: "neutral" as const };
 
 /** Same rule as the old field list: done and overdue show their status, everything else its priority. */
 function look(t: FieldTask) {
   if (t.status === "done" || t.status === "overdue") {
     const s = TASK_STATUS[t.status];
-    return { edge: s.color, chip: { label: s.label, className: t.status === "done" ? "bg-tint-mint text-data-green" : "bg-tint-peach text-data-red" } };
+    return { edge: s.color, chip: { label: s.label, tone: s.tone } };
   }
   return { edge: PRIORITY_EDGE[t.priority], chip: PRIORITY[t.priority] ?? NORMAL };
 }

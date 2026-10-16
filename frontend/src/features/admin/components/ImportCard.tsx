@@ -4,7 +4,7 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { UPDATE_OPTIONS, useImport } from "../hooks/useImport";
 import type { ImportKind } from "../types";
@@ -47,12 +47,12 @@ export function ImportCard({ kind, title, constituencyLabel, sample, note, const
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-ink">File</span>
+              <span className="text-sm font-medium text-text">File</span>
               <div className="flex min-w-0 items-center gap-3">
                 <Button variant="outline" nativeButton={false} render={<label htmlFor={`${id}-file`} />} className="shrink-0 cursor-pointer">
                   <FileUp /> Choose CSV
                 </Button>
-                <span className="min-w-0 truncate text-sm text-ink-muted">{i.fileName || "No file chosen"}</span>
+                <span className="min-w-0 truncate text-sm text-text-subtle">{i.fileName || "No file chosen"}</span>
                 <input
                   id={`${id}-file`}
                   type="file"
@@ -65,18 +65,18 @@ export function ImportCard({ kind, title, constituencyLabel, sample, note, const
 
             {kind === "booths" && (
               <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-ink">Update booths that already exist</span>
-                <PillTabs label="Update booths that already exist" items={UPDATE_OPTIONS} value={i.update} onChange={i.setUpdate} />
+                <span className="text-sm font-medium text-text">Update booths that already exist</span>
+                <ChoiceGroup label="Update booths that already exist" items={UPDATE_OPTIONS} value={i.update} onChange={i.setUpdate} />
               </div>
             )}
 
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs text-ink-muted">Columns, with an example row</span>
-              <pre className="overflow-x-auto rounded-item bg-surface-soft px-4 py-3 font-mono text-xs leading-6 text-ink">{sample.join("\n")}</pre>
-              {note && <p className="text-xs text-ink-muted">{note}</p>}
+              <span className="text-xs text-text-subtle">Columns, with an example row</span>
+              <pre className="overflow-x-auto rounded-md bg-neutral-subtle px-4 py-3 font-mono text-xs leading-6 text-text">{sample.join("\n")}</pre>
+              {note && <p className="text-xs text-text-subtle">{note}</p>}
             </div>
 
-            {i.runError && <p role="alert" className="text-sm text-data-red">{i.runError}</p>}
+            {i.runError && <p role="alert" className="text-sm text-danger">{i.runError}</p>}
             <Button type="submit" className="self-start" disabled={!i.canRun}>
               {i.isRunning ? <Loader2 className="animate-spin" /> : <Upload />}
               {i.isRunning ? "Importing…" : "Run import"}

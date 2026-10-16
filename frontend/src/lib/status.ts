@@ -1,33 +1,39 @@
-/** Display labels + colours for task and issue statuses (app/labels.py). */
+/** Display labels, dot colours and lozenge tones for statuses and priorities (app/labels.py). One source for every page. */
+import type { LozengeTone } from "@/components/ui/lozenge";
+
+type Status = { label: string; color: string; tone: LozengeTone };
+
 const COLOR = {
-  red: "var(--color-data-red)",
+  red: "var(--color-danger)",
   orange: "var(--color-data-orange)",
-  blue: "var(--color-data-blue)",
-  green: "var(--color-data-green)",
-  grey: "var(--color-ink-subtle)",
+  blue: "var(--color-primary)",
+  green: "var(--color-success)",
+  grey: "var(--color-data-gray)",
 };
 
 export type IssueStatus = "open" | "ack" | "resolved" | "dismissed";
-export const ISSUE_STATUS: Record<IssueStatus, { label: string; color: string }> = {
-  open: { label: "Open", color: COLOR.red },
-  ack: { label: "Acknowledged", color: COLOR.orange },
-  resolved: { label: "Resolved", color: COLOR.green },
-  dismissed: { label: "Dismissed", color: COLOR.grey },
+export const ISSUE_STATUS: Record<IssueStatus, Status> = {
+  open: { label: "Open", color: COLOR.red, tone: "danger" },
+  ack: { label: "Acknowledged", color: COLOR.blue, tone: "info" },
+  resolved: { label: "Resolved", color: COLOR.green, tone: "success" },
+  dismissed: { label: "Dismissed", color: COLOR.grey, tone: "neutral" },
 };
 
 export type TaskStatus = "pending" | "progress" | "done" | "overdue";
-export const TASK_STATUS: Record<TaskStatus, { label: string; color: string }> = {
-  pending: { label: "Pending", color: COLOR.orange },
-  progress: { label: "In progress", color: COLOR.blue },
-  done: { label: "Completed", color: COLOR.green },
-  overdue: { label: "Overdue", color: COLOR.red },
+export const TASK_STATUS: Record<TaskStatus, Status> = {
+  pending: { label: "Pending", color: COLOR.grey, tone: "neutral" },
+  progress: { label: "In progress", color: COLOR.blue, tone: "info" },
+  done: { label: "Completed", color: COLOR.green, tone: "success" },
+  overdue: { label: "Overdue", color: COLOR.red, tone: "danger" },
 };
 
-/** Only raised priorities get a chip, so normal tasks stay quiet. */
-export const PRIORITY: Record<"normal" | "high" | "urgent", { label: string; className: string } | null> = {
+type Chip = { label: string; tone: LozengeTone };
+
+/** Only raised priorities get a lozenge, so normal tasks stay quiet. */
+export const PRIORITY: Record<"normal" | "high" | "urgent", Chip | null> = {
   normal: null,
-  high: { label: "High", className: "bg-tint-peach text-data-orange" },
-  urgent: { label: "Urgent", className: "bg-tint-peach text-data-red" },
+  high: { label: "High", tone: "warning" },
+  urgent: { label: "Urgent", tone: "danger" },
 };
 
 export type IssueKind = "problem" | "task_problem" | "information" | "urgent" | "other";
@@ -40,8 +46,8 @@ export const ISSUE_KIND: Record<IssueKind, string> = {
 };
 
 /** Announcements call "high" priority "Important" (app/labels.py ANNOUNCE_PRIORITY). */
-export const ANNOUNCE_PRIORITY: Record<"normal" | "high" | "urgent", { label: string; className: string } | null> = {
+export const ANNOUNCE_PRIORITY: Record<"normal" | "high" | "urgent", Chip | null> = {
   normal: null,
-  high: { label: "Important", className: "bg-tint-peach text-data-orange" },
-  urgent: { label: "Urgent", className: "bg-tint-peach text-data-red" },
+  high: { label: "Important", tone: "warning" },
+  urgent: { label: "Urgent", tone: "danger" },
 };

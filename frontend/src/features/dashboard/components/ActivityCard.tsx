@@ -7,7 +7,7 @@ export function ActivityCard({ items }: { items: ActivityItem[] }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           Live activity
-          <span className="size-2 animate-pulse rounded-pill bg-data-green" aria-label="updates automatically" />
+          <span className="size-2 animate-pulse rounded-full bg-success" aria-label="updates automatically" />
         </CardTitle>
       </CardHeader>
       <CardContent>

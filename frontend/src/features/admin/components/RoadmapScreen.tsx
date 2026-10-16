@@ -19,7 +19,7 @@ export function RoadmapScreen() {
         <EmptyState icon={ShieldAlert} title="Admins only" message="Ask an admin about what's coming next." />
       ) : r.isLoading ? (
         <div aria-busy aria-label="Loading build phases" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-72 rounded-card" />)}
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-72 rounded-lg" />)}
         </div>
       ) : (
         <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
@@ -29,14 +29,14 @@ export function RoadmapScreen() {
                 <CardHeader>
                   <CardTitle className="flex items-baseline justify-between gap-3">
                     {p.title}
-                    <span className="text-xs font-normal text-ink-muted">{p.count}</span>
+                    <span className="text-xs font-normal text-text-subtle">{p.count}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ul className="flex flex-col gap-2.5">
                     {p.items.map((item) => (
-                      <li key={item} className="flex items-start gap-2.5 text-sm text-ink">
-                        <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-pill", p.dot)} aria-hidden />
+                      <li key={item} className="flex items-start gap-2.5 text-sm text-text">
+                        <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", p.dot)} aria-hidden />
                         {item}
                       </li>
                     ))}

@@ -2,6 +2,7 @@ import { Ellipsis, KeyRound, MapPinned, UserCheck, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { Lozenge } from "@/components/ui/lozenge";
 
 /** Shared column layout for the header and rows (md and up). */
 export const ACCOUNT_COLUMNS =
@@ -24,20 +25,20 @@ type Props = {
 
 export function AccountRow(p: Props) {
   return (
-    <li className={cn("flex items-start gap-3 rounded-item px-3 py-3 transition-colors hover:bg-surface-soft", ACCOUNT_COLUMNS, p.busy && "opacity-60")}>
+    <li className={cn("flex items-start gap-3 rounded-md px-3 py-3 transition-colors hover:bg-surface-hover", ACCOUNT_COLUMNS, p.busy && "opacity-60")}>
       <span className="flex min-w-0 flex-1 flex-col gap-1 md:contents">
         <span className="flex min-w-0 flex-col">
           <span className="flex items-center gap-2">
-            <span className="truncate text-sm font-semibold text-ink">{p.name}</span>
-            {p.isMe && <span className="shrink-0 text-xs text-ink-subtle">(you)</span>}
-            {!p.isActive && <span className="shrink-0 rounded-pill bg-surface-soft px-2 py-0.5 text-xs text-ink-muted">Inactive</span>}
+            <span className="truncate text-sm font-semibold text-text">{p.name}</span>
+            {p.isMe && <span className="shrink-0 text-xs text-text-subtlest">(you)</span>}
+            {!p.isActive && <Lozenge>Inactive</Lozenge>}
           </span>
-          <span className="text-xs tabular-nums text-ink-muted">{p.phone}</span>
+          <span className="text-xs tabular-nums text-text-subtle">{p.phone}</span>
         </span>
-        <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted md:contents">
-          <span className="md:text-sm md:text-ink">{p.roleLabel}</span>
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-subtle md:contents">
+          <span className="md:text-sm md:text-text">{p.roleLabel}</span>
           <span className="min-w-0 md:truncate md:text-sm">{p.scope}</span>
-          <span className="text-ink-subtle">{p.lastSeen === "never" ? "Never signed in" : p.lastSeen}</span>
+          <span className="text-text-subtlest">{p.lastSeen === "never" ? "Never signed in" : p.lastSeen}</span>
         </span>
       </span>
       <DropdownMenu>

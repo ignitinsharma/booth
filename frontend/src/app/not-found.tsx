@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <div className="app-backdrop flex min-h-dvh items-center justify-center p-4">
+    <div className="bg-page flex min-h-dvh items-center justify-center p-4">
       <EmptyState
         className="w-full max-w-md"
         icon={Construction}

@@ -7,7 +7,7 @@ import { PRIORITY, TASK_STATUS } from "@/lib/status";
 import { fieldApi } from "../api";
 import type { FieldTasks } from "../types";
 
-const NORMAL = { label: "Normal", className: "bg-surface-soft text-ink-muted" };
+const NORMAL = { label: "Normal", tone: "neutral" as const };
 
 export function useFieldTask() {
   const id = Number(useParams<{ id: string }>().id);

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LogOut, Smartphone } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { BottomNav } from "@/components/layout/BottomNav";
-import { SidebarRail } from "@/components/layout/SidebarRail";
+import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
   // The frame and page always render (pages show their own loading states), so navigation stays instant.
   if (shell.me && !shell.isStaff) {
     return (
-      <div className="app-backdrop flex min-h-dvh items-center justify-center p-4">
+      <div className="flex min-h-dvh items-center justify-center bg-page p-4">
         <EmptyState
           className="w-full max-w-md"
           icon={Smartphone}
@@ -43,11 +43,13 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
           user={shell.user}
           unreadMessages={shell.unreadMessages}
           openIssues={shell.openIssues}
+          createItems={shell.createItems}
           onLogout={shell.logout}
         />
       }
-      rail={
-        <SidebarRail
+      sidebar={
+        <Sidebar
+          campaign={shell.user?.campaign}
           items={shell.railItems}
           adminItems={shell.railAdminItems}
           expanded={shell.sidebarExpanded}

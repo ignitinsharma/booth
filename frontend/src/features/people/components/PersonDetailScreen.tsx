@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { ArrowLeft, CircleCheck, ClipboardList, CloudOff, History, MapPin, MessageSquare, UserX, Users } from "lucide-react";
+import { CircleCheck, ClipboardList, CloudOff, History, MapPin, MessageSquare, UserX, Users } from "lucide-react";
+import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ActivityList } from "@/components/shared/ActivityList";
 import { ConfirmButton } from "@/components/shared/ConfirmButton";
@@ -13,16 +14,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { usePersonDetail } from "../hooks/usePersonDetail";
 import { PersonBooths } from "./PersonBooths";
 import { TempPasswordDialog } from "@/components/shared/TempPasswordDialog";
+import { Lozenge } from "@/components/ui/lozenge";
 
 export function PersonDetailScreen() {
   const d = usePersonDetail();
   const p = d.person;
 
-  const back = (
-    <Link href="/people" className="inline-flex w-fit items-center gap-1.5 rounded-pill text-sm text-ink-muted hover:text-ink">
-      <ArrowLeft size={16} strokeWidth={1.75} /> People
-    </Link>
-  );
+  const back = <Breadcrumbs />;
 
   if (d.notFound) {
     return (
@@ -45,14 +43,14 @@ export function PersonDetailScreen() {
   if (d.isLoading || !p) {
     return (
       <div aria-busy aria-label="Loading person" className="flex flex-col gap-6">
-        <Skeleton className="h-4 w-20 rounded-pill" />
-        <Skeleton className="h-16 w-80 rounded-item" />
+        <Skeleton className="h-4 w-20 rounded-md" />
+        <Skeleton className="h-16 w-80 rounded-md" />
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-card" />)}
+          {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
         </div>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-72 rounded-card" />
-          <Skeleton className="h-72 rounded-card" />
+          <Skeleton className="h-72 rounded-lg" />
+          <Skeleton className="h-72 rounded-lg" />
         </div>
       </div>
     );
@@ -61,16 +59,12 @@ export function PersonDetailScreen() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        {back}
         <PageHeader
           eyebrow={p.subtitle}
           title={
             <span className="flex flex-wrap items-center gap-3">
               {p.name}
-              <span className="flex items-center gap-1.5 rounded-pill bg-surface px-3 py-1 text-sm font-medium tracking-normal text-ink">
-                <span className={p.is_active ? "size-2 rounded-pill bg-data-green" : "size-2 rounded-pill bg-ink-subtle"} aria-hidden />
-                {p.is_active ? "Active" : "Inactive"}
-              </span>
+              <Lozenge tone={p.is_active ? "success" : "neutral"}>{p.is_active ? "Active" : "Inactive"}</Lozenge>
             </span>
           }
           actions={
@@ -88,7 +82,7 @@ export function PersonDetailScreen() {
         />
       </div>
 
-      {d.actionError && <p role="alert" className="text-sm text-data-red">{d.actionError}</p>}
+      {d.actionError && <p role="alert" className="text-sm text-danger">{d.actionError}</p>}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatTile label="Booths covered" value={p.stats.booths} icon={Users} />
@@ -108,7 +102,7 @@ export function PersonDetailScreen() {
             onRemove={d.removeBooth}
           />
           <section className="flex flex-col gap-2">
-            <h2 className="px-1 text-sm font-medium text-ink-muted">Assigned tasks</h2>
+            <h2 className="px-1 text-sm font-medium text-text-subtle">Assigned tasks</h2>
             <ListCard rows={p.taskRows} empty="No tasks assigned yet." />
           </section>
         </div>

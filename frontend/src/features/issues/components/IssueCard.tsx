@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Camera, ChevronRight, ClipboardPlus, Link2, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { Lozenge, type LozengeTone } from "@/components/ui/lozenge";
 
 type Props = {
   id: number;
@@ -14,8 +14,8 @@ type Props = {
   hasPhoto: boolean;
   hasVoice: boolean;
   blockingTaskId: number | null;
-  status: { label: string; color: string };
-  priority: { label: string; className: string } | null;
+  status: { label: string; color: string; tone: LozengeTone };
+  priority: { label: string; tone: LozengeTone } | null;
   /** Quick actions (only for active issues and people allowed to act). */
   onAcknowledge?: () => void;
   acknowledging?: boolean;
@@ -27,21 +27,21 @@ export function IssueCard({
   onAcknowledge, acknowledging, createTaskHref,
 }: Props) {
   return (
-    <Card className="gap-3 px-5 transition-shadow hover:shadow-pop">
+    <Card className="gap-3 px-5 transition-shadow">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <Link href={`/issues/${id}`} className="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink hover:underline">
-          <span className="size-2 shrink-0 rounded-pill" style={{ background: status.color }} aria-hidden />
+        <Link href={`/issues/${id}`} className="flex min-w-0 items-center gap-2 text-sm font-semibold text-text hover:underline">
+          <span className="size-2 shrink-0 rounded-full" style={{ background: status.color }} aria-hidden />
           #{id} · Booth {booth} · {kindLabel}
         </Link>
         <div className="flex shrink-0 gap-1.5">
-          {priority && <span className={cn("rounded-pill px-2.5 py-0.5 text-xs font-medium", priority.className)}>{priority.label}</span>}
-          <span className="rounded-pill bg-surface-soft px-2.5 py-0.5 text-xs font-medium text-ink">{status.label}</span>
+          {priority && <Lozenge tone={priority.tone}>{priority.label}</Lozenge>}
+          <Lozenge tone={status.tone}>{status.label}</Lozenge>
         </div>
       </div>
 
-      <p className="line-clamp-3 text-sm whitespace-pre-wrap text-ink">“{text}”</p>
+      <p className="line-clamp-3 text-sm whitespace-pre-wrap text-text">“{text}”</p>
 
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-subtle">
         <span>
           {reportedBy ?? "Unknown"} · {when}
         </span>
@@ -56,7 +56,7 @@ export function IssueCard({
           </span>
         )}
         {blockingTaskId && (
-          <Link href={`/tasks/${blockingTaskId}`} className="flex items-center gap-1 hover:text-ink hover:underline">
+          <Link href={`/tasks/${blockingTaskId}`} className="flex items-center gap-1 hover:text-text hover:underline">
             <Link2 size={14} strokeWidth={1.75} /> blocks task #{blockingTaskId}
           </Link>
         )}

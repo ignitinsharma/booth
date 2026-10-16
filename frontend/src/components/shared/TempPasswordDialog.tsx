@@ -26,8 +26,8 @@ export function TempPasswordDialog({ personName, password, copied, onCopy, onClo
             {phone && <>Phone {phone}. </>}Share the temporary password with them privately. It is shown only once.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <div className="flex items-center gap-2 rounded-item bg-surface-soft px-4 py-3">
-          <code className="flex-1 text-lg font-medium tracking-wide text-ink">{password}</code>
+        <div className="flex items-center gap-2 rounded-md bg-neutral-subtle px-4 py-3">
+          <code className="flex-1 text-lg font-medium tracking-wide text-text">{password}</code>
           <Button variant="outline" size="sm" onClick={onCopy}>
             {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
           </Button>

@@ -23,7 +23,7 @@ export function ConstituenciesDialog({ name, constituencies, selected, saving, e
           <DialogDescription>They see every booth in the constituencies you pick</DialogDescription>
         </DialogHeader>
         <ConstituencyPicker constituencies={constituencies} selected={selected} onToggle={onToggle} />
-        {error && <p role="alert" className="text-sm text-data-red">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={saving}>
             Cancel

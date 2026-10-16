@@ -13,8 +13,8 @@ export function AttentionCard({ rows }: { rows: Row[] }) {
       </CardHeader>
       <CardContent className="px-2">
         {rows.length === 0 ? (
-          <p className="flex items-center gap-2 px-3 py-6 text-sm text-ink-muted">
-            <CircleCheck size={18} strokeWidth={1.75} className="text-data-green" /> Every booth is in good shape.
+          <p className="flex items-center gap-2 px-3 py-6 text-sm text-text-subtle">
+            <CircleCheck size={18} strokeWidth={1.75} className="text-success" /> Every booth is in good shape.
           </p>
         ) : (
           <ul className="flex flex-col">

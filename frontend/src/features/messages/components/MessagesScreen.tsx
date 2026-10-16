@@ -52,10 +52,10 @@ export function MessagesScreen() {
             />
           ) : (
             <div className="m-auto flex flex-col items-center gap-3 p-6 text-center">
-              <span className="flex size-12 items-center justify-center rounded-pill bg-surface-soft text-ink-muted">
+              <span className="flex size-12 items-center justify-center rounded-md bg-neutral-subtle text-text-subtle">
                 <MessagesSquare size={22} strokeWidth={1.75} />
               </span>
-              <p className="text-sm text-ink-muted">Pick a conversation, or start a new one.</p>
+              <p className="text-sm text-text-subtle">Pick a conversation, or start a new one.</p>
             </div>
           )}
         </Card>

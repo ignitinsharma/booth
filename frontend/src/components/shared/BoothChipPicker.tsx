@@ -18,8 +18,8 @@ type Props = {
 export function BoothChipPicker({ booths, summary, onToggle, shortcuts, legend, label = "Booths" }: Props) {
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="mb-2 text-sm font-medium text-ink">
-        {label} <span className="font-normal text-ink-muted">· {summary}</span>
+      <legend className="mb-2 text-sm font-medium text-text">
+        {label} <span className="font-normal text-text-subtle">· {summary}</span>
       </legend>
       <div className="flex flex-wrap gap-2">
         {booths.map((b) => (
@@ -33,10 +33,10 @@ export function BoothChipPicker({ booths, summary, onToggle, shortcuts, legend, 
                   aria-label={`Booth ${b.number}, ${b.village}${b.covered === false ? ", nobody assigned" : ""}`}
                   onClick={() => onToggle(b.id)}
                   className={cn(
-                    "size-11 rounded-pill border text-sm font-medium tabular-nums transition-[background-color,color,transform] active:scale-95",
+                    "size-11 rounded-full border text-sm font-medium tabular-nums transition-[background-color,color,transform]",
                     "focus-visible:ring-2 focus-visible:ring-ring/10 focus-visible:outline-0",
-                    b.selected ? "border-transparent bg-dark text-dark-foreground" : "bg-surface text-ink hover:bg-surface-soft",
-                    !b.selected && (b.covered === false ? "border-dashed border-ink-subtle" : "border-border")
+                    b.selected ? "border-transparent bg-primary text-text-inverse" : "bg-surface text-text hover:bg-surface-hover",
+                    !b.selected && (b.covered === false ? "border-dashed border-text-subtlest" : "border-border")
                   )}
                 />
               }
@@ -52,11 +52,11 @@ export function BoothChipPicker({ booths, summary, onToggle, shortcuts, legend, 
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         {shortcuts.map((x) => (
-          <button key={x.label} type="button" onClick={x.onClick} className="font-medium text-ink underline-offset-4 hover:underline">
+          <button key={x.label} type="button" onClick={x.onClick} className="font-medium text-text underline-offset-4 hover:underline">
             {x.label}
           </button>
         ))}
-        {legend && <span className="text-ink-subtle">{legend}</span>}
+        {legend && <span className="text-text-subtlest">{legend}</span>}
       </div>
     </fieldset>
   );

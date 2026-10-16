@@ -19,8 +19,8 @@ export function BoothOverview({ summary, score, scoreParts }: Props) {
           <dl className="divide-y divide-border/60">
             {summary.map((row) => (
               <div key={row.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
-                <dt className="text-ink-muted">{row.label}</dt>
-                <dd className={cn("text-right tabular-nums text-ink", row.alert && "text-data-red")}>{row.value}</dd>
+                <dt className="text-text-subtle">{row.label}</dt>
+                <dd className={cn("text-right tabular-nums text-text", row.alert && "text-danger")}>{row.value}</dd>
               </div>
             ))}
           </dl>
@@ -33,7 +33,7 @@ export function BoothOverview({ summary, score, scoreParts }: Props) {
             Health score
             <span className="text-3xl font-medium tabular-nums">
               {score}
-              <span className="text-sm text-ink-muted"> / 100</span>
+              <span className="text-sm text-text-subtle"> / 100</span>
             </span>
           </CardTitle>
         </CardHeader>
@@ -41,7 +41,7 @@ export function BoothOverview({ summary, score, scoreParts }: Props) {
           {scoreParts.map((p) => (
             <ProgressBar key={p.key} label={p.label} hint={`${p.weight}%`} value={p.value} tone={p.tone} />
           ))}
-          <p className="text-xs text-ink-subtle">
+          <p className="text-xs text-text-subtlest">
             Percentages are each part&apos;s weight in the score. The score is a prompt to look, not a verdict.
           </p>
         </CardContent>

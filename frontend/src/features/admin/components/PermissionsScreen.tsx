@@ -8,9 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { type Grant, usePermissions } from "../hooks/usePermissions";
 
 function GrantCell({ kind, text }: Grant) {
-  if (kind === "yes") return <Check size={18} strokeWidth={2} className="text-data-green" aria-label="Yes" />;
-  if (kind === "no") return <Minus size={18} strokeWidth={1.75} className="text-ink-subtle" aria-label="No" />;
-  return <span className="rounded-pill bg-surface-soft px-2.5 py-0.5 text-xs font-medium text-ink">{text}</span>;
+  if (kind === "yes") return <Check size={18} strokeWidth={2} className="text-success" aria-label="Yes" />;
+  if (kind === "no") return <Minus size={18} strokeWidth={1.75} className="text-text-subtlest" aria-label="No" />;
+  return <span className="rounded-sm bg-neutral-subtle px-1.5 py-0.5 text-xs font-medium text-text">{text}</span>;
 }
 
 export function PermissionsScreen() {
@@ -25,7 +25,7 @@ export function PermissionsScreen() {
         <EmptyState icon={CloudOff} title="Couldn't load permissions" message={p.error} action={<Button variant="outline" onClick={p.retry}>Try again</Button>} />
       ) : p.isLoading ? (
         <Card aria-busy aria-label="Loading permissions" className="gap-2 px-5">
-          {Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-10 rounded-item" />)}
+          {Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}
         </Card>
       ) : (
         <>
@@ -34,7 +34,7 @@ export function PermissionsScreen() {
             <CardContent className="px-2">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-xs text-ink-subtle">
+                  <tr className="text-xs text-text-subtlest">
                     <th className="px-3 pb-2 text-left font-medium">Capability</th>
                     {p.roles.map((r) => (
                       <th key={r.key} className="w-48 px-3 pb-2 text-left font-medium">{r.label}</th>
@@ -43,10 +43,10 @@ export function PermissionsScreen() {
                 </thead>
                 <tbody>
                   {p.rows.map((row) => (
-                    <tr key={row.key} className="transition-colors hover:bg-surface-soft">
-                      <th scope="row" className="rounded-l-item px-3 py-3 text-left font-medium text-ink">{row.label}</th>
+                    <tr key={row.key} className="transition-colors hover:bg-surface-hover">
+                      <th scope="row" className="rounded-l-md px-3 py-3 text-left font-medium text-text">{row.label}</th>
                       {row.cells.map((c, i) => (
-                        <td key={c.role} className={i === row.cells.length - 1 ? "rounded-r-item px-3 py-3" : "px-3 py-3"}>
+                        <td key={c.role} className={i === row.cells.length - 1 ? "rounded-r-md px-3 py-3" : "px-3 py-3"}>
                           <GrantCell kind={c.kind} text={c.text} />
                         </td>
                       ))}
@@ -62,11 +62,11 @@ export function PermissionsScreen() {
             {p.rows.map((row) => (
               <li key={row.key}>
                 <Card size="sm" className="gap-2 px-4">
-                  <p className="text-sm font-medium text-ink">{row.label}</p>
+                  <p className="text-sm font-medium text-text">{row.label}</p>
                   <dl className="flex flex-col gap-1.5">
                     {row.cells.map((c) => (
                       <div key={c.role} className="flex items-center justify-between gap-3 text-sm">
-                        <dt className="text-ink-muted">{c.roleLabel}</dt>
+                        <dt className="text-text-subtle">{c.roleLabel}</dt>
                         <dd>
                           <GrantCell kind={c.kind} text={c.text} />
                         </dd>

@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { plural } from "@/lib/format";
 import { ISSUE_STATUS } from "@/lib/status";
 import { searchApi } from "../api";
+import type { LozengeTone } from "@/components/ui/lozenge";
 
 export type ResultRow = {
   key: string;
@@ -11,6 +12,7 @@ export type ResultRow = {
   title: string;
   subtitle: string;
   trailing?: string;
+  tone?: LozengeTone;
   dot?: string;
   dotLabel?: string;
 };
@@ -52,6 +54,7 @@ export function useSearch() {
             title: `#${i.id} · Booth ${i.booth_number}`,
             subtitle: `${i.text} · ${i.when}`,
             trailing: ISSUE_STATUS[i.status].label,
+            tone: ISSUE_STATUS[i.status].tone,
             dot: ISSUE_STATUS[i.status].color,
             dotLabel: ISSUE_STATUS[i.status].label,
           })),

@@ -1,5 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
+import { ClipboardPlus, Megaphone, PenSquare, UserPlus } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useLogout, useMe, ROLE_LABEL } from "@/features/auth";
 import { adminNav, BOTTOM_NAV_SIZE, mainNav, type NavItem, type NavLink } from "@/config/nav";
@@ -45,6 +46,13 @@ export function useShell() {
     },
     railItems: main,
     railAdminItems: admin,
+    // the Topbar "Create" menu: only what this person may do
+    createItems: [
+      { href: "/tasks/new", label: "Task", icon: ClipboardPlus, permission: "create_task" as const },
+      { href: "/messages/new", label: "Message", icon: PenSquare, permission: "send_message" as const },
+      { href: "/announcements/new", label: "Announcement", icon: Megaphone, permission: "announce" as const },
+      { href: "/assign", label: "Assign person to booths", icon: UserPlus, permission: "assign_people" as const },
+    ].filter((c) => can(c.permission)),
     bottomItems: main.slice(0, BOTTOM_NAV_SIZE),
     bottomMoreItems: [...main.slice(BOTTOM_NAV_SIZE), ...admin],
     unreadMessages: (counts?.messages ?? 0) > 0,

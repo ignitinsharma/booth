@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTaskList } from "../hooks/useTaskList";
@@ -29,7 +29,7 @@ export function TaskListScreen() {
       />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <PillTabs className="lg:shrink-0" label="Filter tasks" items={list.filters} value={list.filter} onChange={list.setFilter} />
+        <PageTabs className="lg:shrink-0" label="Filter tasks" items={list.filters} value={list.filter} onChange={list.setFilter} />
         <SearchInput value={list.query} onChange={list.setQuery} placeholder="Task, #id, booth or person" expandFrom="lg" />
       </div>
 
@@ -42,7 +42,7 @@ export function TaskListScreen() {
         />
       ) : list.isLoading ? (
         <Card aria-busy aria-label="Loading tasks" className="gap-2 px-5">
-          {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-10 rounded-item" />)}
+          {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}
         </Card>
       ) : list.tasks.length === 0 ? (
         <EmptyState
@@ -54,7 +54,7 @@ export function TaskListScreen() {
       ) : (
         <Card size="sm">
           <CardContent className="px-2">
-            <div className={`hidden px-3 pb-2 text-xs font-medium text-ink-subtle ${TASK_COLUMNS}`} aria-hidden>
+            <div className={`hidden px-3 pb-2 text-xs font-medium text-text-subtlest ${TASK_COLUMNS}`} aria-hidden>
               <span className="pl-5">Task</span>
               <span>Booth</span>
               <span>Assigned to</span>

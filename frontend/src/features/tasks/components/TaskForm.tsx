@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,8 +15,8 @@ type Props = { t: ReturnType<typeof useTaskForm> };
 function TaskFormSkeleton() {
   const field = (w = "w-full") => (
     <div className="flex flex-col gap-2">
-      <Skeleton className="h-4 w-24 rounded-pill" />
-      <Skeleton className={`h-12 rounded-pill ${w}`} />
+      <Skeleton className="h-4 w-24 rounded-md" />
+      <Skeleton className={`h-12 rounded-md ${w}`} />
     </div>
   );
   return (
@@ -32,12 +32,12 @@ function TaskFormSkeleton() {
         {field()}
       </div>
       <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-24 rounded-pill" />
-        <Skeleton className="h-28 rounded-item" />
+        <Skeleton className="h-4 w-24 rounded-md" />
+        <Skeleton className="h-28 rounded-md" />
       </div>
       <div className="flex justify-end gap-3">
-        <Skeleton className="h-10 w-24 rounded-pill" />
-        <Skeleton className="h-10 w-32 rounded-pill" />
+        <Skeleton className="h-10 w-24 rounded-md" />
+        <Skeleton className="h-10 w-32 rounded-md" />
       </div>
     </div>
   );
@@ -50,8 +50,8 @@ export function TaskForm({ t }: Props) {
   if (t.loadError) {
     return (
       <div className="flex flex-col items-start gap-3 py-4">
-        <p className="text-sm font-medium text-ink">Couldn&apos;t load your booths</p>
-        <p className="text-sm text-ink-muted">{t.loadError}</p>
+        <p className="text-sm font-medium text-text">Couldn&apos;t load your booths</p>
+        <p className="text-sm text-text-subtle">{t.loadError}</p>
         <Button variant="outline" onClick={t.retry}>
           Try again
         </Button>
@@ -59,7 +59,7 @@ export function TaskForm({ t }: Props) {
     );
   }
   if (t.isLoading) return <TaskFormSkeleton />;
-  if (t.noBooths) return <p className="py-4 text-sm text-ink-muted">You have no booths yet. Ask an admin to give you a constituency first.</p>;
+  if (t.noBooths) return <p className="py-4 text-sm text-text-subtle">You have no booths yet. Ask an admin to give you a constituency first.</p>;
 
   return (
     <form className="min-w-0" onSubmit={t.submit} noValidate aria-busy={t.isSaving}>
@@ -100,13 +100,13 @@ export function TaskForm({ t }: Props) {
                 ))}
               </SelectContent>
             </Select>
-            {t.nobodyAtBooth && <p className="text-xs text-ink-subtle">Nobody is assigned to this booth yet.</p>}
+            {t.nobodyAtBooth && <p className="text-xs text-text-subtlest">Nobody is assigned to this booth yet.</p>}
           </div>
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium text-ink">Priority</span>
-          <PillTabs label="Priority" items={PRIORITY_OPTIONS} value={f.priority} onChange={t.setPriority} />
+          <span className="text-sm font-medium text-text">Priority</span>
+          <ChoiceGroup label="Priority" items={PRIORITY_OPTIONS} value={f.priority} onChange={t.setPriority} />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
@@ -126,7 +126,7 @@ export function TaskForm({ t }: Props) {
         </div>
 
         <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
-          {t.saveError && <p role="alert" className="text-sm text-data-red sm:mr-auto">{t.saveError}</p>}
+          {t.saveError && <p role="alert" className="text-sm text-danger sm:mr-auto">{t.saveError}</p>}
           <Button type="button" variant="ghost" onClick={t.cancel}>
             Cancel
           </Button>

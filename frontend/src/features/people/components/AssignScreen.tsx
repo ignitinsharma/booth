@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CONTACT_OPTIONS, useAssignForm } from "../hooks/useAssignForm";
@@ -32,7 +32,7 @@ export function AssignScreen() {
       <PageHeader eyebrow="Pick a person, then tick every booth they cover" title={f.heading} />
 
       {f.isLoading ? (
-        <Skeleton aria-busy aria-label="Loading" className="h-96 max-w-3xl rounded-card" />
+        <Skeleton aria-busy aria-label="Loading" className="h-96 max-w-3xl rounded-lg" />
       ) : (
         <Card className="max-w-3xl px-6">
           <form onSubmit={f.submit} className="flex flex-col gap-6" noValidate>
@@ -85,14 +85,14 @@ export function AssignScreen() {
             />
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-ink">Point of contact</span>
-              <PillTabs label="Point of contact" items={CONTACT_OPTIONS} value={f.contact} onChange={f.setContact} />
+              <span className="text-sm font-medium text-text">Point of contact</span>
+              <ChoiceGroup label="Point of contact" items={CONTACT_OPTIONS} value={f.contact} onChange={f.setContact} />
             </div>
 
-            <p className="text-xs text-ink-subtle">The booths appear on their phone immediately, each with its own task list and daily update.</p>
+            <p className="text-xs text-text-subtlest">The booths appear on their phone immediately, each with its own task list and daily update.</p>
 
             <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
-              {f.saveError && <p role="alert" className="text-sm text-data-red sm:mr-auto">{f.saveError}</p>}
+              {f.saveError && <p role="alert" className="text-sm text-danger sm:mr-auto">{f.saveError}</p>}
               <Button type="button" variant="ghost" onClick={f.cancel}>
                 Cancel
               </Button>

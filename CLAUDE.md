@@ -108,6 +108,7 @@ per constituency and is the identifier shown in the UI. Leaders get constituenci
 
 **Frontend (Next.js, `frontend/`)**:
 - Stack and folder layout are defined in `DESIGN.md` (§1 libraries, §2 tokens, §5 folders). Don't duplicate them here.
+  The theme is Jira/Atlassian-style (blue primary, flat white cards, small radii, labeled sidebar, lozenges).
 - Organised by feature (`features/<feature>/{api.ts,hooks,components,types.ts}`). `page.tsx` is one line, components
   are JSX only, and all logic (API, state, handlers) lives in hooks. See DESIGN.md §5.
 - **`TODO.md` is the migration roadmap.** Pages are rebuilt one at a time in its order. Tick items off as they're done.

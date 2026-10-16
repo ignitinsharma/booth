@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useReports } from "../hooks/useReports";
@@ -19,9 +19,9 @@ const PEOPLE_COLUMNS =
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium text-ink">
+      <h2 className="text-sm font-medium text-text">
         {title}
-        {hint && <span className="ml-2 font-normal text-ink-subtle">{hint}</span>}
+        {hint && <span className="ml-2 font-normal text-text-subtlest">{hint}</span>}
       </h2>
       {children}
     </section>
@@ -31,7 +31,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 function TableSkeleton({ label }: { label: string }) {
   return (
     <Card aria-busy aria-label={label} className="gap-2 px-5">
-      {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10 rounded-item" />)}
+      {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}
     </Card>
   );
 }
@@ -58,7 +58,7 @@ export function ReportsScreen() {
         }
       />
 
-      <PillTabs label="Date range" items={r.ranges} value={r.range} onChange={r.setRange} />
+      <ChoiceGroup label="Date range" items={r.ranges} value={r.range} onChange={r.setRange} />
 
       {r.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load reports" message={r.error} action={<Button variant="outline" onClick={r.retry}>Try again</Button>} />
@@ -73,7 +73,7 @@ export function ReportsScreen() {
                 <StatTile label="Booths with nobody" value={r.summary.uncovered} icon={MapPinOff} href="/booths?filter=Uncovered" />
               </>
             ) : (
-              [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-card" />)
+              [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)
             )}
           </div>
 
@@ -94,14 +94,14 @@ export function ReportsScreen() {
                         columns={BOOTH_COLUMNS}
                         title={
                           <>
-                            <span className="rounded-pill bg-surface-soft px-2 py-0.5 text-xs font-medium tabular-nums text-ink">Booth {b.number}</span>
-                            <span className="truncate text-sm text-ink">{b.village}</span>
+                            <span className="rounded-sm bg-neutral-subtle px-1.5 py-0.5 text-xs font-medium tabular-nums text-text">Booth {b.number}</span>
+                            <span className="truncate text-sm text-text">{b.village}</span>
                           </>
                         }
                         stats={[
-                          { label: "People", value: b.people, className: b.people === 0 ? "text-data-red" : undefined },
+                          { label: "People", value: b.people, className: b.people === 0 ? "text-danger" : undefined },
                           { label: "Completed", value: b.done },
-                          { label: "Overdue", value: b.overdue, className: b.overdue > 0 ? "text-data-red" : undefined },
+                          { label: "Overdue", value: b.overdue, className: b.overdue > 0 ? "text-danger" : undefined },
                           { label: "Open issues", value: b.open_issues },
                           { label: "Updates", value: b.updates },
                           { label: "Score", value: <span className="font-semibold" style={{ color: b.health.color }}>{b.score}</span> },
@@ -129,14 +129,14 @@ export function ReportsScreen() {
                         key={p.id}
                         href={`/people/${p.id}`}
                         columns={PEOPLE_COLUMNS}
-                        title={<span className="truncate text-sm font-semibold text-ink">{p.name}</span>}
+                        title={<span className="truncate text-sm font-semibold text-text">{p.name}</span>}
                         stats={[
                           { label: "Booths", value: p.boothsLabel },
                           { label: "Completed", value: p.done },
-                          { label: "Overdue now", value: p.overdue, className: p.overdue > 0 ? "text-data-red" : undefined },
+                          { label: "Overdue now", value: p.overdue, className: p.overdue > 0 ? "text-danger" : undefined },
                           { label: "Issues raised", value: p.issues },
                           { label: "Daily updates", value: p.updates },
-                          { label: "Last seen", value: p.last_seen, className: "text-ink-subtle md:text-xs" },
+                          { label: "Last seen", value: p.last_seen, className: "text-text-subtlest md:text-xs" },
                         ]}
                       />
                     ))}

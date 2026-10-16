@@ -73,6 +73,7 @@ export function useBoothDetail() {
         title: `${p.name}${p.is_contact ? " · Contact" : ""}`,
         subtitle: `${p.phone} · ${p.other_booths === "this booth only" ? "This booth only" : `Also ${p.other_booths}`}`,
         trailing: p.is_active ? undefined : "Inactive",
+        tone: "neutral" as const,
       })),
       taskRows: b.tasks.map((t) => ({
         key: t.id,
@@ -80,6 +81,7 @@ export function useBoothDetail() {
         title: t.title,
         subtitle: `${t.assignee ?? "Unassigned"} · Due ${t.due}`,
         trailing: TASK_STATUS[t.status].label,
+        tone: TASK_STATUS[t.status].tone,
         dot: TASK_STATUS[t.status].color,
         dotLabel: TASK_STATUS[t.status].label,
       })),
@@ -89,6 +91,7 @@ export function useBoothDetail() {
         title: `#${i.id} · ${i.kind}`,
         subtitle: `${i.text} · ${i.reported_by} · ${i.when}`,
         trailing: ISSUE_STATUS[i.status].label,
+        tone: ISSUE_STATUS[i.status].tone,
         dot: ISSUE_STATUS[i.status].color,
         dotLabel: ISSUE_STATUS[i.status].label,
       })),

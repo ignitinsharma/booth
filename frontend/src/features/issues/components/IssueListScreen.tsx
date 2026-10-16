@@ -4,7 +4,7 @@ import { CircleCheck, CloudOff } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
@@ -19,11 +19,11 @@ export function IssueListScreen() {
       <PageHeader eyebrow={list.subtitle || " "} title="Issues" />
 
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <PillTabs className="xl:shrink-0" label="Filter issues" items={list.filters} value={list.filter} onChange={list.setFilter} />
+        <PageTabs className="xl:shrink-0" label="Filter issues" items={list.filters} value={list.filter} onChange={list.setFilter} />
         <SearchInput value={list.query} onChange={list.setQuery} placeholder="Text, #id, booth or person" expandFrom="lg" />
       </div>
 
-      {list.ackError && <p role="alert" className="text-sm text-data-red">{list.ackError}</p>}
+      {list.ackError && <p role="alert" className="text-sm text-danger">{list.ackError}</p>}
 
       {list.error ? (
         <EmptyState
@@ -34,7 +34,7 @@ export function IssueListScreen() {
         />
       ) : list.isLoading ? (
         <div aria-busy aria-label="Loading issues" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-44 rounded-card" />)}
+          {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-44 rounded-lg" />)}
         </div>
       ) : list.issues.length === 0 ? (
         <EmptyState

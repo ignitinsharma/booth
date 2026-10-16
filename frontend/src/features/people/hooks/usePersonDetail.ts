@@ -48,6 +48,7 @@ export function usePersonDetail() {
         title: t.title,
         subtitle: `Booth ${t.booth_number} · Due ${t.due}`,
         trailing: TASK_STATUS[t.status].label,
+        tone: TASK_STATUS[t.status].tone,
         dot: TASK_STATUS[t.status].color,
         dotLabel: TASK_STATUS[t.status].label,
       })),

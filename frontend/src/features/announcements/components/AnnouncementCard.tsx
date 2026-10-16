@@ -3,12 +3,13 @@ import { ConfirmButton } from "@/components/shared/ConfirmButton";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { cn } from "@/lib/utils";
+import { Lozenge, type LozengeTone } from "@/components/ui/lozenge";
 
 type Props = {
   title: string;
   body: string;
   meta: string;
-  priority: { label: string; className: string } | null;
+  priority: { label: string; tone: LozengeTone } | null;
   requireAck: boolean;
   percent: number;
   progressText: string;
@@ -26,25 +27,25 @@ export function AnnouncementCard(p: Props) {
     <Card className="gap-3 px-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-ink">{p.title}</h2>
-          <p className="text-xs text-ink-muted">{p.meta}</p>
+          <h2 className="text-base font-semibold text-text">{p.title}</h2>
+          <p className="text-xs text-text-subtle">{p.meta}</p>
         </div>
-        {p.priority && <span className={cn("shrink-0 rounded-pill px-2.5 py-0.5 text-xs font-medium", p.priority.className)}>{p.priority.label}</span>}
+        {p.priority && <Lozenge tone={p.priority.tone}>{p.priority.label}</Lozenge>}
       </div>
 
-      <p className="text-sm whitespace-pre-wrap text-ink">{p.body}</p>
+      <p className="text-sm whitespace-pre-wrap text-text">{p.body}</p>
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border/60 pt-3">
         {p.requireAck && (
-          <ProgressBar value={p.percent} tone={p.allDone ? "green" : "dark"} aria-label="Acknowledged" className="w-28" />
+          <ProgressBar value={p.percent} tone={p.allDone ? "green" : "blue"} aria-label="Acknowledged" className="w-28" />
         )}
-        <span className={cn("flex items-center gap-1.5 text-xs tabular-nums", p.allDone ? "text-data-green" : "text-ink-muted")}>
+        <span className={cn("flex items-center gap-1.5 text-xs tabular-nums", p.allDone ? "text-success" : "text-text-subtle")}>
           {p.allDone && <CircleCheck size={14} strokeWidth={1.75} />}
           {p.progressText}
         </span>
         <span className="ml-auto flex items-center gap-2">
           {p.remindedCount !== null && (
-            <span className="text-xs text-data-green">Reminder sent to {p.remindedCount === 1 ? "1 person" : `${p.remindedCount} people`}</span>
+            <span className="text-xs text-success">Reminder sent to {p.remindedCount === 1 ? "1 person" : `${p.remindedCount} people`}</span>
           )}
           {p.canRemind && p.outstanding > 0 && (
             <ConfirmButton

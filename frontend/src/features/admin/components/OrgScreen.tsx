@@ -14,11 +14,11 @@ function OrgSkeleton() {
   return (
     <div aria-busy aria-label="Loading organisation" className="flex flex-col gap-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-card" />)}
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
       </div>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <Skeleton className="h-80 rounded-card" />
-        <Skeleton className="h-48 rounded-card" />
+        <Skeleton className="h-80 rounded-lg" />
+        <Skeleton className="h-48 rounded-lg" />
       </div>
     </div>
   );
@@ -61,19 +61,19 @@ export function OrgScreen() {
                       {o.isRenaming ? "Saving…" : "Save"}
                     </Button>
                   </div>
-                  {o.renameError && <p role="alert" className="text-sm text-data-red">{o.renameError}</p>}
+                  {o.renameError && <p role="alert" className="text-sm text-danger">{o.renameError}</p>}
                 </form>
 
                 <div className="flex flex-col gap-2">
-                  <span className="text-sm font-medium text-ink">Constituencies</span>
+                  <span className="text-sm font-medium text-text">Constituencies</span>
                   {o.constituencies.length === 0 ? (
-                    <p className="rounded-item bg-surface-soft px-4 py-3 text-sm text-ink-muted">No constituencies yet. Add one to start importing booths.</p>
+                    <p className="rounded-md bg-neutral-subtle px-4 py-3 text-sm text-text-subtle">No constituencies yet. Add one to start importing booths.</p>
                   ) : (
                     <ul className="divide-y divide-border/60">
                       {o.constituencies.map((c) => (
                         <li key={c.id} className="flex items-center justify-between gap-4 py-2.5 text-sm">
-                          <span className="truncate text-ink">{c.name}</span>
-                          <span className="shrink-0 rounded-pill bg-surface-soft px-2.5 py-0.5 text-xs font-medium tabular-nums text-ink-muted">
+                          <span className="truncate text-text">{c.name}</span>
+                          <span className="shrink-0 rounded-sm bg-neutral-subtle px-1.5 py-0.5 text-xs font-medium tabular-nums text-text-subtle">
                             {c.booths === 1 ? "1 booth" : `${c.booths} booths`}
                           </span>
                         </li>
@@ -98,7 +98,7 @@ export function OrgScreen() {
                       {o.isAdding ? "Adding…" : "Add"}
                     </Button>
                   </div>
-                  {o.addError && <p role="alert" className="text-sm text-data-red">{o.addError}</p>}
+                  {o.addError && <p role="alert" className="text-sm text-danger">{o.addError}</p>}
                 </form>
               </CardContent>
             </Card>
@@ -107,7 +107,7 @@ export function OrgScreen() {
               <CardHeader>
                 <CardTitle>How the model works</CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col gap-3 text-sm text-ink-muted">
+              <CardContent className="flex flex-col gap-3 text-sm text-text-subtle">
                 <p>
                   A person and a booth are linked by an assignment, and a person can hold as many assignments as needed. Booth number is unique
                   within a constituency and is the identifier used everywhere.

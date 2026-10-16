@@ -22,13 +22,13 @@ export function AnnouncementsScreen() {
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Separate from chat · these can require acknowledgement" title="Announcements" actions={newButton} />
 
-      {a.remindError && <p role="alert" className="text-sm text-data-red">{a.remindError}</p>}
+      {a.remindError && <p role="alert" className="text-sm text-danger">{a.remindError}</p>}
 
       {a.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load announcements" message={a.error} action={<Button variant="outline" onClick={a.retry}>Try again</Button>} />
       ) : a.isLoading ? (
         <div aria-busy aria-label="Loading announcements" className="flex max-w-3xl flex-col gap-4">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-44 rounded-card" />)}
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-44 rounded-lg" />)}
         </div>
       ) : a.announcements.length === 0 ? (
         <EmptyState icon={Megaphone} title="No announcements yet" message="Announcements go to booth phones and can ask people to acknowledge them." action={newButton} />

@@ -4,7 +4,7 @@ import { BoothChipPicker } from "@/components/shared/BoothChipPicker";
 import { ConfirmButton } from "@/components/shared/ConfirmButton";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,20 +16,20 @@ function NewMessageSkeleton() {
   return (
     <div aria-busy aria-label="Loading form" className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-20 rounded-pill" />
-        <Skeleton className="h-9 w-full max-w-md rounded-pill" />
+        <Skeleton className="h-4 w-20 rounded-md" />
+        <Skeleton className="h-9 w-full max-w-md rounded-md" />
       </div>
       <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-24 rounded-pill" />
-        <Skeleton className="h-12 rounded-pill" />
+        <Skeleton className="h-4 w-24 rounded-md" />
+        <Skeleton className="h-12 rounded-md" />
       </div>
       <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-24 rounded-pill" />
-        <Skeleton className="h-28 rounded-item" />
+        <Skeleton className="h-4 w-24 rounded-md" />
+        <Skeleton className="h-28 rounded-md" />
       </div>
       <div className="flex justify-end gap-3">
-        <Skeleton className="h-10 w-24 rounded-pill" />
-        <Skeleton className="h-10 w-28 rounded-pill" />
+        <Skeleton className="h-10 w-24 rounded-md" />
+        <Skeleton className="h-10 w-28 rounded-md" />
       </div>
     </div>
   );
@@ -42,8 +42,8 @@ export function NewMessageForm({ m }: Props) {
   if (m.loadError) {
     return (
       <div className="flex flex-col items-start gap-3 py-4">
-        <p className="text-sm font-medium text-ink">Couldn&apos;t load your booths and people</p>
-        <p className="text-sm text-ink-muted">{m.loadError}</p>
+        <p className="text-sm font-medium text-text">Couldn&apos;t load your booths and people</p>
+        <p className="text-sm text-text-subtle">{m.loadError}</p>
         <Button variant="outline" onClick={m.retry}>
           Try again
         </Button>
@@ -51,7 +51,7 @@ export function NewMessageForm({ m }: Props) {
     );
   }
   if (m.isLoading) return <NewMessageSkeleton />;
-  if (m.noTargets) return <p className="py-4 text-sm text-ink-muted">You have no booths or people to message yet.</p>;
+  if (m.noTargets) return <p className="py-4 text-sm text-text-subtle">You have no booths or people to message yet.</p>;
 
   const sendButton = (
     <>
@@ -64,8 +64,8 @@ export function NewMessageForm({ m }: Props) {
     <form className="min-w-0" onSubmit={m.submit} noValidate aria-busy={m.isSending}>
       <fieldset disabled={m.isSending} className="flex min-w-0 flex-col gap-5">
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium text-ink">Send to</span>
-          <PillTabs label="Send to" items={AUDIENCES} value={f.to} onChange={m.setTo} />
+          <span className="text-sm font-medium text-text">Send to</span>
+          <ChoiceGroup label="Send to" items={AUDIENCES} value={f.to} onChange={m.setTo} />
         </div>
 
         {f.to === "person" && (
@@ -122,8 +122,8 @@ export function NewMessageForm({ m }: Props) {
         </div>
 
         <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
-          <p className="text-sm text-ink-muted sm:mr-auto">
-            {m.sendError ? <span role="alert" className="text-data-red">{m.sendError}</span> : m.summary}
+          <p className="text-sm text-text-subtle sm:mr-auto">
+            {m.sendError ? <span role="alert" className="text-danger">{m.sendError}</span> : m.summary}
           </p>
           <Button type="button" variant="ghost" onClick={m.cancel}>
             Cancel

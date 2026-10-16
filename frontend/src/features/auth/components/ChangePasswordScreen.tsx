@@ -37,9 +37,9 @@ export function ChangePasswordScreen() {
           ))}
 
           <p role="status" className="flex min-h-5 items-center gap-2 text-sm">
-            {form.error && <span className="text-data-red">{form.error}</span>}
+            {form.error && <span className="text-danger">{form.error}</span>}
             {form.saved && (
-              <span className="flex items-center gap-2 text-data-green">
+              <span className="flex items-center gap-2 text-success">
                 <CircleCheck size={18} strokeWidth={1.75} /> Password changed
               </span>
             )}

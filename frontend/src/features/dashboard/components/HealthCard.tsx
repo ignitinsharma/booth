@@ -18,7 +18,7 @@ export function HealthCard({ total, uncovered, segments }: Props) {
         {uncovered > 0 && (
           <Link
             href="/booths?filter=Uncovered"
-            className="rounded-item px-2 text-xs text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+            className="rounded-md px-2 text-xs text-text-subtle underline-offset-4 hover:text-text hover:underline"
           >
             {plural(uncovered, "booth")} with nobody assigned
           </Link>

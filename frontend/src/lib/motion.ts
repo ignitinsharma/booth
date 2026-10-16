@@ -1,12 +1,14 @@
 import type { Variants } from "motion/react";
 
+// DESIGN.md §8: functional motion only. Lists and pages appear with one quick fade (no stagger, no slide).
+
 /** Use on a container with initial="hidden" animate="show"; its children use `fadeUp`. */
 export const stagger: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.06 } },
+  show: {},
 };
 
 export const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] } },
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { duration: 0.15, ease: "easeOut" } },
 };

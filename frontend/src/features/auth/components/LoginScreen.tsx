@@ -10,13 +10,13 @@ export function LoginScreen() {
   const form = useLoginForm();
 
   return (
-    <main className="app-backdrop flex min-h-dvh items-center justify-center p-4">
+    <main className="bg-page flex min-h-dvh items-center justify-center p-4">
       <Card className="w-full max-w-sm gap-6 px-6 py-8">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Image src="/icon.svg" alt="" width={56} height={56} className="rounded-item" loading="eager" />
+          <Image src="/icon.svg" alt="" width={56} height={56} className="rounded-md" loading="eager" />
           <div>
-            <h1 className="text-2xl font-medium tracking-tight text-ink">Sign in to BoothOps</h1>
-            <p className="text-sm text-ink-muted">Field operations for your campaign</p>
+            <h1 className="text-2xl font-medium tracking-tight text-text">Sign in to BoothOps</h1>
+            <p className="text-sm text-text-subtle">Field operations for your campaign</p>
           </div>
         </div>
 
@@ -49,7 +49,7 @@ export function LoginScreen() {
             />
           </div>
 
-          <p role="alert" className="min-h-5 text-sm text-data-red">{form.error}</p>
+          <p role="alert" className="min-h-5 text-sm text-danger">{form.error}</p>
 
           <Button type="submit" size="lg" disabled={form.isSubmitting || !form.phone || !form.password}>
             {form.isSubmitting ? "Signing in…" : "Sign in"}

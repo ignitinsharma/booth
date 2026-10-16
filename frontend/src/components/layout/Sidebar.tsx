@@ -1,0 +1,101 @@
+import Link from "next/link";
+import { ChevronsLeft, ChevronsRight } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { BADGE_TEXT, type NavLink } from "@/config/nav";
+import { cn } from "@/lib/utils";
+
+type Props = {
+  campaign?: string;
+  items: NavLink[];
+  adminItems: NavLink[];
+  /** Expanded shows labels (240px); collapsed is a 64px icon rail. */
+  expanded: boolean;
+  onToggle: () => void;
+};
+
+function badgeText(item: NavLink) {
+  return item.count ? `${item.count} ${BADGE_TEXT[item.badge!]}` : "";
+}
+
+function SidebarItem({ item, expanded }: { item: NavLink; expanded: boolean }) {
+  const badge = badgeText(item);
+  const link = (
+    <Link
+      href={item.href}
+      aria-current={item.active ? "page" : undefined}
+      aria-label={expanded ? undefined : badge ? `${item.label}, ${badge}` : item.label}
+      className={cn(
+        "relative flex h-8 items-center gap-3 rounded-md text-sm text-text-subtle transition-colors hover:bg-surface-hover hover:text-text",
+        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+        expanded ? "px-3" : "w-10 justify-center",
+        item.active && "bg-primary-subtle font-medium text-primary-subtle-text hover:bg-primary-subtle hover:text-primary-subtle-text"
+      )}
+    >
+      {item.active && <span className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-primary" aria-hidden />}
+      <item.icon size={18} strokeWidth={1.75} className="shrink-0" />
+      {expanded && <span className="truncate">{item.label}</span>}
+      {expanded && item.count > 0 && (
+        <span title={badge} className="ml-auto rounded-full bg-danger-subtle px-1.5 text-xs leading-5 font-semibold tabular-nums text-danger-subtle-text">
+          {item.count}
+        </span>
+      )}
+      {!expanded && item.count > 0 && <span className="absolute top-1 right-1.5 size-2 rounded-full bg-danger ring-2 ring-surface" aria-hidden />}
+    </Link>
+  );
+  if (expanded) return link;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={link} />
+      <TooltipContent side="right">{badge ? `${item.label} · ${badge}` : item.label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function Group({ title, items, expanded, first }: { title: string; items: NavLink[]; expanded: boolean; first?: boolean }) {
+  return (
+    <div className={cn("flex flex-col gap-0.5", !expanded && "items-center")}>
+      {expanded ? (
+        <p className="px-3 pt-4 pb-1 text-[11px] font-bold tracking-wide text-text-subtlest uppercase">{title}</p>
+      ) : (
+        !first && <span className="my-3 h-px w-6 bg-border" aria-hidden />
+      )}
+      {items.map((item) => <SidebarItem key={item.href} item={item} expanded={expanded} />)}
+    </div>
+  );
+}
+
+/** Labeled Jira-style sidebar (DESIGN.md §7) that collapses to a 64px icon rail. */
+export function Sidebar({ campaign, items, adminItems, expanded, onToggle }: Props) {
+  return (
+    <nav
+      aria-label="Main"
+      className={cn("flex h-full flex-col overflow-hidden transition-[width] duration-200 ease-out", expanded ? "w-60" : "w-16")}
+    >
+      <div className={cn("flex-1 overflow-y-auto py-3", expanded ? "px-3" : "px-2")}>
+        {expanded && campaign && (
+          <div className="mb-1 px-3">
+            <p className="truncate text-sm font-semibold text-text">{campaign}</p>
+            <p className="text-xs text-text-subtlest">Field operations</p>
+          </div>
+        )}
+        <Group title="Campaign" items={items} expanded={expanded} first />
+        {adminItems.length > 0 && <Group title="Admin" items={adminItems} expanded={expanded} />}
+      </div>
+      <div className={cn("border-t border-border p-2", !expanded && "flex justify-center")}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
+          className={cn(
+            "flex h-8 items-center gap-2 rounded-md text-sm text-text-subtle transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-focus",
+            expanded ? "w-full px-3" : "w-10 justify-center"
+          )}
+        >
+          {expanded ? <ChevronsLeft size={18} strokeWidth={1.75} /> : <ChevronsRight size={18} strokeWidth={1.75} />}
+          {expanded && "Collapse"}
+        </button>
+      </div>
+    </nav>
+  );
+}

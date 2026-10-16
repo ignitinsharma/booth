@@ -11,21 +11,21 @@ export function StatTile({ label, value, icon: Icon, href }: Props) {
     <Card
       size="sm"
       className={cn(
-        "flex-row items-center gap-4 px-5 transition-[translate,box-shadow] duration-200",
-        href && "group-hover:-translate-y-0.5 group-hover:shadow-pop"
+        "flex-row items-center gap-4 px-5 transition-colors duration-200",
+        href && " hover:bg-surface-hover"
       )}
     >
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-pill bg-surface-soft text-ink-muted">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-neutral-subtle text-text-subtle">
         <Icon size={20} strokeWidth={1.75} />
       </span>
       <div>
-        <div className="text-2xl font-medium tabular-nums text-ink">{value}</div>
-        <div className="text-xs text-ink-muted">{label}</div>
+        <div className="text-2xl font-medium tabular-nums text-text">{value}</div>
+        <div className="text-xs text-text-subtle">{label}</div>
       </div>
     </Card>
   );
   return href ? (
-    <Link href={href} className="group rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark">
+    <Link href={href} className="group rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
       {body}
     </Link>
   ) : (

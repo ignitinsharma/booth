@@ -5,7 +5,7 @@ import { CloudOff, MapPinOff, Upload, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
-import { PillTabs } from "@/components/ui/pill-tabs";
+import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
@@ -37,7 +37,7 @@ export function BoothListScreen() {
       />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <PillTabs className="lg:shrink-0" label="Filter booths" items={list.filters} value={list.filter} onChange={list.setFilter} />
+        <PageTabs className="lg:shrink-0" label="Filter booths" items={list.filters} value={list.filter} onChange={list.setFilter} />
         <SearchInput value={list.query} onChange={list.setQuery} placeholder="Booth number, village or person" expandFrom="lg" />
       </div>
 
@@ -50,7 +50,7 @@ export function BoothListScreen() {
         />
       ) : list.isLoading ? (
         <div aria-busy aria-label="Loading booths" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-40 rounded-card" />)}
+          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-40 rounded-lg" />)}
         </div>
       ) : list.booths.length === 0 ? (
         <EmptyState
