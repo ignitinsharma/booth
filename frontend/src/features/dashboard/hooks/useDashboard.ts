@@ -1,8 +1,10 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { useMe } from "@/features/auth";
+import { tasksApi } from "@/features/tasks";
 import { plural } from "@/lib/format";
 import { HEALTH, type Health } from "@/lib/health";
+import { PRIORITY } from "@/lib/status";
 import { dashboardApi } from "../api";
 import type { AttentionBooth } from "../types";
 
@@ -24,6 +26,9 @@ export function useDashboard() {
     queryFn: dashboardApi.get,
     refetchInterval: 30_000, // keeps the live activity feed fresh
   });
+  // same query as the Tasks page, so the two share one cache
+  const tasks = useQuery({ queryKey: ["tasks"], queryFn: tasksApi.list, enabled: can("create_task") });
+  const overdue = (tasks.data ?? []).filter((t) => t.overdue);
 
   const ready = data && me;
   return {
@@ -34,7 +39,16 @@ export function useDashboard() {
     subtitle: ready ? `${me.campaign} · ${data.date}` : "",
     canAssignTask: can("create_task"),
     canAssignPeople: can("assign_people"),
-    stats: data && { booths: data.booths, people: data.people, activitiesToday: data.activities_today },
+
+    overview: data
+      ? [
+          { label: "Booths", value: data.booths, href: "/booths" },
+          { label: "People", value: data.people, href: "/people" },
+          { label: "Activities today", value: data.activities_today },
+          { label: "Booths with nobody", value: data.uncovered, href: "/booths?filter=Uncovered", alert: data.uncovered > 0 },
+        ]
+      : [],
+
     health: data && {
       total: data.booths,
       uncovered: data.uncovered,
@@ -45,8 +59,36 @@ export function useDashboard() {
         href: `/booths?filter=${HEALTH[h].label}`,
       })),
     },
-    attention: data?.attention.map((b) => ({ ...b, detail: attentionDetail(b), color: HEALTH[b.status].color })) ?? [],
-    issues: data?.issues,
+
+    attention: (data?.attention ?? []).map((b) => ({
+      id: b.id,
+      key: `B-${b.number}`,
+      title: b.village,
+      detail: attentionDetail(b),
+      score: b.score,
+      health: HEALTH[b.status],
+    })),
+
+    issues: data
+      ? [
+          { label: "Urgent", value: data.issues.urgent, tone: "danger" as const, href: "/issues" },
+          { label: "Open", value: data.issues.open, tone: "warning" as const, href: "/issues?status=open" },
+          { label: "Resolved this week", value: data.issues.resolved, tone: "success" as const, href: "/issues?status=resolved" },
+        ]
+      : [],
+
+    showOverdue: can("create_task"),
+    overdueLoading: tasks.isPending,
+    overdueCount: overdue.length,
+    overdue: overdue.slice(0, 5).map((t) => ({
+      id: t.id,
+      title: t.title,
+      booth: `Booth ${t.booth}`,
+      assignee: t.assignee ?? "Unassigned",
+      due: t.due,
+      priority: PRIORITY[t.priority],
+    })),
+
     feed: data?.feed ?? [],
   };
 }
