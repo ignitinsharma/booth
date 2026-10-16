@@ -13,7 +13,7 @@ type Props = {
   loading: boolean;
   error: string;
   onRetryLoad: () => void;
-  pending: { key: number; body: string; failed: boolean }[];
+  pending: { key: number; body: string; failed: boolean; queued?: boolean }[];
   onRetrySend: (key: number) => void;
   onBack: () => void;
   canSend: boolean;
@@ -109,6 +109,8 @@ export function Conversation(p: Props) {
                         Retry
                       </button>
                     </span>
+                  ) : m.queued ? (
+                    "Waiting for signal"
                   ) : (
                     "Sending…"
                   )

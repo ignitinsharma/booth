@@ -1,7 +1,10 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { messagesApi, useConversation } from "@/features/messages";
+import { fieldActions } from "../api";
+import { useOfflineQueue } from "../offline/useOfflineQueue";
 
 // the field app's unread badge and home tile read these
 const FIELD_UNREAD = ["field-badges", "field-home"];
@@ -21,6 +24,13 @@ export function useFieldInbox() {
 export function useFieldThread() {
   const router = useRouter();
   const id = Number(useParams<{ id: string }>().id);
-  const c = useConversation(Number.isInteger(id) ? id : null, FIELD_UNREAD);
+  const q = useOfflineQueue();
+  const c = useConversation(Number.isInteger(id) ? id : null, FIELD_UNREAD, (threadId, body) => q.sendOrQueue(fieldActions.reply(threadId, body)));
+  // once the queue has sent this conversation's messages, the server's copies replace the "waiting" bubbles
+  const waitingHere = q.items.some((i) => i.path === `/messages/threads/${id}`);
+  const { dropQueued } = c;
+  useEffect(() => {
+    if (!waitingHere) dropQueued();
+  }, [waitingHere, dropQueued]);
   return { ...c, notFound: !Number.isInteger(id) || c.notFound, back: () => router.push("/m/messages") };
 }

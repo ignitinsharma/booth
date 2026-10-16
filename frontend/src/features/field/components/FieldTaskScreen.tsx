@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowLeft, Camera, CircleCheck, CloudOff, Loader2, Play, SearchX, Send, TriangleAlert, X } from "lucide-react";
+import { ArrowLeft, Camera, CircleCheck, CloudOff, Loader2, Play, SearchX, Send, TriangleAlert, WifiOff, X } from "lucide-react";
 import { ConfirmButton } from "@/components/shared/ConfirmButton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { TaskHistory } from "@/features/tasks";
@@ -60,6 +60,11 @@ export function FieldTaskScreen() {
       </Card>
 
       {f.actionError && <p role="alert" className="text-sm text-danger">{f.actionError}</p>}
+      {f.savedOffline && (
+        <p role="status" className="flex items-center gap-2 rounded-md border border-warning bg-warning-subtle px-3 py-2 text-sm text-warning-subtle-text">
+          <WifiOff size={16} strokeWidth={1.75} className="shrink-0" /> {f.savedOffline}
+        </p>
+      )}
 
       {f.isOpen &&
         (f.isPendingTask ? (

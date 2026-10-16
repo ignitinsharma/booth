@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { CloudOff, KeyRound, LogOut } from "lucide-react";
+import { CloudOff, KeyRound, Loader2, LogOut, Send } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Lozenge } from "@/components/ui/lozenge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useFieldMe } from "../hooks/useFieldMe";
@@ -60,6 +61,45 @@ export function FieldMeScreen() {
                     </li>
                   ))}
                 </ol>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <CardTitle>Offline queue</CardTitle>
+              <Lozenge tone={m.queue.tone}>{m.queue.status}</Lozenge>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <p className="text-xs text-text-subtle">
+                Anything recorded without signal is saved on this phone and sent automatically when the network returns.
+              </p>
+              {m.queue.items.length > 0 && (
+                <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+                  {m.queue.items.map((i) => (
+                    <li key={i.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                      <span className="min-w-0 truncate text-text">{i.label}</span>
+                      <span className="shrink-0 text-xs text-text-subtlest">{i.at}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {m.queue.refused.length > 0 && (
+                <div role="alert" className="flex flex-col gap-1.5 rounded-md border border-danger bg-danger-subtle px-3 py-2 text-sm text-danger-subtle-text">
+                  <p className="font-medium">Couldn&apos;t be sent</p>
+                  {m.queue.refused.map((i) => (
+                    <p key={i.id} className="text-xs">
+                      {i.label}: {i.reason}
+                    </p>
+                  ))}
+                  <Button variant="ghost" size="sm" className="self-start" onClick={m.queue.dismissRefused}>Dismiss</Button>
+                </div>
+              )}
+              {m.queue.items.length > 0 && (
+                <Button variant="outline" className="self-start" onClick={m.queue.sendNow} disabled={!m.queue.canSend}>
+                  {m.queue.sending ? <Loader2 className="animate-spin" /> : <Send />}
+                  {m.queue.sending ? "Sending…" : m.queue.offline ? "Waiting for signal" : "Send now"}
+                </Button>
               )}
             </CardContent>
           </Card>

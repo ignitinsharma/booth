@@ -5,14 +5,17 @@ import { ApiError } from "@/lib/api";
 import { messagesApi } from "../api";
 import type { ThreadSummary } from "../types";
 
-type Pending = { key: number; body: string; failed: boolean };
+type Pending = { key: number; body: string; failed: boolean; queued?: boolean };
+
+/** Optional way to send: the field app routes replies through its offline queue (`queued: true` = kept on the phone). */
+type Sender = (threadId: number, body: string) => Promise<{ queued: boolean }>;
 
 /**
  * One open conversation: loads it (polling for new messages), marks it read, and sends replies that show
  * straight away and are confirmed in the background. Shared by the leaders' inbox and the field app.
  * `alsoRefresh` names extra queries that show unread counts (e.g. the field app's badge).
  */
-export function useConversation(threadId: number | null, alsoRefresh: string[] = []) {
+export function useConversation(threadId: number | null, alsoRefresh: string[] = [], sender?: Sender) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<Pending[]>([]);
@@ -33,8 +36,13 @@ export function useConversation(threadId: number | null, alsoRefresh: string[] =
   });
 
   const send = useMutation({
-    mutationFn: ({ body }: Pending) => messagesApi.reply(threadId!, body),
-    onSuccess: async (_, sent) => {
+    mutationFn: async ({ body }: Pending) => (sender ? sender(threadId!, body) : messagesApi.reply(threadId!, body).then(() => ({ queued: false }))),
+    onSuccess: async (res, sent) => {
+      if (res.queued) {
+        // no signal: keep the bubble, marked as waiting, until the queue has sent it
+        setPending((p) => p.map((x) => (x.key === sent.key ? { ...x, queued: true } : x)));
+        return;
+      }
       await queryClient.invalidateQueries({ queryKey: ["message-thread", threadId] });
       setPending((p) => p.filter((x) => x.key !== sent.key));
       queryClient.invalidateQueries({ queryKey: ["message-threads"] });
@@ -62,6 +70,8 @@ export function useConversation(threadId: number | null, alsoRefresh: string[] =
     thread: thread.data,
     pending,
     clearPending: () => setPending([]),
+    /** The offline queue has sent them: the real messages come with the next load. */
+    dropQueued: () => setPending((p) => (p.some((x) => x.queued) ? p.filter((x) => !x.queued) : p)),
     retry: (key: number) => {
       const item = pending.find((x) => x.key === key);
       if (!item) return;

@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, Flag, MapPin, MessageCircle, PenLine } from "lucide-react";
 import { plural } from "@/lib/format";
 import { ANNOUNCE_PRIORITY } from "@/lib/status";
-import { fieldApi } from "../api";
+import { fieldActions, fieldApi } from "../api";
+import { useOfflineQueue } from "../offline/useOfflineQueue";
+import type { FieldHome } from "../types";
 import { useBoothSwitch } from "./useBoothSwitch";
 
 export function useFieldHome() {
@@ -11,9 +13,14 @@ export function useFieldHome() {
   const { data, isPending, error, refetch } = useQuery({ queryKey: ["field-home"], queryFn: () => fieldApi.home() });
   const booth = useBoothSwitch(data?.booths, data?.booth);
 
+  const q = useOfflineQueue();
   const ack = useMutation({
-    mutationFn: fieldApi.ack,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["field-home"] }),
+    mutationFn: (id: number) => q.sendOrQueue(fieldActions.ack(id)),
+    onSuccess: (res, id) => {
+      if (!res.queued) return queryClient.invalidateQueries({ queryKey: ["field-home"] });
+      // saved on the phone: take the card away now, the server hears about it when signal returns
+      queryClient.setQueryData<FieldHome>(["field-home"], (old) => old && { ...old, announcements: old.announcements.filter((a) => a.id !== id) });
+    },
   });
 
   const b = data?.booth;

@@ -3,6 +3,7 @@ export { FieldDailyScreen } from "./components/FieldDailyScreen";
 export { FieldHomeScreen } from "./components/FieldHomeScreen";
 export { FieldMeScreen } from "./components/FieldMeScreen";
 export { FieldMessagesScreen } from "./components/FieldMessagesScreen";
+export { FieldOfflineScreen } from "./components/FieldOfflineScreen";
 export { FieldPasswordScreen } from "./components/FieldPasswordScreen";
 export { FieldReportScreen } from "./components/FieldReportScreen";
 export { FieldShell } from "./components/FieldShell";

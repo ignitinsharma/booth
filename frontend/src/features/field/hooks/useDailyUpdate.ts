@@ -2,7 +2,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
-import { fieldApi } from "../api";
+import { fieldActions, fieldApi } from "../api";
+import { useOfflineQueue } from "../offline/useOfflineQueue";
+import type { FieldHome } from "../types";
 import { useBoothSwitch } from "./useBoothSwitch";
 
 export const PROBLEM_OPTIONS: { value: "no" | "yes"; label: string }[] = [
@@ -39,9 +41,15 @@ export function useDailyUpdate() {
     resetOnLeave.current = null;
   }, []);
 
+  const q = useOfflineQueue();
   const save = useMutation({
-    mutationFn: () => fieldApi.saveDaily({ booth_id: f!.boothId, summary: f!.summary.trim(), households_visited: f!.households, has_problem: f!.problem === "yes" }),
-    onSuccess: () => {
+    mutationFn: () =>
+      q.sendOrQueue(
+        fieldActions.daily({ booth_id: f!.boothId, summary: f!.summary.trim(), households_visited: f!.households, has_problem: f!.problem === "yes" }, b ? `Booth ${b.number}` : "")
+      ),
+    onSuccess: (res) => {
+      // saved on the phone: home already shows today's update as done
+      if (res.queued) queryClient.setQueryData<FieldHome>(["field-home"], (old) => old && { ...old, updated_today: true });
       resetOnLeave.current = () => {
         save.reset();
         setEdits(null);

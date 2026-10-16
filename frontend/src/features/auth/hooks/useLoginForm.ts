@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { authApi, meKey } from "../api";
 import type { Me } from "../types";
+import { clearOfflineData } from "@/lib/offline-cache";
 
 /** Only same-site paths, so ?next= can't send people to another website. */
 function safeNext(next: string | null) {
@@ -29,6 +30,7 @@ export function useLoginForm() {
   const login = useMutation({
     mutationFn: () => authApi.login(phone, password),
     onSuccess: (user) => {
+      clearOfflineData(); // a different person may be signing in on this phone
       queryClient.setQueryData(meKey, user); // the shell renders without another request
       router.replace(home(user, next));
     },

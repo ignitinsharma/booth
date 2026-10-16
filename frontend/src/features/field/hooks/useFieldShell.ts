@@ -27,7 +27,8 @@ export function useFieldShell() {
 
   const booths = [...(me?.booths ?? [])].sort((a, b) => a - b);
   return {
-    ready: isField,
+    // the offline page must show even when the profile can't be loaded
+    ready: isField || pathname === "/m/offline",
     covers: booths.length === 0 ? "" : booths.length === 1 ? `Booth ${booths[0]}` : `Booths ${booths.slice(0, -1).join(", ")} & ${booths.at(-1)}`,
     tabs: TABS.map((t) => ({
       ...t,

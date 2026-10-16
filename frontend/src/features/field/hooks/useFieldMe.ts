@@ -2,9 +2,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLogout } from "@/features/auth";
 import { fieldApi } from "../api";
+import { useOfflineQueue } from "../offline/useOfflineQueue";
+
+const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 export function useFieldMe() {
   const logout = useLogout();
+  const q = useOfflineQueue();
   const { data: m, isPending, error, refetch } = useQuery({ queryKey: ["field-me"], queryFn: fieldApi.me });
   return {
     isLoading: isPending,
@@ -20,6 +24,17 @@ export function useFieldMe() {
         ]
       : [],
     today: m?.today ?? [],
+    queue: {
+      status: q.items.length ? `${q.items.length} waiting` : "Nothing waiting",
+      tone: q.items.length ? ("warning" as const) : ("success" as const),
+      items: q.items.map((i) => ({ id: i.id, label: i.label, at: `Saved ${time(i.at)}` })),
+      refused: q.refused.map((i) => ({ id: i.id, label: i.label, reason: i.reason })),
+      canSend: q.isOnline && q.items.length > 0 && !q.sending,
+      sending: q.sending,
+      offline: !q.isOnline,
+      sendNow: q.sendNow,
+      dismissRefused: q.clearRefused,
+    },
     logout,
   };
 }

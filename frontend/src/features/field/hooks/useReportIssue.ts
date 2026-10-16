@@ -4,7 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "@/hooks/useLocation";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
-import { fieldApi } from "../api";
+import { fieldActions, fieldApi } from "../api";
+import { useOfflineQueue } from "../offline/useOfflineQueue";
 import type { ReportInput } from "../types";
 
 export const URGENCY: { value: ReportInput["priority"]; label: string }[] = [
@@ -18,6 +19,7 @@ export function useReportIssue() {
   const task = Number(useSearchParams().get("task")) || null;
   const { data: o, isPending, error, refetch } = useQuery({ queryKey: ["field-report-options", task], queryFn: () => fieldApi.reportOptions(task) });
   const voice = useVoiceRecorder();
+  const q = useOfflineQueue();
   const location = useLocation();
 
   // null = use the default from the server (the blocking task's booth, else the current booth)
@@ -44,7 +46,7 @@ export function useReportIssue() {
 
   const send = useMutation({
     mutationFn: () =>
-      fieldApi.report({
+      q.sendOrQueue<{ id: number }>(fieldActions.report({
         booth_id: boothId!,
         kind: kindValue,
         text: text.trim(),
@@ -54,7 +56,7 @@ export function useReportIssue() {
         longitude: location.coords?.longitude ?? null,
         photo,
         voice: voice.file,
-      }),
+      }, `Booth ${o?.booths.find((b) => b.id === boothId)?.number ?? ""}`)),
     onSuccess: () => {
       resetOnLeave.current = reset;
       return queryClient.invalidateQueries({ queryKey: ["field-home"] });
@@ -111,7 +113,9 @@ export function useReportIssue() {
       event.preventDefault();
       send.mutate();
     },
-    sentId: send.data?.id ?? null,
+    sentId: send.data && !send.data.queued ? send.data.data.id : null,
+    // no signal: kept on the phone, sent when signal returns (no issue number yet)
+    savedOffline: !!send.data?.queued,
     reportAnother: reset,
   };
 }

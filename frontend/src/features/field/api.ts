@@ -7,16 +7,28 @@ export const fieldApi = {
   home: (booth?: number) => api.get<FieldHome>(`/m/home${booth ? `?booth=${booth}` : ""}`),
   tasks: () => api.get<FieldTasks>("/m/tasks"),
   task: (id: number) => api.get<TaskDetail>(`/m/tasks/${id}`),
-  startTask: (id: number) => api.post<void>(`/m/tasks/${id}/start`),
-  sendUpdate: (id: number, note: string, photo: File | null) => {
+  reportOptions: (task: number | null) => api.get<ReportOptions>(`/m/report-options${task ? `?task=${task}` : ""}`),
+  booths: () => api.get<FieldBooths>("/m/booths"),
+  daily: () => api.get<FieldDaily>("/m/daily"),
+  me: () => api.get<FieldMe>("/m/me"),
+  badges: () => api.get<{ unread: number }>("/m/badges"),
+};
+
+/**
+ * Field actions that also work without signal: each is sent through the offline queue (offline/queue.ts sendOrQueue),
+ * which posts it now or keeps it on the phone. `label` is what the Me page shows while it waits.
+ */
+export const fieldActions = {
+  ack: (id: number) => ({ label: "Announcement marked as read", path: `/m/announcements/${id}/ack` }),
+  startTask: (id: number) => ({ label: `Started task #${id}`, path: `/m/tasks/${id}/start` }),
+  taskUpdate: (id: number, note: string, photo: File | null) => {
     const form = new FormData();
     form.set("note", note);
     if (photo) form.set("photo", photo);
-    return api.post<void>(`/m/tasks/${id}/update`, form);
+    return { label: `Update on task #${id}`, path: `/m/tasks/${id}/update`, form };
   },
-  completeTask: (id: number) => api.post<void>(`/m/tasks/${id}/complete`, { note: "" }),
-  reportOptions: (task: number | null) => api.get<ReportOptions>(`/m/report-options${task ? `?task=${task}` : ""}`),
-  report: (r: ReportInput) => {
+  completeTask: (id: number) => ({ label: `Completed task #${id}`, path: `/m/tasks/${id}/complete`, json: { note: "" } }),
+  report: (r: ReportInput, booth: string) => {
     const form = new FormData();
     form.set("booth_id", String(r.booth_id));
     form.set("kind", r.kind);
@@ -29,12 +41,8 @@ export const fieldApi = {
     }
     if (r.photo) form.set("photo", r.photo);
     if (r.voice) form.set("voice", r.voice);
-    return api.post<{ id: number }>("/m/issues", form);
+    return { label: `Issue report · ${booth}`, path: "/m/issues", form };
   },
-  booths: () => api.get<FieldBooths>("/m/booths"),
-  daily: () => api.get<FieldDaily>("/m/daily"),
-  saveDaily: (body: DailyInput) => api.post<{ created: boolean; booth_number: number }>("/m/daily", body),
-  me: () => api.get<FieldMe>("/m/me"),
-  ack: (id: number) => api.post<void>(`/m/announcements/${id}/ack`),
-  badges: () => api.get<{ unread: number }>("/m/badges"),
+  daily: (body: DailyInput, booth: string) => ({ label: `Daily update · ${booth}`, path: "/m/daily", json: body }),
+  reply: (threadId: number, body: string) => ({ label: "Message", path: `/messages/threads/${threadId}`, json: { body } }),
 };

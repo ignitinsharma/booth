@@ -4,8 +4,10 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { PRIORITY, TASK_STATUS } from "@/lib/status";
-import { fieldApi } from "../api";
+import { fieldActions, fieldApi } from "../api";
+import { useOfflineQueue } from "../offline/useOfflineQueue";
 import type { FieldTasks } from "../types";
+import type { TaskDetail } from "@/features/tasks";
 
 const NORMAL = { label: "Normal", tone: "neutral" as const };
 
@@ -29,17 +31,33 @@ export function useFieldTask() {
 
   // this task, the list and home all show its state
   const refresh = () => Promise.all(["field-task", "field-tasks", "field-home"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
-  const start = useMutation({ mutationFn: () => fieldApi.startTask(id), onSuccess: refresh });
+  const q = useOfflineQueue();
+  // set when an action was kept on the phone because there was no signal
+  const [savedOffline, setSavedOffline] = useState("");
+  const startedLocally = () =>
+    queryClient.setQueryData<TaskDetail>(["field-task", id], (old) => (old && old.state === "pending" ? { ...old, state: "progress", status: old.overdue ? "overdue" : "progress" } : old));
+
+  const start = useMutation({
+    mutationFn: () => q.sendOrQueue(fieldActions.startTask(id)),
+    onSuccess: (res) => {
+      if (!res.queued) return refresh();
+      startedLocally();
+      setSavedOffline("Saved on your phone. Your leader sees it when signal returns.");
+    },
+  });
   const update = useMutation({
-    mutationFn: () => fieldApi.sendUpdate(id, note.trim(), photo),
-    onSuccess: async () => {
-      await refresh();
+    mutationFn: () => q.sendOrQueue(fieldActions.taskUpdate(id, note.trim(), photo)),
+    onSuccess: async (res) => {
+      if (res.queued) {
+        startedLocally();
+        setSavedOffline("Update saved on your phone. It will be sent when signal returns.");
+      } else await refresh();
       setNote("");
       setPhoto(null);
     },
   });
   const complete = useMutation({
-    mutationFn: () => fieldApi.completeTask(id),
+    mutationFn: () => q.sendOrQueue(fieldActions.completeTask(id)),
     onSuccess: () => {
       // show it as completed (and last, like the server sorts it) right away; the real data follows
       queryClient.setQueryData<FieldTasks>(["field-tasks"], (old) => {
@@ -88,7 +106,8 @@ export function useFieldTask() {
     },
     canSend: (note.trim() !== "" || !!photo) && !update.isPending,
     isSending: update.isPending,
-    sent: update.isSuccess,
+    sent: update.isSuccess && !savedOffline,
+    savedOffline,
     sendUpdate: (event: React.FormEvent) => {
       event.preventDefault();
       update.mutate();

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowLeft, Camera, CircleCheck, CloudOff, FileAudio, Loader2, MapPin, MapPinOff, Mic, Send, Square, X } from "lucide-react";
+import { ArrowLeft, Camera, CircleCheck, CloudOff, FileAudio, Loader2, MapPin, MapPinOff, Mic, Send, Square, WifiOff, X } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -34,13 +34,13 @@ export function FieldReportScreen() {
     </Link>
   );
 
-  if (r.sentId) {
+  if (r.sentId || r.savedOffline) {
     return (
       <motion.div variants={fadeUp} initial="hidden" animate="show">
         <EmptyState
-          icon={CircleCheck}
-          title={`Issue #${r.sentId} sent to your leader`}
-          message="They see it straight away. You'll hear back in Messages."
+          icon={r.savedOffline ? WifiOff : CircleCheck}
+          title={r.savedOffline ? "Saved on your phone" : `Issue #${r.sentId} sent to your leader`}
+          message={r.savedOffline ? "There's no signal right now. It will be sent to your leader automatically when signal returns." : "They see it straight away. You'll hear back in Messages."}
           action={
             <div className="flex w-full flex-col gap-2">
               <Button className={BIG} nativeButton={false} render={<Link href="/m" />}>Back to home</Button>
