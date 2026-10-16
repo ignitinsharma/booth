@@ -1,3 +1,4 @@
+export { FieldBoothsScreen } from "./components/FieldBoothsScreen";
 export { FieldHomeScreen } from "./components/FieldHomeScreen";
 export { FieldReportScreen } from "./components/FieldReportScreen";
 export { FieldShell } from "./components/FieldShell";

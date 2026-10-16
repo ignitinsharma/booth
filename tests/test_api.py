@@ -781,3 +781,34 @@ def test_field_report_api(field, leader, db):
         db.delete(db.get(Issue, iid))
     db.commit()
     field.get(f"/api/v1/m/home?booth={b14.id}")
+
+
+def test_field_booths_api(field, leader, db):
+    from datetime import timedelta
+    from app.timeutil import utcnow
+    b14, b15 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15))
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    field.get(f"/api/v1/m/home?booth={b14.id}")
+
+    def counts(booth):
+        mine = list(db.scalars(select(Task).where(Task.booth_id == booth.id, Task.assignee_id == harpreet.id)))
+        recent = [t for t in mine if t.status != "done" or (t.completed_at and t.completed_at >= utcnow() - timedelta(days=1))]
+        return sum(t.status == "done" for t in recent), len(recent)
+
+    r = field.get("/api/v1/m/booths").json()
+    assert r["booth"]["number"] == 14 and [b["number"] for b in r["booths"]] == [14, 15]
+    for b, booth in zip(r["booths"], (b14, b15)):
+        assert (b["done"], b["total"]) == counts(booth)
+        assert b["village"] == booth.village and b["electors"] == (booth.electors or 0)
+
+    old = Task(booth_id=b15.id, assignee_id=harpreet.id, title="Old done", status="done",
+               completed_at=utcnow() - timedelta(days=3))
+    new = Task(booth_id=b15.id, assignee_id=harpreet.id, title="Open one")
+    db.add_all([old, new])
+    db.commit()
+    b = next(x for x in field.get("/api/v1/m/booths").json()["booths"] if x["number"] == 15)
+    assert (b["done"], b["total"]) == counts(b15)  # the open task counts, the 3-day-old one doesn't
+    assert leader.get("/api/v1/m/booths").status_code == 403
+    db.delete(old)
+    db.delete(new)
+    db.commit()

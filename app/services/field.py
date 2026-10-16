@@ -1,7 +1,7 @@
 """The field person's app (/m): the current booth, their tasks, pending announcements and streak.
 Shared by the Jinja field app (routers/worker.py) and the JSON API."""
 from fastapi import HTTPException, Request
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..models import (Acknowledgement, Announcement, Assignment, Booth, DailyUpdate, Issue, IssueKind, IssueStatus,
@@ -147,3 +147,13 @@ def report_issue(db: Session, user: User, *, booth_id: int, kind: str, text: str
     audit.log(db, user, f"Issue #{issue.id} reported" + (f" (blocking task #{blocking.id})" if blocking else ""),
               booth=booth, kind="issue")
     return issue
+
+
+def booths_progress(db: Session, user: User) -> dict[int, tuple[int, int]]:
+    """Per booth: (done, total) of my tasks there, counting open ones and those finished in the last day."""
+    ids = [b.id for b in user.booths]
+    return {bid: (int(done or 0), int(total)) for bid, done, total in db.execute(
+        select(Task.booth_id, func.sum(case((Task.status == TaskStatus.done, 1), else_=0)), func.count())
+        .where(Task.booth_id.in_(ids), Task.assignee_id == user.id,
+               or_(Task.status != TaskStatus.done, Task.completed_at >= utcnow() - timedelta(days=1)))
+        .group_by(Task.booth_id))}

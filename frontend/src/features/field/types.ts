@@ -45,3 +45,9 @@ export type ReportInput = {
   photo: File | null;
   voice: File | null;
 };
+
+/** GET /api/v1/m/booths */
+export type FieldBooths = {
+  booth: FieldBooth | null;
+  booths: (FieldBooth & { electors: number; polling_location: string; done: number; total: number })[];
+};

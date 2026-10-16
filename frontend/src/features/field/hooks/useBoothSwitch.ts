@@ -4,7 +4,7 @@ import { fieldApi } from "../api";
 import type { FieldBooth } from "../types";
 
 // every query that depends on the current booth; switching on one page refreshes them all
-const BOOTH_QUERIES = ["field-home", "field-tasks"];
+const BOOTH_QUERIES = ["field-home", "field-tasks", "field-booths", "field-report-options"];
 
 /** The booth pills shown on field pages when someone covers more than one booth. */
 export function useBoothSwitch(booths: FieldBooth[] | undefined, current: FieldBooth | null | undefined) {
@@ -24,6 +24,6 @@ export function useBoothSwitch(booths: FieldBooth[] | undefined, current: FieldB
     value: change.isPending ? String(change.variables) : current ? String(current.id) : "",
     isSwitching: change.isPending,
     error: change.error?.message ?? "",
-    switchTo: (v: string) => change.mutate(Number(v)),
+    switchTo: (v: string, then?: () => void) => change.mutate(Number(v), { onSuccess: then }),
   };
 }

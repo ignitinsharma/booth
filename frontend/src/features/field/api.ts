@@ -1,6 +1,6 @@
 import type { TaskDetail } from "@/features/tasks";
 import { api } from "@/lib/api";
-import type { FieldHome, FieldTasks, ReportInput, ReportOptions } from "./types";
+import type { FieldBooths, FieldHome, FieldTasks, ReportInput, ReportOptions } from "./types";
 
 export const fieldApi = {
   /** Passing a booth makes it the current booth (kept in the session, shared with the old /m app). */
@@ -31,6 +31,7 @@ export const fieldApi = {
     if (r.voice) form.set("voice", r.voice);
     return api.post<{ id: number }>("/m/issues", form);
   },
+  booths: () => api.get<FieldBooths>("/m/booths"),
   ack: (id: number) => api.post<void>(`/m/announcements/${id}/ack`),
   badges: () => api.get<{ unread: number }>("/m/badges"),
 };

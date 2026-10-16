@@ -701,6 +701,21 @@ class FieldReportOptionsOut(BaseModel):
     kinds: list[dict[str, str]]            # [{"value", "label"}]
 
 
+class FieldBoothProgressOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    electors: int
+    polling_location: str
+    done: int   # my tasks done here (open ones and those finished in the last day)
+    total: int
+
+
+class FieldBoothsOut(BaseModel):
+    booth: FieldBoothOut | None  # the current booth
+    booths: list[FieldBoothProgressOut]
+
+
 class FieldBadgesOut(BaseModel):
     unread: int
 
@@ -1439,3 +1454,13 @@ async def field_report(booth_id: int = Form(...), kind: str = Form("problem"), t
         raise HTTPException(400, str(e))
     db.commit()
     return CreatedOut(id=issue.id)
+
+
+@router.get("/m/booths", response_model=FieldBoothsOut)
+def field_booths(request: Request, user: User = Depends(field_required), db: Session = Depends(get_db)):
+    b = field_service.current_booth(request, user)
+    progress = field_service.booths_progress(db, user)
+    return FieldBoothsOut(booth=_field_booth(b) if b else None, booths=[
+        FieldBoothProgressOut(id=x.id, number=x.number, village=x.village, electors=x.electors or 0,
+                              polling_location=x.polling_location or "", done=progress.get(x.id, (0, 0))[0],
+                              total=progress.get(x.id, (0, 0))[1]) for x in user.booths])

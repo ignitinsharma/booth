@@ -1,6 +1,6 @@
 """The field person's phone app. Everything is scoped to the booth currently selected."""
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
@@ -9,8 +9,8 @@ from ..security import field_required
 from ..services import audit, messaging, uploads
 from ..timeutil import day_start_utc, local_today, timedelta, utcnow
 from ..web import flash, redirect, render, to_int
-from ..services.field import (ReportError, acknowledge, complete_task, current_booth, home_summary, my_task, my_tasks,
-                              own_booth, report_issue, send_update, start_task)
+from ..services.field import (ReportError, acknowledge, booths_progress, complete_task, current_booth, home_summary,
+                              my_task, my_tasks, own_booth, report_issue, send_update, start_task)
 
 router = APIRouter(prefix="/m")
 
@@ -98,14 +98,8 @@ async def report_submit(request: Request, booth_id: int = Form(...), kind: str =
 @router.get("/booths")
 def booths(request: Request, user: User = Depends(field_required), db: Session = Depends(get_db)):
     b = current_booth(request, user)
-    ids = [x.id for x in user.booths]
-    today = local_today()
-    progress = {bid: (int(done or 0), int(total)) for bid, done, total in db.execute(
-        select(Task.booth_id, func.sum(case((Task.status == TaskStatus.done, 1), else_=0)), func.count())
-        .where(Task.booth_id.in_(ids), Task.assignee_id == user.id,
-               or_(Task.status != TaskStatus.done, Task.completed_at >= utcnow() - timedelta(days=1)))
-        .group_by(Task.booth_id))}
-    return render(request, "worker/booths.html", ctx(request, user, db, b, "home", progress=progress, today=today))
+    return render(request, "worker/booths.html", ctx(request, user, db, b, "home", progress=booths_progress(db, user),
+                                                     today=local_today()))
 
 
 @router.get("/daily")
