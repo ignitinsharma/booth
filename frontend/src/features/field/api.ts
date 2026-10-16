@@ -1,6 +1,6 @@
 import type { TaskDetail } from "@/features/tasks";
 import { api } from "@/lib/api";
-import type { FieldBooths, FieldHome, FieldTasks, ReportInput, ReportOptions } from "./types";
+import type { DailyInput, FieldBooths, FieldDaily, FieldHome, FieldTasks, ReportInput, ReportOptions } from "./types";
 
 export const fieldApi = {
   /** Passing a booth makes it the current booth (kept in the session, shared with the old /m app). */
@@ -32,6 +32,8 @@ export const fieldApi = {
     return api.post<{ id: number }>("/m/issues", form);
   },
   booths: () => api.get<FieldBooths>("/m/booths"),
+  daily: () => api.get<FieldDaily>("/m/daily"),
+  saveDaily: (body: DailyInput) => api.post<{ created: boolean; booth_number: number }>("/m/daily", body),
   ack: (id: number) => api.post<void>(`/m/announcements/${id}/ack`),
   badges: () => api.get<{ unread: number }>("/m/badges"),
 };

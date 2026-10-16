@@ -716,6 +716,33 @@ class FieldBoothsOut(BaseModel):
     booths: list[FieldBoothProgressOut]
 
 
+class FieldDailyExistingOut(BaseModel):
+    summary: str
+    households_visited: int
+    has_problem: bool
+
+
+class FieldDailyOut(BaseModel):
+    date: str                                # "Friday, 16 October"
+    booths: list[FieldBoothOut]
+    booth: FieldBoothOut | None
+    done_today: int                          # my tasks completed here in the last 24h
+    remaining: int                           # my booths without an update today
+    existing: FieldDailyExistingOut | None   # today's update for this booth, if already sent
+
+
+class FieldDailyIn(BaseModel):
+    booth_id: int
+    summary: str = ""
+    households_visited: int = 0
+    has_problem: bool = False
+
+
+class FieldDailySavedOut(BaseModel):
+    created: bool
+    booth_number: int
+
+
 class FieldBadgesOut(BaseModel):
     unread: int
 
@@ -1464,3 +1491,24 @@ def field_booths(request: Request, user: User = Depends(field_required), db: Ses
         FieldBoothProgressOut(id=x.id, number=x.number, village=x.village, electors=x.electors or 0,
                               polling_location=x.polling_location or "", done=progress.get(x.id, (0, 0))[0],
                               total=progress.get(x.id, (0, 0))[1]) for x in user.booths])
+
+
+@router.get("/m/daily", response_model=FieldDailyOut)
+def field_daily(request: Request, booth: int | None = None, user: User = Depends(field_required),
+                db: Session = Depends(get_db)):
+    b = field_service.current_booth(request, user, booth)
+    d = field_service.daily_summary(db, user, b)
+    e = d["existing"]
+    return FieldDailyOut(
+        date=long_date(), booths=[_field_booth(x) for x in user.booths], booth=_field_booth(b) if b else None,
+        done_today=d["done_today"] or 0, remaining=d["remaining"],
+        existing=FieldDailyExistingOut(summary=e.summary, households_visited=e.households_visited,
+                                       has_problem=e.has_problem) if e else None)
+
+
+@router.post("/m/daily", response_model=FieldDailySavedOut)
+def field_daily_save(body: FieldDailyIn, user: User = Depends(field_required), db: Session = Depends(get_db)):
+    booth = field_service.own_booth(user, body.booth_id)
+    created = field_service.save_daily(db, user, booth, body.summary, body.households_visited, body.has_problem)
+    db.commit()
+    return FieldDailySavedOut(created=created, booth_number=booth.number)

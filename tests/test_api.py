@@ -812,3 +812,38 @@ def test_field_booths_api(field, leader, db):
     db.delete(old)
     db.delete(new)
     db.commit()
+
+
+def test_field_daily_api(field, leader, db):
+    from app.models import AuditLog, DailyUpdate
+    from app.timeutil import local_today
+    b14, b15, b20 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15, 20))
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    # start from a clean "today" for this test
+    for u in db.scalars(select(DailyUpdate).where(DailyUpdate.user_id == harpreet.id, DailyUpdate.date == local_today())):
+        db.delete(u)
+    db.commit()
+    fc = field.get("/api/v1/csrf").json()["token"]
+    post = lambda body: field.post("/api/v1/m/daily", json=body, headers={"X-CSRF-Token": fc})  # noqa: E731
+
+    d = field.get(f"/api/v1/m/daily?booth={b14.id}").json()
+    assert d["booth"]["number"] == 14 and d["existing"] is None and d["remaining"] == 2 and d["done_today"] >= 0
+    audits = lambda: db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action.like("Daily update%")))  # noqa: E731
+    before = audits()
+    r = post({"booth_id": b14.id, "summary": " Visited the east lane ", "households_visited": 12}).json()
+    assert r == {"created": True, "booth_number": 14}
+    d = field.get("/api/v1/m/daily").json()
+    assert d["existing"] == {"summary": "Visited the east lane", "households_visited": 12, "has_problem": False}
+    assert d["remaining"] == 1 and field.get("/api/v1/m/home").json()["updated_today"] is True
+
+    r = post({"booth_id": b14.id, "summary": "Edited", "households_visited": -5, "has_problem": True}).json()
+    assert r["created"] is False
+    assert field.get("/api/v1/m/daily").json()["existing"] == {"summary": "Edited", "households_visited": 0, "has_problem": True}
+    assert db.scalar(select(func.count()).select_from(DailyUpdate).where(
+        DailyUpdate.user_id == harpreet.id, DailyUpdate.booth_id == b14.id, DailyUpdate.date == local_today())) == 1
+    assert audits() == before + 1  # only the first submit is audited
+
+    assert field.get(f"/api/v1/m/daily?booth={b15.id}").json()["existing"] is None
+    assert post({"booth_id": b20.id, "summary": "x"}).status_code == 403
+    assert leader.get("/api/v1/m/daily").status_code == 403
+    field.get(f"/api/v1/m/home?booth={b14.id}")

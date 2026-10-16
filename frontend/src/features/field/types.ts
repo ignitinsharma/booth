@@ -51,3 +51,14 @@ export type FieldBooths = {
   booth: FieldBooth | null;
   booths: (FieldBooth & { electors: number; polling_location: string; done: number; total: number })[];
 };
+
+/** GET /api/v1/m/daily */
+export type FieldDaily = {
+  date: string;
+  booths: FieldBooth[];
+  booth: FieldBooth | null;
+  done_today: number;
+  remaining: number;
+  existing: { summary: string; households_visited: number; has_problem: boolean } | null;
+};
+export type DailyInput = { booth_id: number; summary: string; households_visited: number; has_problem: boolean };

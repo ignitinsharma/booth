@@ -1,16 +1,17 @@
 """The field person's phone app. Everything is scoped to the booth currently selected."""
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
-from ..models import AuditLog, Booth, DailyUpdate, Issue, Message, Task, TaskStatus, User
+from ..models import AuditLog, Booth, Issue, Message, Task, TaskStatus, User
 from ..security import field_required
-from ..services import audit, messaging, uploads
-from ..timeutil import day_start_utc, local_today, timedelta, utcnow
+from ..services import messaging, uploads
+from ..timeutil import day_start_utc, local_today
 from ..web import flash, redirect, render, to_int
-from ..services.field import (ReportError, acknowledge, booths_progress, complete_task, current_booth, home_summary,
-                              my_task, my_tasks, own_booth, report_issue, send_update, start_task)
+from ..services.field import (ReportError, acknowledge, booths_progress, complete_task, current_booth, daily_summary,
+                              home_summary, my_task, my_tasks, own_booth, report_issue, save_daily, send_update,
+                              start_task)
 
 router = APIRouter(prefix="/m")
 
@@ -106,43 +107,18 @@ def booths(request: Request, user: User = Depends(field_required), db: Session =
 def daily_form(request: Request, booth: int | None = None, user: User = Depends(field_required),
                db: Session = Depends(get_db)):
     b = current_booth(request, user, booth)
-    existing = done_today = None
-    remaining = 0
-    if b:
-        existing = db.scalar(select(DailyUpdate).where(DailyUpdate.booth_id == b.id, DailyUpdate.user_id == user.id,
-                                                       DailyUpdate.date == local_today()))
-        done_today = db.scalar(select(func.count()).select_from(Task).where(
-            Task.booth_id == b.id, Task.assignee_id == user.id, Task.status == TaskStatus.done,
-            Task.completed_at >= utcnow() - timedelta(hours=24))) or 0
-        submitted = set(db.scalars(select(DailyUpdate.booth_id).where(
-            DailyUpdate.user_id == user.id, DailyUpdate.date == local_today())))
-        remaining = sum(1 for x in user.booths if x.id not in submitted)
-    return render(request, "worker/daily.html", ctx(request, user, db, b, "home", existing=existing,
-                                                    done_today=done_today, remaining=remaining))
+    return render(request, "worker/daily.html", ctx(request, user, db, b, "home", **daily_summary(db, user, b)))
 
 
 @router.post("/daily")
 def daily_submit(request: Request, booth_id: int = Form(...), summary: str = Form(""),
                  households_visited: str = Form("0"), has_problem: str = Form("no"),
                  user: User = Depends(field_required), db: Session = Depends(get_db)):
-    booth = next((b for b in user.booths if b.id == booth_id), None)
-    if not booth:
-        raise HTTPException(403, "You are not assigned to that booth")
-    today = local_today()
-    upd = db.scalar(select(DailyUpdate).where(DailyUpdate.booth_id == booth.id, DailyUpdate.user_id == user.id,
-                                              DailyUpdate.date == today))
-    is_new = upd is None
-    if is_new:
-        upd = DailyUpdate(booth_id=booth.id, user_id=user.id, date=today)
-        db.add(upd)
-    upd.summary = summary.strip()
-    upd.households_visited = max(0, to_int(households_visited, 0))
-    upd.has_problem = has_problem == "yes"
-    if is_new:
-        audit.log(db, user, f"Daily update submitted for Booth {booth.number}", booth=booth, kind="update")
+    booth = own_booth(user, booth_id)
+    is_new = save_daily(db, user, booth, summary, to_int(households_visited, 0), has_problem == "yes")
     db.commit()
     flash(request, f"Update {'submitted' if is_new else 'saved'} for Booth {booth.number}")
-    if upd.has_problem:
+    if has_problem == "yes":
         return redirect("/m/report")
     return redirect("/m")
 

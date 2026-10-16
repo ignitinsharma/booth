@@ -157,3 +157,36 @@ def booths_progress(db: Session, user: User) -> dict[int, tuple[int, int]]:
         .where(Task.booth_id.in_(ids), Task.assignee_id == user.id,
                or_(Task.status != TaskStatus.done, Task.completed_at >= utcnow() - timedelta(days=1)))
         .group_by(Task.booth_id))}
+
+
+def daily_summary(db: Session, user: User, b: Booth | None) -> dict:
+    """Today's update for the booth (if any), my tasks done in the last 24h, and booths still to update today."""
+    if not b:
+        return {"existing": None, "done_today": None, "remaining": 0}
+    today = local_today()
+    existing = db.scalar(select(DailyUpdate).where(DailyUpdate.booth_id == b.id, DailyUpdate.user_id == user.id,
+                                                   DailyUpdate.date == today))
+    done_today = db.scalar(select(func.count()).select_from(Task).where(
+        Task.booth_id == b.id, Task.assignee_id == user.id, Task.status == TaskStatus.done,
+        Task.completed_at >= utcnow() - timedelta(hours=24))) or 0
+    submitted = set(db.scalars(select(DailyUpdate.booth_id).where(
+        DailyUpdate.user_id == user.id, DailyUpdate.date == today)))
+    return {"existing": existing, "done_today": done_today,
+            "remaining": sum(1 for x in user.booths if x.id not in submitted)}
+
+
+def save_daily(db: Session, user: User, booth: Booth, summary: str, households: int, has_problem: bool) -> bool:
+    """Create or update today's update for the booth; True if it is new (only then is it audited)."""
+    today = local_today()
+    upd = db.scalar(select(DailyUpdate).where(DailyUpdate.booth_id == booth.id, DailyUpdate.user_id == user.id,
+                                              DailyUpdate.date == today))
+    is_new = upd is None
+    if is_new:
+        upd = DailyUpdate(booth_id=booth.id, user_id=user.id, date=today)
+        db.add(upd)
+    upd.summary = summary.strip()
+    upd.households_visited = max(0, households)
+    upd.has_problem = has_problem
+    if is_new:
+        audit.log(db, user, f"Daily update submitted for Booth {booth.number}", booth=booth, kind="update")
+    return is_new

@@ -4,7 +4,7 @@ import { fieldApi } from "../api";
 import type { FieldBooth } from "../types";
 
 // every query that depends on the current booth; switching on one page refreshes them all
-const BOOTH_QUERIES = ["field-home", "field-tasks", "field-booths", "field-report-options"];
+const BOOTH_QUERIES = ["field-home", "field-tasks", "field-booths", "field-report-options", "field-daily"];
 
 /** The booth pills shown on field pages when someone covers more than one booth. */
 export function useBoothSwitch(booths: FieldBooth[] | undefined, current: FieldBooth | null | undefined) {

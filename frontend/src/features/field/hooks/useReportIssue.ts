@@ -1,7 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "@/hooks/useLocation";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { fieldApi } from "../api";
@@ -34,6 +34,14 @@ export function useReportIssue() {
   const boothId = booth ?? o?.booth?.id ?? o?.booths[0]?.id ?? null;
   const kindValue = kind ?? (o?.blocking ? "task_problem" : "problem");
 
+  // Next keeps visited pages alive (Activity): after a report is sent, leaving the page clears it,
+  // so coming back shows a fresh form instead of the old "sent" message (an unsent draft is kept)
+  const resetOnLeave = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => () => {
+    resetOnLeave.current?.();
+    resetOnLeave.current = null;
+  }, []);
+
   const send = useMutation({
     mutationFn: () =>
       fieldApi.report({
@@ -47,9 +55,22 @@ export function useReportIssue() {
         photo,
         voice: voice.file,
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["field-home"] }),
+    onSuccess: () => {
+      resetOnLeave.current = reset;
+      return queryClient.invalidateQueries({ queryKey: ["field-home"] });
+    },
   });
   const touched = () => send.isError && send.reset();
+  function reset() {
+    send.reset();
+    setText("");
+    setPhoto(null);
+    voice.clear();
+    location.clear();
+    setPriority("normal");
+    setKind(null);
+    setBooth(null);
+  }
 
   return {
     isLoading: isPending,
@@ -91,14 +112,6 @@ export function useReportIssue() {
       send.mutate();
     },
     sentId: send.data?.id ?? null,
-    reportAnother: () => {
-      send.reset();
-      setText("");
-      setPhoto(null);
-      voice.clear();
-      location.clear();
-      setPriority("normal");
-      setKind(null);
-    },
+    reportAnother: reset,
   };
 }
