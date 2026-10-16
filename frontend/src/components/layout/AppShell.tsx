@@ -2,11 +2,13 @@ type Props = {
   topbar: React.ReactNode;
   sidebar: React.ReactNode;
   bottomNav: React.ReactNode;
+  /** Phone-only overlay (the sidebar drawer); portals itself. */
+  mobileNav?: React.ReactNode;
   children: React.ReactNode;
 };
 
 /** Jira-style frame (DESIGN.md §3): white top bar, labeled sidebar (desktop) or bottom bar (phone), grey page. */
-export function AppShell({ topbar, sidebar, bottomNav, children }: Props) {
+export function AppShell({ topbar, sidebar, bottomNav, mobileNav, children }: Props) {
   return (
     <div className="flex min-h-dvh flex-col bg-page">
       <div className="sticky top-0 z-40">{topbar}</div>
@@ -17,6 +19,7 @@ export function AppShell({ topbar, sidebar, bottomNav, children }: Props) {
         </main>
       </div>
       <div className="md:hidden">{bottomNav}</div>
+      {mobileNav}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 // flex-grow (not width) is animated so the whole 500ms is visible movement. Needs a flex-row parent.
 const EXPAND = {
   sm: "sm:w-auto sm:grow-0 sm:basis-64 sm:focus-within:grow sm:has-[input:not(:placeholder-shown)]:grow",
+  md: "md:w-auto md:grow-0 md:basis-64 md:focus-within:grow md:has-[input:not(:placeholder-shown)]:grow",
   lg: "lg:w-auto lg:grow-0 lg:basis-64 lg:focus-within:grow lg:has-[input:not(:placeholder-shown)]:grow",
 };
 

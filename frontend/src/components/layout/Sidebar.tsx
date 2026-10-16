@@ -10,18 +10,23 @@ type Props = {
   adminItems: NavLink[];
   /** Expanded shows labels (240px); collapsed is a 64px icon rail. */
   expanded: boolean;
-  onToggle: () => void;
+  /** Omit inside a drawer: no collapse control is shown. */
+  onToggle?: () => void;
+  /** Called when a nav link is clicked (the drawer uses it to close). */
+  onNavigate?: () => void;
+  className?: string;
 };
 
 function badgeText(item: NavLink) {
   return item.count ? `${item.count} ${BADGE_TEXT[item.badge!]}` : "";
 }
 
-function SidebarItem({ item, expanded }: { item: NavLink; expanded: boolean }) {
+function SidebarItem({ item, expanded, onNavigate }: { item: NavLink; expanded: boolean; onNavigate?: () => void }) {
   const badge = badgeText(item);
   const link = (
     <Link
       href={item.href}
+      onClick={onNavigate}
       aria-current={item.active ? "page" : undefined}
       aria-label={expanded ? undefined : badge ? `${item.label}, ${badge}` : item.label}
       className={cn(
@@ -51,7 +56,7 @@ function SidebarItem({ item, expanded }: { item: NavLink; expanded: boolean }) {
   );
 }
 
-function Group({ title, items, expanded, first }: { title: string; items: NavLink[]; expanded: boolean; first?: boolean }) {
+function Group({ title, items, expanded, first, onNavigate }: { title: string; items: NavLink[]; expanded: boolean; first?: boolean; onNavigate?: () => void }) {
   return (
     <div className={cn("flex flex-col gap-0.5", !expanded && "items-center")}>
       {expanded ? (
@@ -59,17 +64,17 @@ function Group({ title, items, expanded, first }: { title: string; items: NavLin
       ) : (
         !first && <span className="my-3 h-px w-6 bg-border" aria-hidden />
       )}
-      {items.map((item) => <SidebarItem key={item.href} item={item} expanded={expanded} />)}
+      {items.map((item) => <SidebarItem key={item.href} item={item} expanded={expanded} onNavigate={onNavigate} />)}
     </div>
   );
 }
 
 /** Labeled Jira-style sidebar (DESIGN.md §7) that collapses to a 64px icon rail. */
-export function Sidebar({ campaign, items, adminItems, expanded, onToggle }: Props) {
+export function Sidebar({ campaign, items, adminItems, expanded, onToggle, onNavigate, className }: Props) {
   return (
     <nav
       aria-label="Main"
-      className={cn("flex h-full flex-col overflow-hidden transition-[width] duration-200 ease-out", expanded ? "w-60" : "w-16")}
+      className={cn("flex h-full flex-col overflow-hidden transition-[width] duration-200 ease-out", expanded ? "w-60" : "w-16", className)}
     >
       <div className={cn("flex-1 overflow-y-auto py-3", expanded ? "px-3" : "px-2")}>
         {expanded && campaign && (
@@ -78,24 +83,26 @@ export function Sidebar({ campaign, items, adminItems, expanded, onToggle }: Pro
             <p className="text-xs text-text-subtlest">Field operations</p>
           </div>
         )}
-        <Group title="Campaign" items={items} expanded={expanded} first />
-        {adminItems.length > 0 && <Group title="Admin" items={adminItems} expanded={expanded} />}
+        <Group title="Campaign" items={items} expanded={expanded} first onNavigate={onNavigate} />
+        {adminItems.length > 0 && <Group title="Admin" items={adminItems} expanded={expanded} onNavigate={onNavigate} />}
       </div>
-      <div className={cn("border-t border-border p-2", !expanded && "flex justify-center")}>
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={expanded}
-          aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
-          className={cn(
-            "flex h-8 items-center gap-2 rounded-md text-sm text-text-subtle transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-focus",
-            expanded ? "w-full px-3" : "w-10 justify-center"
-          )}
-        >
-          {expanded ? <ChevronsLeft size={18} strokeWidth={1.75} /> : <ChevronsRight size={18} strokeWidth={1.75} />}
-          {expanded && "Collapse"}
-        </button>
-      </div>
+      {onToggle && (
+        <div className={cn("border-t border-border p-2", !expanded && "flex justify-center")}>
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={expanded}
+            aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
+            className={cn(
+              "flex h-8 items-center gap-2 rounded-md text-sm text-text-subtle transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-focus",
+              expanded ? "w-full px-3" : "w-10 justify-center"
+            )}
+          >
+            {expanded ? <ChevronsLeft size={18} strokeWidth={1.75} /> : <ChevronsRight size={18} strokeWidth={1.75} />}
+            {expanded && "Collapse"}
+          </button>
+        </div>
+      )}
     </nav>
   );
 }

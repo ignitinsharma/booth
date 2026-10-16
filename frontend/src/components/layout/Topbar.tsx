@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, ChevronDown, KeyRound, LogOut, Mail, Plus, type LucideIcon } from "lucide-react";
+import { Bell, ChevronDown, KeyRound, LogOut, Mail, PanelLeft, Plus, type LucideIcon } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,12 +20,15 @@ type Props = {
   /** "Create" menu entries the user is allowed to use. */
   createItems: { href: string; label: string; icon: LucideIcon }[];
   onLogout: () => void;
+  /** Toggles the sidebar (collapse/expand on desktop, opens the drawer on phones). */
+  onToggleNav?: () => void;
 };
 
 /** White 56px Jira-style top bar (DESIGN.md §7): logo, Create, search, notifications, user menu. */
-export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout }: Props) {
+export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout, onToggleNav }: Props) {
   return (
     <header className="flex h-14 items-center gap-2 border-b border-border bg-surface px-3 md:gap-3 md:px-4">
+      <IconButton icon={PanelLeft} label="Toggle sidebar" onClick={onToggleNav} />
       <Link href="/dashboard" className="flex shrink-0 items-center gap-2 rounded-md p-1 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus">
         <Image src="/icon.svg" alt="" width={28} height={28} className="rounded-md" loading="eager" />
         <span className="text-base font-semibold text-text">BoothOps</span>
@@ -46,8 +49,8 @@ export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout
         </DropdownMenu>
       )}
 
-      <div className="ml-auto flex min-w-0 items-center gap-1">
-        <SearchInput action="/search" placeholder="Search" expandFrom="lg" className="mr-1 hidden md:flex lg:basis-56" />
+      <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1">
+        <SearchInput action="/search" placeholder="Search" expandFrom="md" className="mr-1 hidden md:flex" />
         <IconButton href="/messages" icon={Mail} label="Messages" dot={unreadMessages} className="hidden md:inline-flex" />
         <IconButton href="/issues" icon={Bell} label="Open issues" dot={openIssues} />
         {!user ? (

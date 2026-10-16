@@ -1,16 +1,26 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { LogOut, Smartphone } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useShell } from "../hooks/useShell";
 
 export function StaffShell({ children }: { children: React.ReactNode }) {
   const shell = useShell();
+  const [navOpen, setNavOpen] = useState(false);
+  const closeNav = () => setNavOpen(false);
+
+  // Desktop: collapse/expand the sidebar. Phone: slide the drawer in.
+  const toggleNav = () => {
+    if (window.matchMedia("(min-width: 48rem)").matches) shell.toggleSidebar();
+    else setNavOpen(true);
+  };
 
   // The frame and page always render (pages show their own loading states), so navigation stays instant.
   if (shell.me && !shell.isStaff) {
@@ -45,6 +55,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
           openIssues={shell.openIssues}
           createItems={shell.createItems}
           onLogout={shell.logout}
+          onToggleNav={toggleNav}
         />
       }
       sidebar={
@@ -57,6 +68,21 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
         />
       }
       bottomNav={<BottomNav items={shell.bottomItems} moreItems={shell.bottomMoreItems} />}
+      mobileNav={
+        <Sheet open={navOpen} onOpenChange={setNavOpen}>
+          <SheetContent side="left" className="gap-0 p-0">
+            <SheetTitle className="sr-only">Navigation</SheetTitle>
+            <Sidebar
+              campaign={shell.user?.campaign}
+              items={shell.railItems}
+              adminItems={shell.railAdminItems}
+              expanded
+              onNavigate={closeNav}
+              className="w-full"
+            />
+          </SheetContent>
+        </Sheet>
+      }
     >
       {children}
     </AppShell>
