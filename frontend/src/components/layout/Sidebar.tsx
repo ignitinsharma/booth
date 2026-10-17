@@ -30,14 +30,14 @@ function SidebarItem({ item, expanded, onNavigate }: { item: NavLink; expanded: 
       aria-current={item.active ? "page" : undefined}
       aria-label={expanded ? undefined : badge ? `${item.label}, ${badge}` : item.label}
       className={cn(
-        "relative flex h-8 items-center gap-3 rounded-md text-sm text-text-subtle transition-colors hover:bg-surface-hover hover:text-text",
+        "relative flex h-8 items-center gap-3 rounded-md text-sm font-semibold text-text-subtle transition-colors hover:bg-surface-hover hover:text-text",
         "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
         expanded ? "px-3" : "w-10 justify-center",
-        item.active && "bg-primary-subtle font-medium text-primary-subtle-text hover:bg-primary-subtle hover:text-primary-subtle-text"
+        item.active && "bg-primary-subtle text-primary-subtle-text hover:bg-primary-subtle hover:text-primary-subtle-text"
       )}
     >
       {item.active && <span className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-primary" aria-hidden />}
-      <item.icon size={18} strokeWidth={1.75} className="shrink-0" />
+      <item.icon size={20} strokeWidth={1.75} className="shrink-0" />
       {expanded && <span className="truncate">{item.label}</span>}
       {expanded && item.count > 0 && (
         <span title={badge} className="ml-auto rounded-full bg-danger-subtle px-1.5 text-xs leading-5 font-semibold tabular-nums text-danger-subtle-text">

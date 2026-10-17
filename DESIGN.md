@@ -158,7 +158,7 @@ Cards sit **flat** with a 1px border and no shadow. Only floating layers (dropdo
 ```
 
 - **Topbar:** white, 56px, bottom border. Left: logo, nav links with chevrons, blue **Create** button. Right: search (`w-64`, expands on focus), notifications, help, settings, avatar.
-- **Sidebar:** 240px, white, right border, **labeled** items (icon 20 + text 14). Group headings are small uppercase `text-text-subtlest`. Selected item: `bg-primary-subtle text-primary-subtle-text` with a 2px blue left indicator. Collapses to a 64px icon rail.
+- **Sidebar:** 240px, white, right border, **labeled** items (icon 20 + text 14 `font-semibold`). Group headings are small uppercase `text-text-subtlest`. Selected item: `bg-primary-subtle text-primary-subtle-text` with a 2px blue left indicator. Collapses to a 64px icon rail.
 - **Main:** `bg-page`, content max width `1440px`. Breadcrumbs → title row (actions right) → tabs → content.
 - **Dashboard grid:** `grid grid-cols-12 gap-4`. Gadgets span 4, 6, 8 or 12 columns. Mobile: 1 column, sidebar becomes a drawer.
 
@@ -489,7 +489,7 @@ export const statusTone = {
 
 **Topbar:** `h-14 bg-surface border-b border-border px-4`. Nav links are `Button variant="subtle"` with a `ChevronDown`. **Create** is `Button variant="primary"`. Search is a 32px input that widens on focus. Right icons use `IconButton` with a small red dot for unread notifications.
 
-**Sidebar:** `w-60 bg-surface border-r border-border`. Project header (square project icon 32px + name + "Software project" in `text-xs`). `SidebarItem`: `h-8 px-3 rounded-md gap-3`, hover `bg-surface-hover`, selected `bg-primary-subtle text-primary-subtle-text font-medium`. Suggested icons: `LayoutDashboard`, `CalendarRange` (timeline), `Kanban` (board), `List`, `CheckSquare`, `Layers`, `Users`, `FolderOpen`, `Settings`.
+**Sidebar:** `w-60 bg-surface border-r border-border`. Project header (square project icon 32px + name + "Software project" in `text-xs`). `SidebarItem`: `h-8 px-3 rounded-md gap-3` with `font-semibold` labels, hover `bg-surface-hover`, selected `bg-primary-subtle text-primary-subtle-text` plus the 2px blue left indicator (colour marks the selection, not extra weight). Icons are lucide at 20px: `LayoutDashboard`, `MapPinned`, `Users`, `ListChecks`, `CircleAlert`, `MessagesSquare`, `Megaphone`, `ChartColumn`; admin group: `Building2`, `UserCog`, `FileUp`, `ShieldCheck`, `Milestone`.
 
 **Gadget (dashboard widget):** `Card padding="none"`. Header `px-4 py-3` with title `text-base font-semibold`, actions `IconButton` (`Maximize2`, `Ellipsis`). Body `p-4`. Optional footer `px-4 py-3 border-t` with a `Button variant="link"` ("See all").
 

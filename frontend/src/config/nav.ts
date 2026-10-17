@@ -1,6 +1,6 @@
 import {
-  Building2, ChartColumn, CircleAlert, ClipboardList, LayoutGrid, MapPin, Megaphone, MessageSquare, Milestone,
-  ShieldCheck, Upload, UserCog, Users, type LucideIcon,
+  Building2, ChartColumn, CircleAlert, FileUp, LayoutDashboard, ListChecks, MapPinned, Megaphone, MessagesSquare,
+  Milestone, ShieldCheck, UserCog, Users, type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/features/auth";
 
@@ -24,12 +24,12 @@ export type NavLink = NavItem & { active: boolean; count: number };
 export const BADGE_TEXT: Record<NavBadge, string> = { tasks: "overdue", issues: "open", messages: "unread" };
 
 export const mainNav: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
-  { href: "/booths", label: "Booths", icon: MapPin, permission: "view_booths" },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/booths", label: "Booths", icon: MapPinned, permission: "view_booths" },
   { href: "/people", label: "People", icon: Users, permission: "assign_people" },
-  { href: "/tasks", label: "Tasks", icon: ClipboardList, permission: "create_task", badge: "tasks" },
+  { href: "/tasks", label: "Tasks", icon: ListChecks, permission: "create_task", badge: "tasks" },
   { href: "/issues", label: "Issues", icon: CircleAlert, permission: "resolve_issue", badge: "issues" },
-  { href: "/messages", label: "Messages", icon: MessageSquare, permission: "send_message", badge: "messages" },
+  { href: "/messages", label: "Messages", icon: MessagesSquare, permission: "send_message", badge: "messages" },
   { href: "/announcements", label: "Announcements", icon: Megaphone, permission: "announce" },
   { href: "/reports", label: "Reports", icon: ChartColumn, permission: "view_reports" },
 ];
@@ -37,7 +37,7 @@ export const mainNav: NavItem[] = [
 export const adminNav: NavItem[] = [
   { href: "/admin", label: "Organisation", icon: Building2, permission: "manage_users", exact: true },
   { href: "/admin/users", label: "People & roles", icon: UserCog, permission: "manage_users" },
-  { href: "/admin/import", label: "Import", icon: Upload, permission: "import_data" },
+  { href: "/admin/import", label: "Import", icon: FileUp, permission: "import_data" },
   { href: "/admin/permissions", label: "Permissions", icon: ShieldCheck, permission: "manage_users" },
   { href: "/admin/roadmap", label: "Build phases", icon: Milestone, permission: "manage_users" },
 ];
