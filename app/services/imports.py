@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Assignment, Booth, Constituency, Role, User
-from ..routers.auth import normalise_phone
+from .auth import normalise_phone
 from ..security import hash_password, temp_password
 from ..web import to_int
 from . import audit

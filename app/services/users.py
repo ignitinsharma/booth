@@ -3,7 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..models import Assignment, Constituency, Role, User
-from ..routers.auth import normalise_phone
+from .auth import normalise_phone
 from ..security import hash_password, temp_password
 from . import audit
 

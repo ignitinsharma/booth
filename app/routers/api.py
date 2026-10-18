@@ -28,8 +28,8 @@ from ..services import imports as import_service
 from ..services import org as org_service
 from ..services import users as user_service
 from ..timeutil import ago, clock, greeting, long_date, timedelta, utcnow, when
-from ..web import nav_counts
-from .auth import attempt_login, change_password
+from ..services.auth import attempt_login, change_password
+from ..services.nav import nav_counts
 
 router = APIRouter(prefix="/api/v1", tags=["api"])
 

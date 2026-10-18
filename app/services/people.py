@@ -4,7 +4,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..models import Assignment, AuditLog, Booth, Role, Task, TaskStatus, User
-from ..routers.auth import normalise_phone
+from .auth import normalise_phone
 from ..security import hash_password, temp_password
 from . import audit, scope
 

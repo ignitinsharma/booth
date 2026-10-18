@@ -15,7 +15,7 @@ from .config import BASE_DIR
 from .db import SessionLocal
 from .models import (Assignment, AuditLog, Booth, Constituency, DailyUpdate, Issue, IssueKind, IssueStatus,
                      Organisation, Priority, Role, Task, TaskEvent, TaskStatus, User)
-from .routers.auth import normalise_phone
+from .services.auth import normalise_phone
 from .security import hash_password
 from .services import messaging
 from .timeutil import local_today, timedelta, utcnow
