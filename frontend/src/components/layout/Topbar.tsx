@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, ChevronDown, KeyRound, LogOut, Mail, PanelLeft, Plus, type LucideIcon } from "lucide-react";
+import { Bell, ChevronDown, KeyRound, LogOut, Mail, PanelLeft, Plus, UserRound, type LucideIcon } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -77,6 +77,9 @@ export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout
                 <p className="text-xs text-text-subtlest">{user.roleLabel} · {user.campaign}</p>
               </div>
               <DropdownMenuSeparator />
+              <DropdownMenuItem render={<Link href="/account" />}>
+                <UserRound size={16} strokeWidth={1.75} /> My account
+              </DropdownMenuItem>
               <DropdownMenuItem render={<Link href="/account/password" />}>
                 <KeyRound size={16} strokeWidth={1.75} /> Change password
               </DropdownMenuItem>

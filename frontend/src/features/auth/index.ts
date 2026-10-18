@@ -1,4 +1,5 @@
 // Public API of the auth feature. Other features import from "@/features/auth" only.
+export { AccountScreen } from "./components/AccountScreen";
 export { ChangePasswordForm, ChangePasswordScreen } from "./components/ChangePasswordScreen";
 export { LoginScreen } from "./components/LoginScreen";
 export { useMe } from "./hooks/useMe";

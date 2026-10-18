@@ -13,7 +13,7 @@ const FIELDS: { name: PasswordField; label: string; autoComplete: string }[] = [
   { name: "confirm", label: "Repeat new password", autoComplete: "new-password" },
 ];
 
-/** The change-password form on its own, shared by the leader page and the field app (/m/password). */
+/** The change-password form on its own, shared by the leader page and the field app (/user/password). */
 export function ChangePasswordForm({ className }: { className?: string }) {
   const form = useChangePasswordForm();
   return (
