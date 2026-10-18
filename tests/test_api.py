@@ -75,7 +75,7 @@ def test_permissions():
 
 
 def test_nav_counts(leader, field, db):
-    from app.web import nav_counts
+    from app.services.nav import nav_counts
     me = db.scalar(select(User).where(User.phone == LEADER))
     assert leader.get("/api/v1/nav-counts").json() == nav_counts(db, me)
     assert field.get("/api/v1/nav-counts").status_code == 403
@@ -132,7 +132,6 @@ def test_search(leader, field, db):
     assert issue.id in [i["id"] for i in search(f"#{issue.id}")["issues"]]
     assert search("   ") == {"q": "", "booths": [], "people": [], "issues": []}
     assert field.get("/api/v1/search", params={"q": "14"}).status_code == 403
-    assert leader.get("/search", params={"q": "14"}).status_code == 200  # old page still works
 
 
 def test_booth_detail(leader, field, db):
@@ -160,7 +159,6 @@ def test_people(leader, field, db):
     assert harpreet["booths"] == [14, 15] and harpreet["booths_label"] == "Booths 14 & 15"
     assert (harpreet["tasks_done"], harpreet["tasks_total"]) == expected["task_counts"].get(harpreet["id"], (0, 0))
     assert field.get("/api/v1/people").status_code == 403
-    assert leader.get("/people").status_code == 200  # old page still works
 
 
 def test_person_detail_and_actions(leader, field, db):
@@ -324,7 +322,6 @@ def test_issues_api_and_ack(leader, field, db):
     assert issue.acknowledged_at == before
     assert leader.post("/api/v1/issues/999999/ack", headers={"X-CSRF-Token": csrf}).status_code == 404
     assert field.post(f"/api/v1/issues/{issue.id}/ack", headers={"X-CSRF-Token": csrf}).status_code == 403
-    assert leader.get("/issues").status_code == 200
 
 
 def test_issue_detail_and_actions(leader, field, db):

@@ -12,7 +12,7 @@ def test_password_hashing():
 def test_unauthenticated_api_is_401(anon):
     assert anon.get("/api/v1/me").status_code == 401
     assert anon.get("/api/v1/nav-counts").status_code == 401
-    assert anon.get("/media/abc.jpg", follow_redirects=False).status_code == 303
+    assert anon.get("/media/abc.jpg", follow_redirects=False).status_code == 401
 
 
 def test_bad_password(anon):

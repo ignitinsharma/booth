@@ -8,10 +8,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Assignment, Booth, Constituency, Role, User
-from .auth import normalise_phone
 from ..security import hash_password, temp_password
-from ..web import to_int
 from . import audit
+from .auth import normalise_phone
+
+
+def to_int(value, default: int | None = None) -> int | None:
+    """Cell values arrive as strings; blank or non-numeric means the default."""
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
 
 MAX_BYTES = 5 * 1024 * 1024
 
