@@ -4,6 +4,11 @@ import type { NextConfig } from "next";
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
 
 const nextConfig: NextConfig = {
+  // Next 16.4 strict route matching falsely prunes every page outside the (staff) group
+  // (i.e. /login and all of /m/*) because the @modal slot's [...catchAll] page is grafted
+  // onto every URL regardless of route group. Dev returns 404 for them; build/start are fine.
+  // vercel/next.js#99830. Remove this once a stable Next release contains the fix.
+  deprecated: { looseRouteMatching: true },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
