@@ -17,7 +17,7 @@ export function FieldShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-dvh justify-center bg-page">
       <div className="flex w-full max-w-md flex-col bg-page md:border-x md:border-border">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-surface px-4">
-          <Link href="/m" className="flex items-center gap-2 rounded-md p-1 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus">
+          <Link href="/user" className="flex items-center gap-2 rounded-md p-1 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus">
             <Image src="/icon.svg" alt="" width={28} height={28} className="rounded-md" loading="eager" />
             <span className="text-base font-semibold text-text">BoothOps</span>
           </Link>

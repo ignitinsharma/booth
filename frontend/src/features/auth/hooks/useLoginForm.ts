@@ -12,7 +12,7 @@ function safeNext(next: string | null) {
 }
 
 /** Where to go after signing in: ?next= if given, else the field app for field people and the dashboard for staff. */
-const home = (user: Me, next: string | null) => next ?? (user.role === "field" ? "/m" : "/dashboard");
+const home = (user: Me, next: string | null) => next ?? (user.role === "field" ? "/user" : "/dashboard");
 
 export function useLoginForm() {
   const router = useRouter();

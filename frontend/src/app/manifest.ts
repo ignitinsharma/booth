@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "BoothOps",
     short_name: "BoothOps",
     description: "Field operations for an election campaign",
-    start_url: "/m",
+    start_url: "/user",
     scope: "/",
     display: "standalone",
     background_color: "#f7f8f9",

@@ -33,7 +33,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
           message="Your work is in the field app."
           action={
             <div className="flex flex-wrap justify-center gap-2">
-              <Button nativeButton={false} render={<Link href="/m" />}>
+              <Button nativeButton={false} render={<Link href="/user" />}>
                 <Smartphone /> Open the field app
               </Button>
               <Button variant="outline" onClick={shell.logout}>

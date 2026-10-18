@@ -14,7 +14,7 @@ export function FieldOfflineScreen() {
       action={
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button onClick={() => location.reload()}>Try again</Button>
-          <Button variant="outline" nativeButton={false} render={<Link href="/m" />}>Go to Home</Button>
+          <Button variant="outline" nativeButton={false} render={<Link href="/user" />}>Go to Home</Button>
         </div>
       }
     />

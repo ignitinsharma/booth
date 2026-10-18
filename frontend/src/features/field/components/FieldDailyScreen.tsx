@@ -17,7 +17,7 @@ export function FieldDailyScreen() {
   const d = useDailyUpdate();
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/m" className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
+      <Link href="/user" className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
         <ArrowLeft size={16} strokeWidth={1.75} /> Home
       </Link>
       <div>

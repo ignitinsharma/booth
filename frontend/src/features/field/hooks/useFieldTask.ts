@@ -67,7 +67,7 @@ export function useFieldTask() {
         return { ...old, tasks: [...old.tasks.filter((x) => x.id !== id), updated] };
       });
       void refresh();
-      router.push("/m/tasks");
+      router.push("/user/tasks");
     },
   });
 
@@ -116,6 +116,6 @@ export function useFieldTask() {
     completeTask: () => complete.mutate(),
     isCompleting: complete.isPending || complete.isSuccess,
     actionError: (start.error ?? update.error ?? complete.error)?.message ?? "",
-    reportHref: `/m/report?task=${id}`,
+    reportHref: `/user/report?task=${id}`,
   };
 }

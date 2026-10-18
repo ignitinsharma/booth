@@ -105,7 +105,7 @@ export function FieldMeScreen() {
           </Card>
 
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" nativeButton={false} render={<Link href="/m/password" />}>
+            <Button variant="outline" nativeButton={false} render={<Link href="/user/password" />}>
               <KeyRound /> Change password
             </Button>
             <Button variant="ghost" onClick={m.logout}>

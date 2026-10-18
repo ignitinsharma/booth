@@ -12,7 +12,7 @@ export function FieldThreadScreen() {
   if (t.notFound) {
     return (
       <div className="flex flex-col gap-4">
-        <Link href="/m/messages" className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
+        <Link href="/user/messages" className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
           <ArrowLeft size={16} strokeWidth={1.75} /> Messages
         </Link>
         <EmptyState icon={SearchX} title="Conversation not found" message="It may belong to a booth you no longer cover." />
@@ -41,7 +41,7 @@ export function FieldThreadScreen() {
           alwaysShowBack
         />
       </Card>
-      <Button variant="ghost" className="self-center" nativeButton={false} render={<Link href="/m/report" />}>
+      <Button variant="ghost" className="self-center" nativeButton={false} render={<Link href="/user/report" />}>
         <TriangleAlert /> Turn this into an issue report
       </Button>
     </div>

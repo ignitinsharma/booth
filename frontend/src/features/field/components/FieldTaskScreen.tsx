@@ -18,7 +18,7 @@ const BIG = "h-12 w-full rounded-md text-base";
 export function FieldTaskScreen() {
   const f = useFieldTask();
   const back = (
-    <Link href="/m/tasks" className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
+    <Link href="/user/tasks" className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
       <ArrowLeft size={16} strokeWidth={1.75} /> My tasks
     </Link>
   );

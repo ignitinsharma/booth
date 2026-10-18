@@ -50,11 +50,11 @@ export function useFieldHome() {
 
     tiles: data && b
       ? [
-          { href: "/m/tasks", icon: ClipboardList, title: "My tasks", sub: `${plural(data.pending, "task")} pending at Booth ${b.number}`, tint: "bg-info-subtle" },
-          { href: "/m/report", icon: Flag, title: "Report an issue", sub: "Tell your leader", tint: "bg-warning-subtle" },
-          { href: "/m/messages", icon: MessageCircle, title: "Messages", sub: data.unread ? `${data.unread} unread` : "No new messages", tint: "bg-success-subtle" },
-          { href: "/m/booths", icon: MapPin, title: "My booths", sub: `${plural(data.booths.length, "booth")} assigned`, tint: "bg-neutral-subtle" },
-          { href: "/m/daily", icon: PenLine, title: "Daily update", sub: data.updated_today ? "Done for today ✓" : "Due by 9:00 PM", tint: "bg-discovery-subtle" },
+          { href: "/user/tasks", icon: ClipboardList, title: "My tasks", sub: `${plural(data.pending, "task")} pending at Booth ${b.number}`, tint: "bg-info-subtle" },
+          { href: "/user/report", icon: Flag, title: "Report an issue", sub: "Tell your leader", tint: "bg-warning-subtle" },
+          { href: "/user/messages", icon: MessageCircle, title: "Messages", sub: data.unread ? `${data.unread} unread` : "No new messages", tint: "bg-success-subtle" },
+          { href: "/user/booths", icon: MapPin, title: "My booths", sub: `${plural(data.booths.length, "booth")} assigned`, tint: "bg-neutral-subtle" },
+          { href: "/user/daily", icon: PenLine, title: "Daily update", sub: data.updated_today ? "Done for today ✓" : "Due by 9:00 PM", tint: "bg-discovery-subtle" },
         ]
       : [],
   };

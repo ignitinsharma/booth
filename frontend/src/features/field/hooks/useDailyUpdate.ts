@@ -56,7 +56,7 @@ export function useDailyUpdate() {
       };
       void Promise.all(["field-daily", "field-home", "field-booths"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
       // like the old app: a problem goes straight on to the report form
-      router.push(f!.problem === "yes" ? "/m/report" : "/m");
+      router.push(f!.problem === "yes" ? "/user/report" : "/user");
     },
   });
 

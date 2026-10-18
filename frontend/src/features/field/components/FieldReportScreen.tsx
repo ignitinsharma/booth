@@ -43,7 +43,7 @@ export function FieldReportScreen() {
           message={r.savedOffline ? "There's no signal right now. It will be sent to your leader automatically when signal returns." : "They see it straight away. You'll hear back in Messages."}
           action={
             <div className="flex w-full flex-col gap-2">
-              <Button className={BIG} nativeButton={false} render={<Link href="/m" />}>Back to home</Button>
+              <Button className={BIG} nativeButton={false} render={<Link href="/user" />}>Back to home</Button>
               <Button variant="outline" className={BIG} onClick={r.reportAnother}>Report another</Button>
             </div>
           }

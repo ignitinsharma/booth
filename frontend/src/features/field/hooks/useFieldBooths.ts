@@ -30,6 +30,6 @@ export function useFieldBooths() {
       };
     }),
     // like the old app: switching takes you home, now on that booth
-    switchTo: (id: number) => booth.switchTo(String(id), () => router.push("/m")),
+    switchTo: (id: number) => booth.switchTo(String(id), () => router.push("/user")),
   };
 }

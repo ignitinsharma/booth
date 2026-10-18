@@ -17,7 +17,7 @@ export function useFieldInbox() {
     error: threads.error?.message ?? "",
     retry: () => threads.refetch(),
     threads: (threads.data ?? []).map((t) => ({ ...t, selected: false })),
-    open: (id: number) => router.push(`/m/messages/${id}`),
+    open: (id: number) => router.push(`/user/messages/${id}`),
   };
 }
 
@@ -32,5 +32,5 @@ export function useFieldThread() {
   useEffect(() => {
     if (!waitingHere) dropQueued();
   }, [waitingHere, dropQueued]);
-  return { ...c, notFound: !Number.isInteger(id) || c.notFound, back: () => router.push("/m/messages") };
+  return { ...c, notFound: !Number.isInteger(id) || c.notFound, back: () => router.push("/user/messages") };
 }

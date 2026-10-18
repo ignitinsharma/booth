@@ -7,7 +7,7 @@ import { ChangePasswordForm } from "@/features/auth";
 export function FieldPasswordScreen() {
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/m/me" className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
+      <Link href="/user/me" className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
         <ArrowLeft size={16} strokeWidth={1.75} /> Me
       </Link>
       <h1 className="text-2xl font-semibold tracking-tight text-text">Change password</h1>

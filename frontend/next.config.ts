@@ -20,7 +20,13 @@ const nextConfig: NextConfig = {
     },
   },
   async redirects() {
-    return [{ source: "/", destination: "/dashboard", permanent: false }];
+    return [
+      { source: "/", destination: "/dashboard", permanent: false },
+      // The field app moved from /m to /user. Keep old bookmarks and already-installed PWAs working
+      // (their manifest start_url was /m). Not the backend API paths, which live under /api/v1/m/*.
+      { source: "/m", destination: "/user", permanent: true },
+      { source: "/m/:path*", destination: "/user/:path*", permanent: true },
+    ];
   },
   async rewrites() {
     return [

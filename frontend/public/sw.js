@@ -1,13 +1,13 @@
-/* BoothOps field app service worker (registered by /m pages in production builds only).
+/* BoothOps field app service worker (registered by /user pages in production builds only).
    - app code (/_next/static, icon): cache first, it never changes once built
-   - field pages (/m…): network first, then the copy on the phone, then /m/offline
+   - field pages (/user…): network first, then the copy on the phone, then /user/offline
    - field data (/api/v1/m/*, /api/v1/me, /api/v1/messages/threads*): network first, then the last copy on the phone
    Everything else (leader pages, other API calls, uploads) goes straight to the network. */
-const VERSION = "v1";
+const VERSION = "v2"; // v2: field pages moved from /m to /user (old v1 page cache is dropped on activate)
 const STATIC = `boothops-static-${VERSION}`;
 const PAGES = `boothops-pages-${VERSION}`;
 const DATA = `boothops-data-${VERSION}`;
-const OFFLINE = "/m/offline";
+const OFFLINE = "/user/offline";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(PAGES).then((c) => c.add(OFFLINE)).catch(() => {}).then(() => self.skipWaiting()));
@@ -37,7 +37,7 @@ async function cacheUrls(urls) {
     urls.map(async (u) => {
       const url = new URL(u, self.location.origin);
       if (url.origin !== self.location.origin) return;
-      const cache = url.pathname.startsWith("/_next/static/") ? staticCache : url.pathname.startsWith("/m") ? pageCache : null;
+      const cache = url.pathname.startsWith("/_next/static/") ? staticCache : url.pathname.startsWith("/user") ? pageCache : null;
       if (!cache || (await cache.match(url.href))) return;
       try {
         const res = await fetch(url.href, { credentials: "same-origin" });
@@ -83,5 +83,5 @@ self.addEventListener("fetch", (e) => {
   const p = url.pathname;
   if (p.startsWith("/_next/static/") || p === "/icon.svg" || p === "/manifest.webmanifest") return e.respondWith(cacheFirst(req));
   if (isData(p)) return e.respondWith(networkFirst(req, DATA));
-  if (p === "/m" || p.startsWith("/m/")) return e.respondWith(networkFirst(req, PAGES, req.mode === "navigate" ? OFFLINE : null));
+  if (p === "/user" || p.startsWith("/user/")) return e.respondWith(networkFirst(req, PAGES, req.mode === "navigate" ? OFFLINE : null));
 });

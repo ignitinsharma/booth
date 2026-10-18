@@ -38,7 +38,7 @@ export function FieldTasksScreen() {
                 {t.tasks.map((x) => (
                   <motion.li key={x.id} variants={fadeUp}>
                     <Link
-                      href={`/m/tasks/${x.id}`}
+                      href={`/user/tasks/${x.id}`}
                       style={{ borderLeftColor: x.edge }}
                       className={cn(
                         "group flex items-center gap-3 rounded-lg border border-l-4 border-border/60 bg-card px-4 py-3.5 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus active:scale-[0.99]",
