@@ -1,5 +1,4 @@
 import os
-import re
 import tempfile
 
 # configure before the app is imported
@@ -39,25 +38,29 @@ def db():
 
 
 class Client(TestClient):
+    """Logs in through the JSON API (the Jinja form no longer exists) and keeps the CSRF token."""
+
     csrf = ""
 
     def login(self, phone, password="demo1234"):
-        page = self.get("/login")
-        self.csrf = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
-        r = self.post("/login", data={"phone": phone, "password": password, "csrf_token": self.csrf},
-                      follow_redirects=False)
-        return r
+        self.csrf = self.get("/api/v1/csrf").json()["token"]
+        return self.post("/api/v1/auth/login", json={"phone": phone, "password": password},
+                         headers={"X-CSRF-Token": self.csrf})
 
-    def form(self, url, data=None, files=None, **kw):
-        data = dict(data or {})
-        data.setdefault("csrf_token", self.csrf)
-        return self.post(url, data=data, files=files, follow_redirects=False, **kw)
+    def post_json(self, url, body=None, **kw):
+        """POST a JSON body with the CSRF header (the API's default content type)."""
+        return self.post(url, json=body if body is not None else {}, headers={"X-CSRF-Token": self.csrf}, **kw)
+
+    def post_form(self, url, data=None, files=None, **kw):
+        """POST multipart/form-data (used by the import and field-report endpoints)."""
+        headers = {"X-CSRF-Token": self.csrf, **kw.pop("headers", {})}
+        return self.post(url, data=data or {}, files=files, headers=headers, **kw)
 
 
 def make_client(phone=None):
     c = Client(app)
     if phone:
-        assert c.login(phone).status_code == 303
+        assert c.login(phone).status_code == 200
     return c
 
 
