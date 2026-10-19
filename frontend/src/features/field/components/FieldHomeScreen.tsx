@@ -1,5 +1,4 @@
 "use client";
-import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { CloudOff, Flag, Loader2, MapPinOff, Megaphone, PenLine } from "lucide-react";
@@ -39,12 +38,7 @@ function HomeSkeleton() {
 
 export function FieldHomeScreen() {
   const h = useFieldHome();
-  const [picked, setPicked] = useState<number | null>(null);
-  const last = Math.max(0, h.week.length - 1);
-  const day = h.week[Math.min(picked ?? last, last)];
-  const dayLabel = day
-    ? new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })
-    : "";
+  const weekTotal = h.week.reduce((n, d) => n + d.count, 0);
 
   if (h.error) {
     return <EmptyState icon={CloudOff} title="Couldn't load your work" message={h.error} action={<Button variant="outline" onClick={h.retry}>Try again</Button>} />;
@@ -192,23 +186,9 @@ export function FieldHomeScreen() {
           </motion.section>
 
           <motion.section variants={fadeUp} className="flex flex-col gap-2">
-            <SectionHeader title="This week" action={<span className="text-xs text-text-subtle">Tasks you completed each day</span>} />
-            <Card size="sm" className="flex-col gap-3">
-              <WeekChart days={h.week} selected={Math.min(picked ?? last, last)} onSelect={setPicked} />
-              {day && (
-                <div className="flex flex-col gap-2 border-t border-border pt-3">
-                  <p className="text-xs text-text-subtle">
-                    {day.count === 0 ? `Nothing completed on ${dayLabel}` : `${day.count} completed on ${dayLabel}`}
-                  </p>
-                  <ul className="flex flex-col gap-2">
-                    {day.tasks.map((t) => (
-                      <li key={t.id}>
-                        <TaskCard title={t.title} taskNumber={t.id} due={`Booth ${t.booth}`} bucket="completed" href={`/user/tasks/${t.id}`} />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+            <SectionHeader title="This week" action={<span className="text-xs text-text-subtle">{weekTotal} completed this week</span>} />
+            <Card className="p-4">
+              <WeekChart days={h.week} />
             </Card>
           </motion.section>
         </motion.div>
