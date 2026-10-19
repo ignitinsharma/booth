@@ -84,7 +84,6 @@ export function useFieldHome() {
         openIssues: b.open_issues,
         progressLabel: b.total ? `${b.done} of ${b.total} done` : "No tasks yet",
         percent,
-        tone: (percent > 60 ? "green" : "orange") as "green" | "orange",
       };
     }),
 

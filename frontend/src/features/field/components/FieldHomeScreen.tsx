@@ -16,7 +16,8 @@ import { WeekBars } from "./WeekBars";
 
 const STAT_ICON = { tasks: ListTodo, issues: AlertCircle, booths: MapPin, streak: Flame } as const;
 
-const BOOTH_ROW = "group flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const BOOTH_ROW =
+  "group grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 px-4 py-3 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus md:grid-cols-[minmax(0,1fr)_minmax(12rem,1.4fr)_auto] md:items-center";
 
 function HomeSkeleton() {
   return (
@@ -118,21 +119,29 @@ export function FieldHomeScreen() {
               <ul className="divide-y divide-border">
                 {h.booths.map((b) => (
                   <li key={b.id}>
-                    <button type="button" onClick={() => h.openBooth(b.id)} disabled={h.switchingTo !== null} className={cn(BOOTH_ROW, "w-full text-left")}>
-                      <div className="flex items-center gap-2">
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-text">{b.title}</span>
-                          <span className="block truncate text-xs text-text-subtle">{b.village}</span>
+                    <button type="button" onClick={() => h.openBooth(b.id)} disabled={h.switchingTo !== null} className={BOOTH_ROW}>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-text">{b.title}</span>
+                        <span className="block truncate text-xs text-text-subtle">{b.village}</span>
+                      </span>
+
+                      <span className="col-span-2 row-start-2 flex flex-col gap-1 md:col-span-1 md:col-start-2 md:row-start-1">
+                        <span className="flex items-center gap-2">
+                          <ProgressBar
+                            value={b.percent}
+                            aria-label={`${b.title} task progress`}
+                            className="flex-1 [&_[data-slot=progress-track]]:h-1.5"
+                          />
+                          <span className="w-9 text-right text-xs tabular-nums text-text-subtle">{b.percent}%</span>
                         </span>
-                        <span className="text-xs text-text-subtle">
-                          {b.pending} pending
-                          {b.openIssues > 0 && <span className="text-danger"> · {b.openIssues} issues</span>}
-                        </span>
-                        <span className="w-9 text-right text-xs tabular-nums text-text-subtle">{b.percent}%</span>
+                        <span className="text-xs text-text-subtle">{b.progressLabel}</span>
+                      </span>
+
+                      <span className="col-start-2 row-start-1 flex items-center gap-2 justify-self-end md:col-start-3">
+                        <span className="text-xs text-text-subtle">{b.pending} pending</span>
+                        {b.openIssues > 0 && <span className="text-xs font-medium text-danger">{b.openIssues} issues</span>}
                         <ChevronRight size={16} strokeWidth={1.75} className="shrink-0 text-text-subtlest transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                      <ProgressBar value={b.percent} tone={b.tone} aria-label={`${b.title} task progress`} />
-                      <span className="text-xs text-text-subtle">{b.progressLabel}</span>
+                      </span>
                     </button>
                   </li>
                 ))}
