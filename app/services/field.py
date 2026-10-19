@@ -89,6 +89,14 @@ def my_tasks(db: Session, user: User, b: Booth | None) -> list[Task]:
                            .limit(50)))
 
 
+def next_tasks(db: Session, user: User, limit: int = 5) -> list[Task]:
+    """My open tasks across every booth, most urgent first (the Home 'Up next' list)."""
+    return list(db.scalars(select(Task).options(selectinload(Task.booth), selectinload(Task.assignee))
+                           .where(Task.assignee_id == user.id, Task.status != TaskStatus.done)
+                           .order_by(Task.due_at.is_(None), Task.due_at, Task.id)
+                           .limit(limit)))
+
+
 def start_task(db: Session, user: User, task: Task) -> None:
     if task.status == TaskStatus.pending:
         set_status(db, task, user, TaskStatus.progress)

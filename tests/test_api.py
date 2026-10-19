@@ -696,12 +696,22 @@ def test_field_home_dashboard_api(field, leader, db):
     assert len(week) == 7 and [w["date"] for w in week] == sorted(w["date"] for w in week)  # oldest first
     assert all(len(w["label"]) == 3 for w in week)
 
+    nxt = h["next_tasks"]
+    assert 1 <= len(nxt) <= 5
+    mine = {x.id for x in db.scalars(select(Task).where(Task.assignee_id == harpreet.id, Task.status != "done"))}
+    assert {x["id"] for x in nxt} <= mine                               # only my open tasks
+    assert all(x["state"] != "done" for x in nxt)
+    assert {b14.id, b15.id} <= {x["booth_id"] for x in nxt}             # spans every booth I cover
+    due = [(x["due_at"] is None, x["due_at"] or "") for x in nxt]
+    assert due == sorted(due)                                           # overdue/soonest first, no due date last
+
     fc = field.get("/api/v1/csrf").json()["token"]
     done = field.post(f"/api/v1/m/tasks/{ids[0]}/complete", json={"note": ""}, headers={"X-CSRF-Token": fc})
     assert done.status_code == 204
     after = field.get("/api/v1/m/home").json()
     assert after["week"][-1]["date"] == week[-1]["date"] and after["week"][-1]["count"] >= 1  # today ticks up
     assert after["totals"]["open_tasks"] == t["open_tasks"] - 1
+    assert ids[0] not in {x["id"] for x in after["next_tasks"]}         # completed task leaves "Up next"
 
 
 def test_field_tasks_api(field, leader, db):

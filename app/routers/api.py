@@ -712,6 +712,7 @@ class FieldHomeOut(BaseModel):
     totals: FieldHomeTotalsOut                 # across all my booths (the Home dashboard)
     booth_rows: list[FieldHomeBoothOut]        # one row per booth I cover
     week: list[FieldHomeWeekOut]               # tasks completed per day, oldest first
+    next_tasks: list[TaskOut]                  # my open tasks everywhere, most urgent first (Home "Up next")
 
 
 class FieldTasksOut(BaseModel):
@@ -1436,7 +1437,8 @@ def field_home(request: Request, booth: int | None = None, user: User = Depends(
                        for a in h["announcements"]],
         totals=FieldHomeTotalsOut(**field_service.home_totals(db, user, h["streak"])),
         booth_rows=[FieldHomeBoothOut(**x) for x in field_service.booth_rows(db, user)],
-        week=[FieldHomeWeekOut(**x) for x in field_service.week_activity(db, user)])
+        week=[FieldHomeWeekOut(**x) for x in field_service.week_activity(db, user)],
+        next_tasks=[_task_out(t) for t in field_service.next_tasks(db, user)])
 
 
 @router.post("/m/announcements/{ann_id}/ack", status_code=204)
