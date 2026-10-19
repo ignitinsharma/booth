@@ -74,9 +74,6 @@ export function useFieldHome() {
     completeError: complete.error?.message ?? "",
     completeTask: (id: number) => complete.mutate(id),
 
-    openTasks: data?.totals.open_tasks ?? 0,
-
-
     booths: rows.map((b) => {
       const percent = b.total ? Math.round((100 * b.done) / b.total) : 0;
       return {

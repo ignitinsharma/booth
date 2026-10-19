@@ -88,7 +88,7 @@ export function FieldHomeScreen() {
           {h.completeError && <p role="alert" className="text-sm text-danger">{h.completeError}</p>}
 
           <motion.div variants={fadeUp}>
-            <UpNext rows={h.upNext} open={h.openTasks} onComplete={h.completeTask} />
+            <UpNext rows={h.upNext} onComplete={h.completeTask} />
           </motion.div>
 
           <motion.dl variants={fadeUp} className="grid grid-cols-2 divide-border rounded-lg border border-border bg-surface md:grid-cols-4 md:divide-x">
