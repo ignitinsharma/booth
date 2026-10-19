@@ -9,11 +9,8 @@ export function DailyUpdateDialog() {
   const router = useRouter();
   const close = () => router.back();
   const d = useDailyUpdate({
-    // close first, then go on to the report form (from the page underneath, so it opens in its own modal too)
-    onDone: ({ problem }) => {
-      close();
-      if (problem === "yes") window.setTimeout(() => router.push("/user/report"), 0);
-    },
+    // saved: close. A "problem" answer needs the report form, which the Home page offers one tap away
+    onDone: close,
   });
   return (
     // closing = going back to the page underneath; ignored while saving or switching booth

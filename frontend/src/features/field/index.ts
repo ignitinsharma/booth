@@ -7,6 +7,7 @@ export { FieldMessagesScreen } from "./components/FieldMessagesScreen";
 export { FieldOfflineScreen } from "./components/FieldOfflineScreen";
 export { FieldPasswordScreen } from "./components/FieldPasswordScreen";
 export { FieldReportScreen } from "./components/FieldReportScreen";
+export { ReportIssueDialog } from "./components/ReportIssueDialog";
 export { FieldShell } from "./components/FieldShell";
 export { FieldTaskScreen } from "./components/FieldTaskScreen";
 export { FieldTasksScreen } from "./components/FieldTasksScreen";
