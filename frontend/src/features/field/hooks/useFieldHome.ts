@@ -32,16 +32,17 @@ export function useFieldHome() {
 
   const complete = useMutation({
     mutationFn: (id: number) => q.sendOrQueue(fieldActions.completeTask(id)),
-    onSuccess: (res, id) => {
-      if (res.queued) return drop(id);
+    // take the row away at once; a failure puts it back when the refetch lands
+    onMutate: (id) => drop(id),
+    onError: () => { void queryClient.invalidateQueries({ queryKey: ["field-home"] }); void queryClient.invalidateQueries({ queryKey: ["field-tasks"] }); },
+    onSuccess: (res) => {
+      if (res.queued) return;
       void queryClient.invalidateQueries({ queryKey: ["field-home"] });
       void queryClient.invalidateQueries({ queryKey: ["field-tasks"] });
     },
   });
 
   const rows = data?.booth_rows ?? [];
-  const doneSum = rows.reduce((n, r) => n + r.done, 0);
-  const totalSum = rows.reduce((n, r) => n + r.total, 0);
   const week = data?.week ?? [];
 
   return {
@@ -49,7 +50,7 @@ export function useFieldHome() {
     error: error?.message ?? "",
     retry: () => refetch(),
     hello: data ? `${data.greeting}, ${data.first_name}` : "",
-    covers: data?.covers ? `You cover ${data.covers.toLowerCase()}` : "",
+    covers: data?.covers ?? "",
     noBooth: !!data && data.booth_rows.length === 0,
 
     totals: data
@@ -70,11 +71,11 @@ export function useFieldHome() {
       overdue: t.overdue,
       ...taskLook(t),
     })),
-    completing: complete.isPending ? complete.variables : null,
     completeError: complete.error?.message ?? "",
     completeTask: (id: number) => complete.mutate(id),
 
-    progress: { done: doneSum, total: totalSum, percent: totalSum ? Math.round((100 * doneSum) / totalSum) : 0 },
+    openTasks: data?.totals.open_tasks ?? 0,
+
 
     booths: rows.map((b) => {
       const percent = b.total ? Math.round((100 * b.done) / b.total) : 0;

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { CloudOff, Flag, Loader2, MapPinOff, Megaphone, PenLine, type LucideIcon } from "lucide-react";
+import { ChevronRight, CloudOff, Flag, Loader2, MapPinOff, Megaphone, PenLine } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,32 +11,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useFieldHome } from "../hooks/useFieldHome";
-import { BoothCard } from "./BoothCard";
+import { UpNext } from "./UpNext";
 import { WeekBars } from "./WeekBars";
 
-function StatCard({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: number; tone?: string }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3">
-      <span className="flex items-center gap-1.5 text-xs font-medium text-text-subtle">
-        <Icon size={14} strokeWidth={1.75} /> {label}
-      </span>
-      <span className={cn("text-2xl font-semibold tabular-nums text-text", tone)}>{value}</span>
-    </div>
-  );
-}
+const BOOTH_ROW = "group flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
 function HomeSkeleton() {
   return (
     <div aria-busy aria-label="Loading home" className="flex flex-col gap-4">
-      <Skeleton className="h-7 w-48 rounded-md" />
-      <Skeleton className="h-4 w-36 rounded-md" />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
-      </div>
-      <Skeleton className="h-24 rounded-lg" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 rounded-lg" />)}
-      </div>
+      <Skeleton className="h-7 w-40 rounded-md" />
+      <Skeleton className="h-4 w-56 rounded-md" />
+      <Skeleton className="h-64 rounded-lg" />
+      <Skeleton className="h-20 rounded-lg" />
+      <Skeleton className="h-32 rounded-lg" />
     </div>
   );
 }
@@ -45,15 +32,28 @@ export function FieldHomeScreen() {
   const h = useFieldHome();
 
   if (h.error) {
-    return <EmptyState icon={CloudOff} title="Couldn't load your home page" message={h.error} action={<Button variant="outline" onClick={h.retry}>Try again</Button>} />;
+    return <EmptyState icon={CloudOff} title="Couldn't load your work" message={h.error} action={<Button variant="outline" onClick={h.retry}>Try again</Button>} />;
   }
   if (h.isLoading) return <HomeSkeleton />;
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-medium tracking-tight text-text">{h.hello} 👋</h1>
-        {h.covers && <p className="text-sm text-text-subtle">{h.covers}</p>}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-text">My work</h1>
+          <p className="mt-1 text-sm text-text-subtle">
+            {h.hello}
+            {h.covers && <> · {h.covers}</>}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" nativeButton={false} render={<Link href="/user/report" />}>
+            <Flag /> Report an issue
+          </Button>
+          <Button variant="outline" nativeButton={false} render={<Link href="/user/daily" />}>
+            <PenLine /> Daily update
+          </Button>
+        </div>
       </div>
 
       {h.noBooth ? (
@@ -83,49 +83,62 @@ export function FieldHomeScreen() {
             ))}
           </AnimatePresence>
 
-          <motion.div variants={fadeUp} className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {h.totals.map((t) => <StatCard key={t.key} icon={t.icon} label={t.label} value={t.value} tone={t.tone} />)}
-          </motion.div>
+          {h.completeError && <p role="alert" className="text-sm text-danger">{h.completeError}</p>}
 
           <motion.div variants={fadeUp}>
-            <Card className="gap-3 px-5">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-text">Overall progress</p>
-                <span className="text-xs tabular-nums text-text-subtle">{h.progress.percent}%</span>
+            <UpNext rows={h.upNext} open={h.openTasks} onComplete={h.completeTask} />
+          </motion.div>
+
+          <motion.dl variants={fadeUp} className="grid grid-cols-2 divide-border rounded-lg border border-border bg-surface md:grid-cols-4 md:divide-x">
+            {h.totals.map((t) => (
+              <div key={t.key} className="flex flex-col gap-0.5 px-4 py-3">
+                <dt className="text-xs text-text-subtle">{t.label}</dt>
+                <dd className={cn("text-xl font-semibold tabular-nums text-text", t.tone)}>{t.value}</dd>
               </div>
-              <ProgressBar value={h.progress.percent} aria-label="Overall task progress" />
-              <p className="text-xs text-text-subtle">{h.progress.done} of {h.progress.total} tasks done across your booths</p>
-            </Card>
-          </motion.div>
+            ))}
+          </motion.dl>
 
-          <motion.div variants={fadeUp} className="grid grid-cols-2 gap-3">
-            <Link href="/user/report" className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-text"><Flag size={18} strokeWidth={1.75} /></span>
-              <span className="min-w-0 text-sm font-semibold text-text">Report an issue</span>
-            </Link>
-            <Link href="/user/daily" className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-discovery-subtle text-text"><PenLine size={18} strokeWidth={1.75} /></span>
-              <span className="min-w-0 text-sm font-semibold text-text">Daily update</span>
-            </Link>
-          </motion.div>
-
-          <motion.div variants={fadeUp} className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold text-text">Your booths</h2>
-            {h.switchError && <p role="alert" className="text-sm text-danger">{h.switchError}</p>}
-            <div className={cn("grid grid-cols-1 gap-3 transition-opacity sm:grid-cols-2 xl:grid-cols-3", h.switchingTo !== null && "opacity-60")}>
-              {h.booths.map((b) => <BoothCard key={b.id} b={b} onOpen={h.openBooth} busy={h.switchingTo !== null} />)}
+          <motion.section variants={fadeUp} className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-base font-semibold text-text">Your booths</h2>
+              <Link href="/user/booths" className="rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+                Manage
+              </Link>
             </div>
-          </motion.div>
+            {h.switchError && <p role="alert" className="text-sm text-danger">{h.switchError}</p>}
+            <div className={cn("overflow-hidden rounded-lg border border-border bg-surface transition-opacity", h.switchingTo !== null && "opacity-60")}>
+              <ul className="divide-y divide-border">
+                {h.booths.map((b) => (
+                  <li key={b.id}>
+                    <button type="button" onClick={() => h.openBooth(b.id)} disabled={h.switchingTo !== null} className={cn(BOOTH_ROW, "w-full text-left")}>
+                      <div className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold text-text">{b.title}</span>
+                          <span className="block truncate text-xs text-text-subtle">{b.village}</span>
+                        </span>
+                        <span className="text-xs text-text-subtle">
+                          {b.pending} pending
+                          {b.openIssues > 0 && <span className="text-danger"> · {b.openIssues} issues</span>}
+                        </span>
+                        <span className="w-9 text-right text-xs tabular-nums text-text-subtle">{b.percent}%</span>
+                        <ChevronRight size={16} strokeWidth={1.75} className="shrink-0 text-text-subtlest transition-transform group-hover:translate-x-0.5" />
+                      </div>
+                      <ProgressBar value={b.percent} tone={b.tone} aria-label={`${b.title} task progress`} />
+                      <span className="text-xs text-text-subtle">{b.progressLabel}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </motion.section>
 
-          <motion.div variants={fadeUp}>
-            <Card className="gap-4 px-5">
-              <div>
-                <p className="text-sm font-medium text-text">This week</p>
-                <p className="text-xs text-text-subtle">Tasks you completed each day</p>
-              </div>
-              <WeekBars items={h.week} max={h.weekMax} />
-            </Card>
-          </motion.div>
+          <motion.section variants={fadeUp} className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-base font-semibold text-text">This week</h2>
+              <span className="text-xs text-text-subtle">Tasks you completed each day</span>
+            </div>
+            <WeekBars items={h.week} max={h.weekMax} />
+          </motion.section>
         </motion.div>
       )}
     </div>
