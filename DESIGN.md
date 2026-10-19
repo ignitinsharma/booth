@@ -151,7 +151,7 @@ Cards sit **flat** with a 1px border and no shadow. Only floating layers (dropdo
 │ Project header │ Breadcrumbs                                        │
 │ ─ Planning     │ Page title                       [Actions]         │
 │   Timeline     │ Tabs (underline)                                   │
-│   Board        │ ┌ Gadget ┬ Gadget ┬ Gadget ┐   (cards, flat)       │
+│   Board        │ ┌ Gadget ┬ Gadget ┬ Gadget ┐   (cards, shadow-card)│
 │   List         │ └────────┴────────┴────────┘                        │
 │ ─ Development  │                                                    │
 │ [Collapse «]   │                                                    │
@@ -198,7 +198,7 @@ Build each once, reuse with props and variants.
 | `IssueCard` | Compact board card: summary, labels, key, priority icon, avatar |
 | `StatLegend` | Dot + label + count (donut legend) |
 | `ListItem` | Row with leading visual, title, meta, trailing action (meetings, tickets, activity) |
-| `Gadget` | `Card` + `CardHeader` + body slot + footer link. Every dashboard widget uses this |
+| `Gadget` | `Card` + `CardHeader` + body slot + footer link, with `shadow-card`. Every dashboard widget uses this |
 | `EmptyState` | Illustration/icon + title + description + CTA |
 | `PriorityIcon` | Highest / High / Medium / Low / Lowest arrows (Lucide `ChevronsUp`, `ChevronUp`, `Equal`, `ChevronDown`, `ChevronsDown`) |
 | `IssueTypeIcon` | Task / Bug / Story / Epic as small colored rounded squares |
