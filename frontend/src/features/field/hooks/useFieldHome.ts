@@ -1,19 +1,23 @@
 "use client";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { ANNOUNCE_PRIORITY, taskLook } from "@/lib/status";
+import { AlertCircle, Flame, ListTodo } from "lucide-react";
+import { ANNOUNCE_PRIORITY } from "@/lib/status";
+import type { TaskBucket } from "@/lib/status";
 import { fieldActions, fieldApi } from "../api";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
 import type { FieldHome } from "../types";
-import { useBoothSwitch } from "./useBoothSwitch";
+
+/** How long "Marked done" waits for an Undo before it is really sent. */
+const HOLD = 5000;
 
 /** Field Home ("My work"): what to do next, my numbers, my booths and this week. */
 export function useFieldHome() {
   const queryClient = useQueryClient();
-  const router = useRouter();
   const { data, isPending, error, refetch } = useQuery({ queryKey: ["field-home"], queryFn: () => fieldApi.home() });
-  const booth = useBoothSwitch(data?.booths, data?.booth);
   const q = useOfflineQueue();
+  const [marked, setMarked] = useState<number[]>([]);  // rows sitting in the Undo window
+  const timers = useRef(new Map<number, number>());
 
   /** Drop a task from Home now; the queue sends the completion (and refetches) when it can. */
   const drop = (id: number) => queryClient.setQueryData<FieldHome>(["field-home"], (old) => old && {
@@ -33,7 +37,7 @@ export function useFieldHome() {
   const complete = useMutation({
     mutationFn: (id: number) => q.sendOrQueue(fieldActions.completeTask(id)),
     // take the row away at once; a failure puts it back when the refetch lands
-    onMutate: (id) => drop(id),
+    onMutate: (id) => { setMarked((ids) => ids.filter((x) => x !== id)); drop(id); },
     onError: () => { void queryClient.invalidateQueries({ queryKey: ["field-home"] }); void queryClient.invalidateQueries({ queryKey: ["field-tasks"] }); },
     onSuccess: (res) => {
       if (res.queued) return;
@@ -41,9 +45,35 @@ export function useFieldHome() {
       void queryClient.invalidateQueries({ queryKey: ["field-tasks"] });
     },
   });
+  const send = complete.mutate;
+
+  /** Send the completion for a row that has been waiting. */
+  const commit = useCallback((id: number) => {
+    const t = timers.current.get(id);
+    if (t) window.clearTimeout(t);
+    timers.current.delete(id);
+    send(id);
+  }, [send]);
+
+  const markDone = useCallback((id: number) => {
+    setMarked((ids) => (ids.includes(id) ? ids : [...ids, id]));
+    if (!timers.current.has(id)) timers.current.set(id, window.setTimeout(() => commit(id), HOLD));
+  }, [commit]);
+
+  const undo = useCallback((id: number) => {
+    const t = timers.current.get(id);
+    if (t) window.clearTimeout(t);
+    timers.current.delete(id);
+    setMarked((ids) => ids.filter((x) => x !== id));
+  }, []);
+
+  // Leaving Home still sends what was marked done, rather than losing it
+  useEffect(() => {
+    const pending = timers.current;
+    return () => { pending.forEach((_, id) => send(id)); pending.clear(); };
+  }, [send]);
 
   const rows = data?.booth_rows ?? [];
-  const week = data?.week ?? [];
 
   return {
     isLoading: isPending,
@@ -53,46 +83,52 @@ export function useFieldHome() {
     covers: data?.covers ?? "",
     noBooth: !!data && data.booth_rows.length === 0,
 
-    totals: data
+    // one quiet line under the greeting: what needs attention now
+    status: (() => {
+      if (!data) return "";
+      const t = data.totals;
+      const bits = t.overdue > 0
+        ? [`${t.overdue} ${t.overdue === 1 ? "task" : "tasks"} overdue`]
+        : t.open_tasks > 0 ? [`${t.open_tasks} open ${t.open_tasks === 1 ? "task" : "tasks"}`] : [];
+      if (t.open_issues > 0) bits.push(`${t.open_issues} open ${t.open_issues === 1 ? "issue" : "issues"}`);
+      return bits.join(" · ") || "You're all caught up.";
+    })(),
+
+    tiles: data
       ? [
-          { key: "tasks", label: "Open tasks", value: data.totals.open_tasks, tone: "" },
-          { key: "issues", label: "Open issues", value: data.totals.open_issues, tone: data.totals.open_issues > 0 ? "text-danger" : "" },
-          { key: "booths", label: "Booths", value: data.totals.booths, tone: "" },
-          { key: "streak", label: "Day streak", value: data.totals.streak, tone: "" },
+          { key: "tasks", label: "Open tasks", value: data.totals.open_tasks, icon: ListTodo, href: "/user/tasks" },
+          { key: "issues", label: "Open issues", value: data.totals.open_issues, icon: AlertCircle, tone: data.totals.open_issues > 0 ? "danger" as const : "default" as const },
+          { key: "streak", label: "Day streak", value: data.totals.streak, icon: Flame, hint: data.totals.streak === 0 ? "Submit a daily update to start your streak" : undefined },
         ]
       : [],
 
-    // "Up next": my open tasks everywhere, most urgent first (the API already orders them)
+    // "Up next": the three most urgent of my open tasks (the API already orders them)
     upNext: (data?.next_tasks ?? []).map((t) => ({
       id: t.id,
       title: t.title,
-      booth: `Booth ${t.booth}`,
+      taskNumber: t.id,
       due: t.due,
-      overdue: t.overdue,
-      ...taskLook(t),
+      bucket: (marked.includes(t.id) ? "completed" : t.overdue ? "overdue" : "upcoming") as TaskBucket,
+      marked: marked.includes(t.id),
     })),
+    more: Math.max(0, (data?.totals.open_tasks ?? 0) - (data?.next_tasks.length ?? 0)),
+    markDone,
+    undo,
     completeError: complete.error?.message ?? "",
-    completeTask: (id: number) => complete.mutate(id),
 
-    booths: rows.map((b) => {
-      const percent = b.total ? Math.round((100 * b.done) / b.total) : 0;
-      return {
-        id: b.id,
-        title: `Booth ${b.number}`,
-        village: b.village,
-        pending: b.pending,
-        openIssues: b.open_issues,
-        progressLabel: b.total ? `${b.done} of ${b.total} done` : "No tasks yet",
-        percent,
-      };
-    }),
+    booths: rows.map((b) => ({
+      id: b.id,
+      number: b.number,
+      village: b.village,
+      href: `/user/tasks#booth-${b.number}`,
+      pending: b.pending,
+      openIssues: b.open_issues,
+      progressLabel: b.total ? `${b.done} of ${b.total} done` : "No tasks yet",
+      percent: b.total ? Math.round((100 * b.done) / b.total) : 0,
+    })),
 
-    week,
-
-    // tapping a booth makes it the current one and opens its tasks
-    switchingTo: booth.isSwitching ? Number(booth.value) : null,
-    switchError: booth.error,
-    openBooth: (id: number) => booth.switchTo(String(id), () => router.push("/user/tasks")),
+    issues: data?.recent_issues ?? [],
+    week: data?.week ?? [],
 
     announcements: (data?.announcements ?? []).map((a) => ({ ...a, chip: ANNOUNCE_PRIORITY[a.priority] })),
     acking: ack.isPending ? ack.variables : null,

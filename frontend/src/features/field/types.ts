@@ -2,12 +2,18 @@ import type { TaskBucket } from "@/lib/status";
 
 /** GET /api/v1/m/home (app/routers/api.py) */
 export type FieldBooth = { id: number; number: number; village: string };
-export type FieldHomeTotals = { open_tasks: number; open_issues: number; booths: number; streak: number };
+export type FieldHomeTotals = { open_tasks: number; overdue: number; open_issues: number; booths: number; streak: number };
 export type FieldHomeBoothRow = {
   id: number; number: number; village: string;
   pending: number; done: number; total: number; open_issues: number;
 };
-export type FieldHomeWeek = { date: string; label: string; count: number };
+export type FieldHomeWeek = {
+  date: string; label: string; count: number;
+  tasks: { id: number; title: string; booth: number }[];  // first few completed that day
+};
+export type FieldHomeIssue = {
+  id: number; text: string; booth: number; status: "open" | "ack"; mine: boolean; age: string;
+};
 export type FieldHome = {
   greeting: string;
   first_name: string;
@@ -23,7 +29,8 @@ export type FieldHome = {
   totals: FieldHomeTotals;
   booth_rows: FieldHomeBoothRow[];
   week: FieldHomeWeek[];
-  next_tasks: FieldTask[];  // my open tasks everywhere, most urgent first
+  next_tasks: FieldTask[];  // my open tasks everywhere, most urgent first (at most 3)
+  recent_issues: FieldHomeIssue[];  // newest open/ack issues at my booths (at most 3)
 };
 
 /** GET /api/v1/m/tasks: the same task shape as the leaders' list (TaskOut) */

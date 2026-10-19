@@ -1,8 +1,12 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertCircle, ChevronRight, CloudOff, Flag, Flame, ListTodo, Loader2, MapPin, MapPinOff, Megaphone, PenLine } from "lucide-react";
+import { CloudOff, Flag, Loader2, MapPinOff, Megaphone, PenLine } from "lucide-react";
+import { EmptyCard } from "@/components/shared/EmptyCard";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { SectionHeader } from "@/components/shared/SectionHeader";
+import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -11,35 +15,36 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useFieldHome } from "../hooks/useFieldHome";
-import { UpNext } from "./UpNext";
-import { WeekStrip } from "./WeekStrip";
+import { TaskCard } from "./TaskCard";
+import { WeekChart } from "./WeekChart";
 
-const STAT_ICON = { tasks: ListTodo, issues: AlertCircle, booths: MapPin, streak: Flame } as const;
-
-const BOOTH_ROW =
-  "group grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 px-4 py-3 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus md:grid-cols-[minmax(0,1fr)_minmax(12rem,1.4fr)_auto] md:items-center";
+const LINK = "rounded-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus";
 
 function HomeSkeleton() {
   return (
     <div aria-busy aria-label="Loading home" className="flex flex-col gap-4">
       <Skeleton className="h-7 w-40 rounded-md" />
       <Skeleton className="h-4 w-56 rounded-md" />
-      <Skeleton className="h-[74px] rounded-lg" />
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-5 w-28 rounded-md" />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Skeleton className="h-28 rounded-lg" />
-          <Skeleton className="h-28 rounded-lg" />
-        </div>
+      <Skeleton className="h-16 rounded-lg" />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Skeleton className="h-20 rounded-lg" />
+        <Skeleton className="h-20 rounded-lg" />
+        <Skeleton className="h-20 rounded-lg" />
       </div>
       <Skeleton className="h-36 rounded-lg" />
-      <Skeleton className="h-20 rounded-lg" />
+      <Skeleton className="h-24 rounded-lg" />
     </div>
   );
 }
 
 export function FieldHomeScreen() {
   const h = useFieldHome();
+  const [picked, setPicked] = useState<number | null>(null);
+  const last = Math.max(0, h.week.length - 1);
+  const day = h.week[Math.min(picked ?? last, last)];
+  const dayLabel = day
+    ? new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })
+    : "";
 
   if (h.error) {
     return <EmptyState icon={CloudOff} title="Couldn't load your work" message={h.error} action={<Button variant="outline" onClick={h.retry}>Try again</Button>} />;
@@ -55,6 +60,7 @@ export function FieldHomeScreen() {
             {h.hello}
             {h.covers && <> · {h.covers}</>}
           </p>
+          {h.status && <p className="mt-1 text-sm font-medium text-text-subtle">{h.status}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" nativeButton={false} render={<Link href="/user/report" />}>
@@ -95,73 +101,115 @@ export function FieldHomeScreen() {
 
           {h.completeError && <p role="alert" className="text-sm text-danger">{h.completeError}</p>}
 
-          <motion.div variants={fadeUp}>
-            <UpNext rows={h.upNext} onComplete={h.completeTask} />
-          </motion.div>
-
-          <motion.dl variants={fadeUp} className="grid grid-cols-2 divide-border rounded-lg border border-border bg-surface md:grid-cols-4 md:divide-x">
-            {h.totals.map((t) => {
-              const Icon = STAT_ICON[t.key as keyof typeof STAT_ICON];
-              return (
-                <div key={t.key} className="flex flex-col gap-1 px-4 py-3">
-                  <dt className="flex items-center gap-1.5 text-xs text-text-subtle">
-                    <Icon size={14} strokeWidth={1.75} className="text-text-subtlest" aria-hidden />
-                    {t.label}
-                  </dt>
-                  <dd className={cn("text-xl leading-6 font-semibold tabular-nums text-text", t.tone)}>{t.value}</dd>
-                </div>
-              );
-            })}
-          </motion.dl>
-
-          <motion.section variants={fadeUp} className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-base font-semibold text-text">Your booths</h2>
-              <Link href="/user/booths" className="rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus">
-                Manage
-              </Link>
-            </div>
-            {h.switchError && <p role="alert" className="text-sm text-danger">{h.switchError}</p>}
-            <div className={cn("overflow-hidden rounded-lg border border-border bg-surface transition-opacity", h.switchingTo !== null && "opacity-60")}>
-              <ul className="divide-y divide-border">
-                {h.booths.map((b) => (
-                  <li key={b.id}>
-                    <button type="button" onClick={() => h.openBooth(b.id)} disabled={h.switchingTo !== null} className={BOOTH_ROW}>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold text-text">{b.title}</span>
-                        <span className="block truncate text-xs text-text-subtle">{b.village}</span>
-                      </span>
-
-                      <span className="col-span-2 row-start-2 flex flex-col gap-1 md:col-span-1 md:col-start-2 md:row-start-1 md:max-w-[26rem]">
-                        <span className="flex items-center gap-2">
-                          <ProgressBar
-                            value={b.percent}
-                            aria-label={`${b.title} task progress`}
-                            className="flex-1 [&_[data-slot=progress-track]]:h-1.5"
-                          />
-                          <span className="w-9 text-right text-xs tabular-nums text-text-subtle">{b.percent}%</span>
+          <motion.section variants={fadeUp} className="flex flex-col gap-3">
+            <SectionHeader
+              title="Up next"
+              count={h.upNext.length}
+              action={<Link href="/user/tasks" className={cn(LINK, "text-sm")}>See all my tasks</Link>}
+            />
+            {h.upNext.length === 0 ? (
+              <EmptyCard>Nothing needs you right now. New work will show up here.</EmptyCard>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {h.upNext.map((t) => (
+                  <li key={t.id}>
+                    <TaskCard
+                      title={t.title}
+                      taskNumber={t.taskNumber}
+                      due={t.due}
+                      bucket={t.bucket}
+                      href={t.marked ? undefined : `/user/tasks/${t.id}`}
+                      action={t.marked ? (
+                        <span className="flex items-center gap-1.5 text-xs text-text-subtle">
+                          Marked done ·
+                          <button type="button" onClick={() => h.undo(t.id)} className={LINK}>Undo</button>
                         </span>
-                        <span className="text-xs text-text-subtle">{b.progressLabel}</span>
-                      </span>
-
-                      <span className="col-start-2 row-start-1 flex items-center gap-2 justify-self-end md:col-start-3">
-                        <span className="text-xs text-text-subtle">{b.pending} pending</span>
-                        {b.openIssues > 0 && <span className="text-xs font-medium text-danger">{b.openIssues} {b.openIssues === 1 ? "issue" : "issues"}</span>}
-                        <ChevronRight size={16} strokeWidth={1.75} className="shrink-0 text-text-subtlest transition-transform group-hover:translate-x-0.5" />
-                      </span>
-                    </button>
+                      ) : (
+                        <Button variant="outline" size="xs" onClick={() => h.markDone(t.id)}>Mark done</Button>
+                      )}
+                    />
                   </li>
                 ))}
               </ul>
-            </div>
+            )}
+            {h.more > 0 && <p className="text-xs text-text-subtle">{h.more} more open {h.more === 1 ? "task" : "tasks"} across your booths</p>}
+          </motion.section>
+
+          <motion.div variants={fadeUp} className="grid gap-4 sm:grid-cols-3">
+            {h.tiles.map((t) => (
+              <StatTile key={t.key} label={t.label} value={t.value} icon={t.icon} href={t.href} hint={t.hint} tone={t.tone} />
+            ))}
+          </motion.div>
+
+          {h.issues.length > 0 && (
+            <motion.section variants={fadeUp} className="flex flex-col gap-2">
+              <SectionHeader title="Open issues" count={h.issues.length} />
+              <Card size="sm" className="gap-0 py-0">
+                <ul className="divide-y divide-border">
+                  {h.issues.map((i) => (
+                    <li key={i.id} className="flex items-start gap-2 px-4 py-3">
+                      <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", i.status === "open" ? "bg-danger" : "bg-info")} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-text">{i.text}</span>
+                        <span className="block text-xs text-text-subtle">
+                          Booth {i.booth} · {i.status === "open" ? "Open" : "Acknowledged"}
+                          {i.mine && " · you reported this"}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-xs text-text-subtle">{i.age}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            </motion.section>
+          )}
+
+          <motion.section variants={fadeUp} className="flex flex-col gap-2">
+            <SectionHeader title="Your booths" action={<Link href="/user/booths" className={cn(LINK, "text-sm")}>Manage</Link>} />
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {h.booths.map((b) => (
+                <li key={b.id}>
+                  <Link
+                    href={b.href}
+                    className="flex h-full flex-col gap-3 rounded-lg border border-border bg-surface p-4 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                  >
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-semibold text-text">Booth {b.number}</span>
+                      <span className="truncate text-xs text-text-subtle">{b.village}</span>
+                    </span>
+                    <span className="flex flex-col gap-1.5">
+                      <ProgressBar value={b.percent} aria-label={`Booth ${b.number} task progress`} className="[&_[data-slot=progress-track]]:h-1.5" />
+                      <span className="text-xs text-text-subtle">{b.progressLabel}</span>
+                    </span>
+                    <span className="mt-auto flex items-center justify-between gap-2 text-xs">
+                      <span className="text-text-subtle">{b.pending} pending</span>
+                      {b.openIssues > 0 && <span className="font-medium text-danger">{b.openIssues} {b.openIssues === 1 ? "issue" : "issues"}</span>}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </motion.section>
 
           <motion.section variants={fadeUp} className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-base font-semibold text-text">This week</h2>
-              <span className="text-xs text-text-subtle">Tasks you completed each day</span>
-            </div>
-            <WeekStrip items={h.week} />
+            <SectionHeader title="This week" action={<span className="text-xs text-text-subtle">Tasks you completed each day</span>} />
+            <Card size="sm" className="flex-col gap-3">
+              <WeekChart days={h.week} selected={Math.min(picked ?? last, last)} onSelect={setPicked} />
+              {day && (
+                <div className="flex flex-col gap-2 border-t border-border pt-3">
+                  <p className="text-xs text-text-subtle">
+                    {day.count === 0 ? `Nothing completed on ${dayLabel}` : `${day.count} completed on ${dayLabel}`}
+                  </p>
+                  <ul className="flex flex-col gap-2">
+                    {day.tasks.map((t) => (
+                      <li key={t.id}>
+                        <TaskCard title={t.title} taskNumber={t.id} due={`Booth ${t.booth}`} bucket="completed" href={`/user/tasks/${t.id}`} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Card>
           </motion.section>
         </motion.div>
       )}
