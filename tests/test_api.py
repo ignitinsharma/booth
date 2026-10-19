@@ -673,6 +673,7 @@ def test_field_home_api(field, leader, db):
 
 
 def test_field_home_dashboard_api(field, leader, db):
+    from app.timeutil import utcnow
     b14, b15 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15))
     harpreet = db.scalar(select(User).where(User.phone == FIELD))
     lc = leader.get("/api/v1/csrf").json()["token"]
@@ -681,11 +682,14 @@ def test_field_home_dashboard_api(field, leader, db):
 
     h = field.get("/api/v1/m/home").json()
     t = h["totals"]
-    assert set(t) == {"open_tasks", "open_issues", "booths", "streak"}
+    assert set(t) == {"open_tasks", "overdue", "open_issues", "booths", "streak"}
     assert t["booths"] == 2 and t["streak"] == h["streak"] and isinstance(t["open_issues"], int)
     open_now = db.scalar(select(func.count()).select_from(Task).where(
         Task.assignee_id == harpreet.id, Task.status != "done"))
     assert t["open_tasks"] == open_now and t["open_tasks"] >= 2
+    overdue_now = db.scalar(select(func.count()).select_from(Task).where(
+        Task.assignee_id == harpreet.id, Task.status != "done", Task.due_at.is_not(None), Task.due_at < utcnow()))
+    assert t["overdue"] == overdue_now <= t["open_tasks"]
 
     rows = h["booth_rows"]
     assert [r["number"] for r in rows] == [14, 15]                       # ordered by booth number
@@ -695,13 +699,20 @@ def test_field_home_dashboard_api(field, leader, db):
     week = h["week"]
     assert len(week) == 7 and [w["date"] for w in week] == sorted(w["date"] for w in week)  # oldest first
     assert all(len(w["label"]) == 3 for w in week)
+    assert all(set(w) == {"date", "label", "count", "tasks"} and w["count"] >= len(w["tasks"]) for w in week)
+
+    issues = h["recent_issues"]
+    assert len(issues) <= 3
+    assert all(set(i) == {"id", "text", "booth", "status", "mine", "age"} for i in issues)
+    assert all(i["status"] in {"open", "ack"} and i["booth"] in {14, 15} for i in issues)
+    assert all(isinstance(i["mine"], bool) and i["age"] for i in issues)
 
     nxt = h["next_tasks"]
-    assert 1 <= len(nxt) <= 5
+    assert 1 <= len(nxt) <= 3
     mine = {x.id for x in db.scalars(select(Task).where(Task.assignee_id == harpreet.id, Task.status != "done"))}
     assert {x["id"] for x in nxt} <= mine                               # only my open tasks
     assert all(x["state"] != "done" for x in nxt)
-    assert {b14.id, b15.id} <= {x["booth_id"] for x in nxt}             # spans every booth I cover
+    assert {x["booth_id"] for x in nxt} <= {b14.id, b15.id}             # only my booths
     due = [(x["due_at"] is None, x["due_at"] or "") for x in nxt]
     assert due == sorted(due)                                           # overdue/soonest first, no due date last
 
@@ -709,7 +720,10 @@ def test_field_home_dashboard_api(field, leader, db):
     done = field.post(f"/api/v1/m/tasks/{ids[0]}/complete", json={"note": ""}, headers={"X-CSRF-Token": fc})
     assert done.status_code == 204
     after = field.get("/api/v1/m/home").json()
-    assert after["week"][-1]["date"] == week[-1]["date"] and after["week"][-1]["count"] >= 1  # today ticks up
+    today = after["week"][-1]
+    assert today["date"] == week[-1]["date"] and today["count"] >= 1  # today ticks up
+    assert ids[0] in {x["id"] for x in today["tasks"]}                 # and carries the day's tasks
+    assert all(set(x) == {"id", "title", "booth"} and x["booth"] in {14, 15} for x in today["tasks"])
     assert after["totals"]["open_tasks"] == t["open_tasks"] - 1
     assert ids[0] not in {x["id"] for x in after["next_tasks"]}         # completed task leaves "Up next"
 
@@ -798,6 +812,37 @@ def test_field_task_board_empty_booth_rows_last(field, db):
         assert list(rows)[-1] == 22  # nothing to do: last
     finally:
         db.rollback()  # the extra assignment and task are only for this test
+
+
+def test_field_home_week_keep_and_recent_issues(field, db):
+    """The Home week chart keeps a handful per day, and the issues panel shows only mine, newest first."""
+    from app.models import Assignment, Issue, IssueStatus
+    from app.services import field as field_service
+    from app.timeutil import utcnow
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    b14, far = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 22))
+    db.add(Assignment(user_id=harpreet.id, booth_id=far.id))
+    for i in range(8):  # today's completions: more than the chart keeps
+        db.add(Task(title=f"Kept {i}", booth_id=b14.id, assignee_id=harpreet.id, status="done", completed_at=utcnow()))
+    for i in range(4):  # one older, four open at my booth, one resolved, one at the far booth
+        db.add(Issue(booth_id=b14.id, text=f"Issue {i}", reported_by_id=harpreet.id if i % 2 == 0 else None,
+                     status=IssueStatus.open))
+    db.add(Issue(booth_id=far.id, text="Far away", status=IssueStatus.open))
+    db.add(Issue(booth_id=b14.id, text="Already resolved", status=IssueStatus.resolved))
+    db.flush()
+    db.expire_all()
+    try:
+        today = field_service.week_activity(db, harpreet)[-1]
+        assert today["count"] >= 8 and len(today["tasks"]) == 5  # count is the total, the list is capped
+        assert all(set(t) == {"id", "title", "booth"} and t["booth"] == 14 for t in today["tasks"])
+
+        issues = field_service.recent_issues(db, harpreet, limit=3)
+        assert len(issues) == 3
+        assert [i.created_at for i in issues] == sorted((i.created_at for i in issues), reverse=True)
+        assert all(i.status in (IssueStatus.open, IssueStatus.ack) and "resolved" not in i.text for i in issues)
+        assert all(i.booth_id in {b14.id, far.id} for i in issues)  # only booths I cover
+    finally:
+        db.rollback()
 
 
 def test_field_task_actions_api(field, leader, db):

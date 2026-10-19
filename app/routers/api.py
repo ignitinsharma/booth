@@ -676,6 +676,7 @@ class FieldAnnouncementOut(BaseModel):
 
 class FieldHomeTotalsOut(BaseModel):
     open_tasks: int    # my open tasks across all my booths
+    overdue: int       # of those, past their due time
     open_issues: int   # open/ack issues at any of my booths
     booths: int
     streak: int
@@ -691,10 +692,26 @@ class FieldHomeBoothOut(BaseModel):
     open_issues: int   # open/ack issues at this booth
 
 
+class FieldHomeDoneOut(BaseModel):
+    id: int
+    title: str
+    booth: int         # booth number
+
+
 class FieldHomeWeekOut(BaseModel):
     date: str          # YYYY-MM-DD
     label: str         # short weekday, e.g. "Mon"
     count: int         # my tasks completed that day
+    tasks: list[FieldHomeDoneOut]  # first few of them (the day's list under the chart)
+
+
+class FieldHomeIssueOut(BaseModel):
+    id: int
+    text: str
+    booth: int         # booth number
+    status: str        # "open" | "ack"
+    mine: bool         # I reported it
+    age: str           # "2 hr ago"
 
 
 class FieldHomeOut(BaseModel):
@@ -712,6 +729,7 @@ class FieldHomeOut(BaseModel):
     totals: FieldHomeTotalsOut                 # across all my booths (the Home dashboard)
     booth_rows: list[FieldHomeBoothOut]        # one row per booth I cover
     week: list[FieldHomeWeekOut]               # tasks completed per day, oldest first
+    recent_issues: list[FieldHomeIssueOut]     # newest open/ack issues at my booths
     next_tasks: list[TaskOut]                  # my open tasks everywhere, most urgent first (Home "Up next")
 
 
@@ -1469,7 +1487,10 @@ def field_home(request: Request, booth: int | None = None, user: User = Depends(
         totals=FieldHomeTotalsOut(**field_service.home_totals(db, user, h["streak"])),
         booth_rows=[FieldHomeBoothOut(**x) for x in field_service.booth_rows(db, user)],
         week=[FieldHomeWeekOut(**x) for x in field_service.week_activity(db, user)],
-        next_tasks=[_task_out(t) for t in field_service.next_tasks(db, user)])
+        next_tasks=[_task_out(t) for t in field_service.next_tasks(db, user, limit=3)],
+        recent_issues=[FieldHomeIssueOut(id=i.id, text=i.text, booth=i.booth.number, status=i.status.value,
+                                         mine=i.reported_by_id == user.id, age=ago(i.created_at))
+                       for i in field_service.recent_issues(db, user, limit=3)])
 
 
 @router.post("/m/announcements/{ann_id}/ack", status_code=204)
