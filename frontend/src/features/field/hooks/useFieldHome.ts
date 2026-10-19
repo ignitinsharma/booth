@@ -58,7 +58,7 @@ export function useFieldHome() {
           { key: "tasks", label: "Open tasks", value: data.totals.open_tasks, tone: "" },
           { key: "issues", label: "Open issues", value: data.totals.open_issues, tone: data.totals.open_issues > 0 ? "text-danger" : "" },
           { key: "booths", label: "Booths", value: data.totals.booths, tone: "" },
-          { key: "streak", label: "Day streak", value: data.totals.streak, tone: data.totals.streak > 0 ? "text-success" : "" },
+          { key: "streak", label: "Day streak", value: data.totals.streak, tone: "" },
         ]
       : [],
 

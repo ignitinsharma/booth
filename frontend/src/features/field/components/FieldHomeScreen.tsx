@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronRight, CloudOff, Flag, Loader2, MapPinOff, Megaphone, PenLine } from "lucide-react";
+import { AlertCircle, ChevronRight, CloudOff, Flag, Flame, ListTodo, Loader2, MapPin, MapPinOff, Megaphone, PenLine } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { useFieldHome } from "../hooks/useFieldHome";
 import { UpNext } from "./UpNext";
 import { WeekBars } from "./WeekBars";
+
+const STAT_ICON = { tasks: ListTodo, issues: AlertCircle, booths: MapPin, streak: Flame } as const;
 
 const BOOTH_ROW = "group flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
@@ -90,12 +92,18 @@ export function FieldHomeScreen() {
           </motion.div>
 
           <motion.dl variants={fadeUp} className="grid grid-cols-2 divide-border rounded-lg border border-border bg-surface md:grid-cols-4 md:divide-x">
-            {h.totals.map((t) => (
-              <div key={t.key} className="flex flex-col gap-0.5 px-4 py-3">
-                <dt className="text-xs text-text-subtle">{t.label}</dt>
-                <dd className={cn("text-xl font-semibold tabular-nums text-text", t.tone)}>{t.value}</dd>
-              </div>
-            ))}
+            {h.totals.map((t) => {
+              const Icon = STAT_ICON[t.key as keyof typeof STAT_ICON];
+              return (
+                <div key={t.key} className="flex flex-col gap-1 px-4 py-3">
+                  <dt className="flex items-center gap-1.5 text-xs text-text-subtle">
+                    <Icon size={14} strokeWidth={1.75} className="text-text-subtlest" aria-hidden />
+                    {t.label}
+                  </dt>
+                  <dd className={cn("text-xl leading-6 font-semibold tabular-nums text-text", t.tone)}>{t.value}</dd>
+                </div>
+              );
+            })}
           </motion.dl>
 
           <motion.section variants={fadeUp} className="flex flex-col gap-2">
