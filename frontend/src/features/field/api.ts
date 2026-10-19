@@ -10,7 +10,8 @@ export const fieldApi = {
   task: (id: number) => api.get<TaskDetail>(`/m/tasks/${id}`),
   reportOptions: (task: number | null) => api.get<ReportOptions>(`/m/report-options${task ? `?task=${task}` : ""}`),
   booths: () => api.get<FieldBooths>("/m/booths"),
-  daily: () => api.get<FieldDaily>("/m/daily"),
+  /** Passing a booth shows that booth's update; it also becomes the current one (kept in the session). */
+  daily: (booth?: number) => api.get<FieldDaily>(`/m/daily${booth ? `?booth=${booth}` : ""}`),
   me: () => api.get<FieldMe>("/m/me"),
   badges: () => api.get<{ unread: number }>("/m/badges"),
 };
