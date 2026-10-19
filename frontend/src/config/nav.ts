@@ -1,5 +1,5 @@
 import {
-  Building2, ChartColumn, CircleAlert, ClipboardCheck, House, LayoutDashboard, ListChecks, MapPinned, Megaphone,
+  Building2, ChartColumn, CircleAlert, House, LayoutDashboard, ListChecks, MapPinned, Megaphone,
   MessageCircle, MessagesSquare, Milestone, ShieldCheck, UserRound, Users, type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/features/auth";
@@ -49,8 +49,6 @@ export const fieldNav: NavItem[] = [
   { href: "/user", label: "Home", icon: House, exact: true, bottom: true },
   { href: "/user/booths", label: "My booths", icon: MapPinned },
   { href: "/user/tasks", label: "Tasks", icon: ListChecks, bottom: true },
-  { href: "/user/daily", label: "Daily update", icon: ClipboardCheck },
-  { href: "/user/report", label: "Report issue", icon: CircleAlert },
   { href: "/user/messages", label: "Messages", icon: MessageCircle, badge: "messages", bottom: true },
   { href: "/user/me", label: "Me", icon: UserRound, bottom: true, also: ["/user/password"] },
 ];
