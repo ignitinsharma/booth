@@ -1,3 +1,4 @@
+export { DailyUpdateDialog } from "./components/DailyUpdateDialog";
 export { FieldBoothsScreen } from "./components/FieldBoothsScreen";
 export { FieldDailyScreen } from "./components/FieldDailyScreen";
 export { FieldHomeScreen } from "./components/FieldHomeScreen";

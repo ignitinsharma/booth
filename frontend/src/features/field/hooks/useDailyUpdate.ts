@@ -14,7 +14,12 @@ export const PROBLEM_OPTIONS: { value: "no" | "yes"; label: string }[] = [
 
 type Fields = { boothId: number; summary: string; households: number; problem: "no" | "yes" };
 
-export function useDailyUpdate() {
+type Options = {
+  /** Modal version: take over after a save (close, then maybe go on to the report form). */
+  onDone?: (result: { problem: "no" | "yes" }) => void;
+};
+
+export function useDailyUpdate({ onDone }: Options = {}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data, isPending, error, refetch } = useQuery({ queryKey: ["field-daily"], queryFn: fieldApi.daily });
@@ -56,7 +61,8 @@ export function useDailyUpdate() {
       };
       void Promise.all(["field-daily", "field-home", "field-booths"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
       // like the old app: a problem goes straight on to the report form
-      router.push(f!.problem === "yes" ? "/user/report" : "/user");
+      if (onDone) onDone({ problem: f!.problem });
+      else router.push(f!.problem === "yes" ? "/user/report" : "/user");
     },
   });
 
@@ -81,6 +87,8 @@ export function useDailyUpdate() {
     setProblem: (problem: "no" | "yes") => change({ problem }),
 
     isSaving: save.isPending || save.isSuccess,
+    /** Work in flight — a modal must not close mid-save. */
+    isBusy: save.isPending || booth.isSwitching,
     saveError: save.error?.message ?? "",
     submitLabel: `${e ? "Save" : "Submit"} for ${b ? `Booth ${b.number}` : "this booth"}`,
     submit: (event: React.FormEvent) => {
