@@ -27,6 +27,16 @@ export const TASK_STATUS: Record<TaskStatus, Status> = {
   overdue: { label: "Overdue", color: COLOR.red, tone: "danger" },
 };
 
+export type TaskBucket = "overdue" | "today" | "upcoming" | "completed";
+
+/** How a task reads on the tasks board: how soon it's due, not its workflow status (app/services/field.py). */
+export const TASK_BUCKET: Record<TaskBucket, Status> = {
+  overdue: { label: "Overdue", color: COLOR.red, tone: "danger" },
+  today: { label: "Due today", color: COLOR.orange, tone: "warning" },
+  upcoming: { label: "Upcoming", color: "var(--color-text-subtlest)", tone: "neutral" },
+  completed: { label: "Completed", color: COLOR.green, tone: "success" },
+};
+
 type Chip = { label: string; tone: LozengeTone };
 
 /** Only raised priorities get a lozenge, so normal tasks stay quiet. */

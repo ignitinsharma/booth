@@ -3,10 +3,19 @@ import type { LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-type Props = { label: string; value: number; icon: LucideIcon; href?: string };
+type Props = {
+  label: string;
+  value: number;
+  icon: LucideIcon;
+  href?: string;
+  /** A quiet line under the label, e.g. how to start a streak that's still zero. */
+  hint?: string;
+  /** "danger" tints the number (used when open issues need attention). */
+  tone?: "default" | "danger";
+};
 
 /** A single number with its label. Lifts on hover when it links somewhere. */
-export function StatTile({ label, value, icon: Icon, href }: Props) {
+export function StatTile({ label, value, icon: Icon, href, hint, tone = "default" }: Props) {
   const body = (
     <Card
       size="sm"
@@ -18,9 +27,12 @@ export function StatTile({ label, value, icon: Icon, href }: Props) {
       <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-neutral-subtle text-text-subtle">
         <Icon size={20} strokeWidth={1.75} />
       </span>
-      <div>
-        <div className="text-2xl font-medium tabular-nums text-text">{value}</div>
+      <div className="min-w-0">
+        <div className={cn("text-2xl font-medium tabular-nums", tone === "danger" ? "text-danger" : "text-text")}>
+          {value}
+        </div>
         <div className="text-xs text-text-subtle">{label}</div>
+        {hint && <div className="mt-0.5 text-xs text-text-subtlest">{hint}</div>}
       </div>
     </Card>
   );
