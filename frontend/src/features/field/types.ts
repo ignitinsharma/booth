@@ -1,5 +1,11 @@
 /** GET /api/v1/m/home (app/routers/api.py) */
 export type FieldBooth = { id: number; number: number; village: string };
+export type FieldHomeTotals = { open_tasks: number; open_issues: number; booths: number; streak: number };
+export type FieldHomeBoothRow = {
+  id: number; number: number; village: string;
+  pending: number; done: number; total: number; open_issues: number;
+};
+export type FieldHomeWeek = { date: string; label: string; count: number };
 export type FieldHome = {
   greeting: string;
   first_name: string;
@@ -12,6 +18,9 @@ export type FieldHome = {
   updated_today: boolean;
   unread: number;
   announcements: { id: number; title: string; body: string; priority: "normal" | "high" | "urgent"; require_ack: boolean; when: string }[];
+  totals: FieldHomeTotals;
+  booth_rows: FieldHomeBoothRow[];
+  week: FieldHomeWeek[];
 };
 
 /** GET /api/v1/m/tasks: the same task shape as the leaders' list (TaskOut) */
