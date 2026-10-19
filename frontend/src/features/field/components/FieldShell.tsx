@@ -49,7 +49,9 @@ export function FieldShell({ children }: { children: React.ReactNode }) {
       }
       banner={banner}
     >
-      {s.ready ? children : null}
+      {/* Always render the page: pages show their own skeletons, and a client gate returning null
+          makes Next drop the segment from prerendering (instant-navigation validation). */}
+      {children}
     </AppShell>
   );
 }
