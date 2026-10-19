@@ -112,7 +112,7 @@ export function OrgScreen() {
                   A person and a booth are linked by an assignment, and a person can hold as many assignments as needed. Booth number is unique
                   within a constituency and is the identifier used everywhere.
                 </p>
-                <p>Leaders see the booths of the constituencies they are given on the People &amp; roles page. Field people see only the booths they are assigned to.</p>
+                <p>Leaders see the booths of the constituencies they are given on the People page. Field people see only the booths they are assigned to.</p>
               </CardContent>
             </Card>
           </div>

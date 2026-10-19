@@ -71,7 +71,7 @@ export function useUsers() {
     retry: () => refetch(),
 
     counts,
-    roleTiles: ROLES.map((r) => ({ role: r, label: `${ROLE_LABEL[r]}s`, value: counts[r], href: `/admin/users?role=${r}` })),
+    roleTiles: ROLES.map((r) => ({ role: r, label: `${ROLE_LABEL[r]}s`, value: counts[r], href: `/people?role=${r}` })),
     filters: [{ value: "all" as Filter, label: "All", count: (data?.users ?? []).length }, ...ROLES.map((r) => ({ value: r as Filter, label: ROLE_LABEL[r], count: counts[r] }))],
     filter,
     setFilter: (f: Filter) => sync({ filter: f }),
