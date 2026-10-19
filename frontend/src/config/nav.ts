@@ -1,6 +1,6 @@
 import {
-  Building2, ChartColumn, CircleAlert, LayoutDashboard, ListChecks, MapPinned, Megaphone, MessagesSquare,
-  Milestone, ShieldCheck, Users, type LucideIcon,
+  Building2, ChartColumn, CircleAlert, ClipboardCheck, House, LayoutDashboard, ListChecks, MapPinned, Megaphone,
+  MessageCircle, MessagesSquare, Milestone, ShieldCheck, UserRound, Users, type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/features/auth";
 
@@ -16,6 +16,10 @@ export type NavItem = {
   badge?: NavBadge;
   /** Active only on this exact path, not its children. */
   exact?: boolean;
+  /** Also counts as active on these extra paths (e.g. Me stays lit on /password). */
+  also?: string[];
+  /** Shows in the phone bottom bar; the rest go behind "More". */
+  bottom?: boolean;
 };
 
 /** A NavItem resolved for the current user and page. */
@@ -38,6 +42,17 @@ export const adminNav: NavItem[] = [
   { href: "/admin", label: "Organisation", icon: Building2, permission: "manage_users", exact: true },
   { href: "/admin/permissions", label: "Permissions", icon: ShieldCheck, permission: "manage_users" },
   { href: "/admin/roadmap", label: "Build phases", icon: Milestone, permission: "manage_users" },
+];
+
+/** The field app's own nav (DESIGN.md §7): same sidebar on desktop, four tabs + "More" on phones. */
+export const fieldNav: NavItem[] = [
+  { href: "/user", label: "Home", icon: House, exact: true, bottom: true },
+  { href: "/user/booths", label: "My booths", icon: MapPinned },
+  { href: "/user/tasks", label: "Tasks", icon: ListChecks, bottom: true },
+  { href: "/user/daily", label: "Daily update", icon: ClipboardCheck },
+  { href: "/user/report", label: "Report issue", icon: CircleAlert },
+  { href: "/user/messages", label: "Messages", icon: MessageCircle, badge: "messages", bottom: true },
+  { href: "/user/me", label: "Me", icon: UserRound, bottom: true, also: ["/user/password"] },
 ];
 
 /** How many items the phone bottom bar shows before "More". */
