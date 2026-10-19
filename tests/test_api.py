@@ -732,6 +732,74 @@ def test_field_tasks_api(field, leader, db):
     assert leader.get("/api/v1/m/tasks").status_code == 403
 
 
+def test_field_task_board_api(field, leader, db):
+    """The tasks page: one section per booth I cover, each task bucketed and ordered by urgency, with counts."""
+    from app.timeutil import local_today, timedelta
+    b14, b15 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15))
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    lc = leader.get("/api/v1/csrf").json()["token"]
+    today = local_today()
+
+    def make(title, booth, due):
+        return leader.post("/api/v1/tasks", json={"title": title, "booth_id": booth.id, "assignee_id": harpreet.id,
+                                                  "due_date": due, "due_time": "09:00"},
+                           headers={"X-CSRF-Token": lc}).json()["id"]
+
+    past = make("Board past", b14, (today - timedelta(days=2)).isoformat())
+    later = make("Board later", b14, (today + timedelta(days=3)).isoformat())
+    finished = make("Board finished", b15, "")
+    fc = field.get("/api/v1/csrf").json()["token"]
+    field.post(f"/api/v1/m/tasks/{finished}/complete", json={"note": ""}, headers={"X-CSRF-Token": fc})
+    assert leader.get("/api/v1/m/task-board").status_code == 403
+
+    board = field.get("/api/v1/m/task-board").json()
+    assert set(board) == {"server_now", "counts", "booths"} and set(board["counts"]) == {"overdue", "today", "completed"}
+    assert {b["number"] for b in board["booths"]} == {a.booth.number for a in harpreet.assignments}
+    assert board["counts"]["overdue"] == sum(b["overdue"] for b in board["booths"])
+    assert board["counts"]["completed"] == sum(b["completed"] for b in board["booths"])
+    assert board["counts"]["today"] == sum(1 for b in board["booths"] for t in b["tasks"] if t["bucket"] == "today")
+
+    rank = {name: i for i, name in enumerate(("overdue", "today", "upcoming", "completed"))}
+    for b in board["booths"]:
+        ids = [t["id"] for t in b["tasks"]]
+        assert len(ids) == len(set(ids)) and all(t["booth"] == b["number"] for t in b["tasks"])
+        assert b["active"] + b["completed"] == len(ids)  # the section header adds up
+        assert b["overdue"] == sum(1 for t in b["tasks"] if t["bucket"] == "overdue")
+        assert [rank[t["bucket"]] for t in b["tasks"]] == sorted(rank[t["bucket"]] for t in b["tasks"])
+
+    t14 = next(b for b in board["booths"] if b["number"] == 14)["tasks"]
+    order = [t["id"] for t in t14]
+    assert order.index(past) < order.index(later)  # overdue before a task due later
+    assert next(t for t in t14 if t["id"] == past)["bucket"] == "overdue"
+    assert next(t for t in t14 if t["id"] == later)["bucket"] == "upcoming"
+
+    t15 = next(b for b in board["booths"] if b["number"] == 15)["tasks"]
+    at = [t["id"] for t in t15].index(finished)
+    assert t15[at]["bucket"] == "completed"
+    assert at >= sum(1 for t in t15 if t["bucket"] != "completed")  # completed tasks sit at the end
+
+
+def test_field_task_board_empty_booth_rows_last(field, db):
+    """A booth I cover with nothing to do still gets a section, and quiet booths sort below busy ones."""
+    from app.models import Assignment
+    from app.services import field as field_service
+    from app.timeutil import timedelta, utcnow
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    b14, quiet = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 22))
+    db.add(Task(title="Overdue at 14", booth_id=b14.id, assignee_id=harpreet.id, due_at=utcnow() - timedelta(days=1)))
+    db.add(Assignment(user_id=harpreet.id, booth_id=quiet.id))
+    db.flush()
+    db.expire_all()
+    try:
+        rows = {b["number"]: b for b in field_service.task_board(db, harpreet)["booths"]}
+        assert {14, 15, 22} <= set(rows)  # the quiet booth is here too
+        assert rows[22]["tasks"] == [] and rows[22]["active"] == rows[22]["completed"] == 0
+        assert rows[14]["overdue"] and rows[14]["tasks"][0]["overdue"]  # overdue work first
+        assert list(rows)[-1] == 22  # nothing to do: last
+    finally:
+        db.rollback()  # the extra assignment and task are only for this test
+
+
 def test_field_task_actions_api(field, leader, db):
     from app.models import TaskEvent
     b14 = db.scalar(select(Booth).where(Booth.number == 14))

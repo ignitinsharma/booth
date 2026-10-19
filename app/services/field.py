@@ -1,12 +1,14 @@
 """The field person's app (/m): the current booth, their tasks, pending announcements and streak.
 Shared by the Jinja field app (routers/worker.py) and the JSON API."""
+from datetime import date
+
 from fastapi import HTTPException, Request
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..models import (Acknowledgement, Announcement, Assignment, AuditLog, Booth, DailyUpdate, Issue, IssueKind, IssueStatus,
                       Priority, Task, TaskEvent, TaskStatus, User, announcement_booths)
-from ..timeutil import day_start_utc, local_today, timedelta, to_local, utcnow
+from ..timeutil import day_start_utc, local_now, local_today, timedelta, to_local, utcnow, when
 from . import audit
 from .tasks import set_status
 
@@ -95,6 +97,57 @@ def next_tasks(db: Session, user: User, limit: int = 5) -> list[Task]:
                            .where(Task.assignee_id == user.id, Task.status != TaskStatus.done)
                            .order_by(Task.due_at.is_(None), Task.due_at, Task.id)
                            .limit(limit)))
+
+
+# how soon a task is due, not its workflow status (the tasks page groups and labels by this)
+BUCKETS = ("overdue", "today", "upcoming", "completed")
+
+
+def bucket(task: Task, today: date) -> str:
+    if task.status == TaskStatus.done:
+        return "completed"
+    if task.is_overdue:
+        return "overdue"
+    return "today" if task.due_at and to_local(task.due_at).date() == today else "upcoming"
+
+
+def _ordered(tasks: list[Task], today: date) -> list[tuple[str, Task]]:
+    """Each task with its bucket, overdue first, then today/upcoming by due date, completed most recent first."""
+    rank = {name: i for i, name in enumerate(BUCKETS)}
+    of = {t.id: bucket(t, today) for t in tasks}
+    soon = sorted((t for t in tasks if of[t.id] != "completed"),
+                  key=lambda t: (rank[of[t.id]], t.due_at is None, t.due_at or utcnow(), t.id))
+    done = sorted((t for t in tasks if of[t.id] == "completed"),
+                  key=lambda t: t.completed_at or utcnow(), reverse=True)
+    return [(of[t.id], t) for t in soon] + [("completed", t) for t in done]
+
+
+def task_board(db: Session, user: User) -> dict:
+    """Every task of mine, bucketed by urgency, under one heading per booth I cover (the field tasks page).
+
+    A section is returned for each of my booths even when it has no tasks, so the page can show the gaps.
+    """
+    tasks = list(db.scalars(select(Task).options(selectinload(Task.booth)).where(Task.assignee_id == user.id)))
+    by_booth: dict[int, list[Task]] = {}
+    for t in tasks:
+        by_booth.setdefault(t.booth_id, []).append(t)
+    booths = {b.id: b for b in user.booths}
+    booths.update({t.booth.id: t.booth for t in tasks})  # a task can outlive the assignment it was created under
+
+    today, counts, rows = local_today(), {"overdue": 0, "today": 0, "completed": 0}, []
+    for b in sorted(booths.values(), key=lambda x: x.number):
+        pairs = _ordered(by_booth.get(b.id, []), today)
+        n = {name: sum(1 for x, _ in pairs if x == name) for name in BUCKETS}
+        counts = {k: counts[k] + n[k] for k in counts}
+        rows.append({
+            "id": b.id, "number": b.number, "village": b.village,
+            "active": n["overdue"] + n["today"] + n["upcoming"], "completed": n["completed"], "overdue": n["overdue"],
+            "tasks": [{"id": t.id, "title": t.title, "booth": b.number, "due": when(t.due_at),
+                       "bucket": name, "overdue": name == "overdue"} for name, t in pairs],
+        })
+    # booths with something overdue first, then booths with work, then the quiet ones
+    rows.sort(key=lambda r: (r["overdue"] == 0, r["active"] == 0, r["number"]))
+    return {"server_now": local_now().isoformat(timespec="seconds"), "counts": counts, "booths": rows}
 
 
 def start_task(db: Session, user: User, task: Task) -> None:

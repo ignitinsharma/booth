@@ -721,6 +721,37 @@ class FieldTasksOut(BaseModel):
     tasks: list[TaskOut]  # mine at the current booth: open by due date, completed last
 
 
+class FieldBoardTaskOut(BaseModel):
+    id: int
+    title: str
+    booth: int
+    due: str      # "Today 6:00 PM", "—"
+    bucket: str   # overdue | today | upcoming | completed
+    overdue: bool
+
+
+class FieldBoardBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    active: int     # my open tasks here (overdue + due today + upcoming)
+    completed: int
+    overdue: int
+    tasks: list[FieldBoardTaskOut]  # overdue first, then due today/upcoming, completed last
+
+
+class FieldBoardCountsOut(BaseModel):
+    overdue: int
+    today: int
+    completed: int
+
+
+class FieldTaskBoardOut(BaseModel):
+    server_now: str  # campaign-time ISO stamp, for showing "as of" without trusting the device clock
+    counts: FieldBoardCountsOut        # across every booth I cover (the summary pills)
+    booths: list[FieldBoardBoothOut]   # one per booth I cover, urgent booths first
+
+
 class FieldReportOptionsOut(BaseModel):
     booths: list[FieldBoothOut]
     booth: FieldBoothOut | None           # preselected: the blocking task's booth, else the current booth
@@ -1461,6 +1492,12 @@ def field_tasks(request: Request, booth: int | None = None, user: User = Depends
     return FieldTasksOut(booths=[_field_booth(x) for x in user.booths], booth=_field_booth(b) if b else None,
                          tasks=[_task_out(t) for t in field_service.my_tasks(db, user, b)])
 
+
+
+@router.get("/m/task-board", response_model=FieldTaskBoardOut)
+def field_task_board(user: User = Depends(field_required), db: Session = Depends(get_db)):
+    """Every task of mine, grouped under each booth I cover: the field tasks page in one request."""
+    return FieldTaskBoardOut(**field_service.task_board(db, user))
 
 
 class NoteIn(BaseModel):
