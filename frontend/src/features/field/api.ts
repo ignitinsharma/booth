@@ -1,11 +1,12 @@
 import type { TaskDetail } from "@/features/tasks";
 import { api } from "@/lib/api";
-import type { DailyInput, FieldBooths, FieldDaily, FieldHome, FieldMe, FieldTasks, ReportInput, ReportOptions } from "./types";
+import type { DailyInput, FieldBooths, FieldDaily, FieldHome, FieldMe, FieldTaskBoard, ReportInput, ReportOptions } from "./types";
 
 export const fieldApi = {
   /** Passing a booth makes it the current booth (kept in the session, shared with the old /m app). */
   home: (booth?: number) => api.get<FieldHome>(`/m/home${booth ? `?booth=${booth}` : ""}`),
-  tasks: () => api.get<FieldTasks>("/m/tasks"),
+  /** Every task of mine, grouped under each booth I cover (the tasks page). */
+  taskBoard: () => api.get<FieldTaskBoard>("/m/task-board"),
   task: (id: number) => api.get<TaskDetail>(`/m/tasks/${id}`),
   reportOptions: (task: number | null) => api.get<ReportOptions>(`/m/report-options${task ? `?task=${task}` : ""}`),
   booths: () => api.get<FieldBooths>("/m/booths"),

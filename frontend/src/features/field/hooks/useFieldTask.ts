@@ -6,7 +6,6 @@ import { ApiError } from "@/lib/api";
 import { PRIORITY, TASK_STATUS } from "@/lib/status";
 import { fieldActions, fieldApi } from "../api";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
-import type { FieldTasks } from "../types";
 import type { TaskDetail } from "@/features/tasks";
 
 const NORMAL = { label: "Normal", tone: "neutral" as const };
@@ -59,13 +58,7 @@ export function useFieldTask() {
   const complete = useMutation({
     mutationFn: () => q.sendOrQueue(fieldActions.completeTask(id)),
     onSuccess: () => {
-      // show it as completed (and last, like the server sorts it) right away; the real data follows
-      queryClient.setQueryData<FieldTasks>(["field-tasks"], (old) => {
-        const done = old?.tasks.find((x) => x.id === id);
-        if (!old || !done) return old;
-        const updated = { ...done, state: "done" as const, status: "done" as const, overdue: false };
-        return { ...old, tasks: [...old.tasks.filter((x) => x.id !== id), updated] };
-      });
+      // the tasks page refetches on arrival (refresh() marks it stale), so it shows the new state
       void refresh();
       router.push("/user/tasks");
     },

@@ -1,67 +1,136 @@
 "use client";
-import Link from "next/link";
-import { motion } from "motion/react";
-import { ChevronRight, ClipboardCheck, CloudOff, MapPinOff } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, CloudOff, MapPinOff } from "lucide-react";
+import { EmptyCard } from "@/components/shared/EmptyCard";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { SectionHeader } from "@/components/shared/SectionHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { fadeUp, stagger } from "@/lib/motion";
+import { useSessionFlag } from "@/hooks/useStoredFlag";
+import { TASK_BUCKET } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { useFieldTasks } from "../hooks/useFieldTasks";
-import { BoothSwitch } from "./BoothSwitch";
-import { Lozenge } from "@/components/ui/lozenge";
+import { useSectionSpy } from "../hooks/useSectionSpy";
+import type { FieldBoardBooth } from "../types";
+import { TaskCard } from "./TaskCard";
 
+const PILLS = ["overdue", "today", "completed"] as const;
+const MORE = 10; // longer sections show this many tasks first
+
+/** My tasks: every task of mine, under one heading per booth I cover. */
 export function FieldTasksScreen() {
   const t = useFieldTasks();
+  const spy = useSectionSpy(t.booths.map((b) => `booth-${b.number}`));
+
+  if (t.error) {
+    return (
+      <EmptyState icon={CloudOff} title="Couldn't load your tasks" message={t.error}
+                  action={<Button variant="outline" onClick={t.retry}>Try again</Button>} />
+    );
+  }
+  if (t.isLoading) {
+    return (
+      <div aria-busy aria-label="Loading tasks" className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight text-text">My tasks</h1>
+        <Skeleton className="h-7 w-64 rounded-md" />
+        <Skeleton className="h-20 rounded-lg" />
+        <Skeleton className="h-40 rounded-lg" />
+      </div>
+    );
+  }
+  if (!t.hasBooths) {
+    return (
+      <EmptyState icon={MapPinOff} title="No booth assigned yet"
+                  message="Your leader will add you to a booth. It will appear here automatically." />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-medium tracking-tight text-text">My tasks</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-text">My tasks</h1>
 
-      {t.error ? (
-        <EmptyState icon={CloudOff} title="Couldn't load your tasks" message={t.error} action={<Button variant="outline" onClick={t.retry}>Try again</Button>} />
-      ) : t.isLoading ? (
-        <div aria-busy aria-label="Loading tasks" className="flex flex-col gap-3">
-          <Skeleton className="h-4 w-40 rounded-md" />
-          {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
-        </div>
-      ) : t.noBooth ? (
-        <EmptyState icon={MapPinOff} title="No booth assigned yet" message="Your leader will add you to a booth. It will appear here automatically." />
-      ) : (
+      <div className="flex flex-wrap items-center gap-2">
+        {PILLS.map((k) => (
+          <span key={k} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 text-xs text-text-subtle">
+            <span className="size-2 shrink-0 rounded-full" style={{ background: TASK_BUCKET[k].color }} />
+            <span className="font-semibold tabular-nums text-text">{t.counts[k]}</span>
+            {TASK_BUCKET[k].label}
+          </span>
+        ))}
+      </div>
+
+      {t.booths.length > 1 && (
+        <nav aria-label="Booths"
+             className="sticky top-14 z-20 -mx-4 flex gap-1 overflow-x-auto border-b border-border bg-page/95 px-4 py-1.5 backdrop-blur md:-mx-6 md:px-6">
+          {t.booths.map((b) => {
+            const id = `booth-${b.number}`;
+            const here = spy.active === id;
+            return (
+              <button key={b.id} type="button" onClick={() => spy.jump(id)} aria-current={here ? "location" : undefined}
+                      className={cn("shrink-0 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-focus",
+                                    here ? "bg-primary-subtle text-primary-subtle-text" : "text-text-subtle hover:bg-surface-hover hover:text-text")}>
+                Booth {b.number}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {t.booths.map((b) => <BoothSection key={b.id} booth={b} />)}
+    </div>
+  );
+}
+
+function BoothSection({ booth }: { booth: FieldBoardBooth }) {
+  const [showDone, toggleDone] = useSessionFlag(`boothops:tasks-done:${booth.number}`);
+  const [showAll, setShowAll] = useState(false);
+  const id = `booth-${booth.number}`;
+  const done = booth.tasks.filter((x) => x.bucket === "completed");
+  const open = booth.tasks.filter((x) => x.bucket !== "completed");
+  const shown = showAll ? open : open.slice(0, MORE);
+
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-27 flex-col gap-2">
+      <SectionHeader id={`${id}-title`} title={`Booth ${booth.number} · ${booth.village}`}
+                     action={<span className="shrink-0 text-xs text-text-subtle tabular-nums">{booth.active} active · {booth.completed} completed</span>} />
+
+      <ul className="flex flex-col gap-2">
+        {shown.map((x) => (
+          <li key={x.id}>
+            <TaskCard title={x.title} taskNumber={x.id} due={x.due} bucket={x.bucket} href={`/user/tasks/${x.id}`} />
+          </li>
+        ))}
+      </ul>
+
+      {open.length === 0 && (
+        <EmptyCard>
+          {done.length === 0 ? `No tasks assigned for Booth ${booth.number}.` : `All tasks done for Booth ${booth.number}.`}
+        </EmptyCard>
+      )}
+
+      {!showAll && open.length > MORE && (
+        <Button variant="ghost" size="xs" className="self-start" onClick={() => setShowAll(true)}>
+          Show {open.length - MORE} more
+        </Button>
+      )}
+
+      {done.length > 0 && (
         <>
-          <BoothSwitch s={t.booth} />
-          <div className={cn("flex flex-col gap-3 transition-opacity", t.booth.isSwitching && "opacity-60")}>
-            <p className="text-xs font-medium tracking-wide text-text-subtle uppercase">{t.boothLabel}</p>
-            {t.tasks.length === 0 ? (
-              <EmptyState icon={ClipboardCheck} title="No tasks here right now" message="Tasks your leader gives you at this booth show up here." />
-            ) : (
-              <motion.ul variants={stagger} initial="hidden" animate="show" className="flex flex-col gap-3">
-                {t.tasks.map((x) => (
-                  <motion.li key={x.id} variants={fadeUp}>
-                    <Link
-                      href={`/user/tasks/${x.id}`}
-                      style={{ borderLeftColor: x.edge }}
-                      className={cn(
-                        "group flex items-center gap-3 rounded-lg border border-l-4 border-border/60 bg-card px-4 py-3.5 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus active:scale-[0.99]",
-                        x.done && "opacity-70"
-                      )}
-                    >
-                      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <span className="flex items-center justify-between gap-2">
-                          <Lozenge tone={x.chip.tone}>{x.chip.label}</Lozenge>
-                          <span className={cn("text-xs tabular-nums", x.overdue ? "text-danger" : "text-text-subtle")}>{x.due}</span>
-                        </span>
-                        <span className={cn("text-sm font-semibold text-text", x.done && "line-through decoration-text-subtlest")}>{x.title}</span>
-                        <span className="text-xs text-text-subtle">{x.sub}</span>
-                      </span>
-                      <ChevronRight size={18} strokeWidth={1.75} className="shrink-0 text-text-subtlest transition-transform group-hover:translate-x-0.5" />
-                    </Link>
-                  </motion.li>
-                ))}
-              </motion.ul>
-            )}
-          </div>
+          <Button variant="ghost" size="xs" className="self-start" aria-expanded={showDone} onClick={toggleDone}>
+            <ChevronDown className={cn("transition-transform", !showDone && "-rotate-90")} />
+            Completed ({done.length})
+          </Button>
+          {showDone && (
+            <ul className="flex flex-col gap-2">
+              {done.map((x) => (
+                <li key={x.id}>
+                  <TaskCard title={x.title} taskNumber={x.id} due={x.due} bucket={x.bucket} href={`/user/tasks/${x.id}`} />
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
-    </div>
+    </section>
   );
 }

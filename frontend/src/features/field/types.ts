@@ -1,3 +1,5 @@
+import type { TaskBucket } from "@/lib/status";
+
 /** GET /api/v1/m/home (app/routers/api.py) */
 export type FieldBooth = { id: number; number: number; village: string };
 export type FieldHomeTotals = { open_tasks: number; open_issues: number; booths: number; streak: number };
@@ -35,7 +37,27 @@ export type FieldTask = {
   due: string;
   overdue: boolean;
 };
-export type FieldTasks = { booths: FieldBooth[]; booth: FieldBooth | null; tasks: FieldTask[] };
+
+/** GET /api/v1/m/task-board: every task of mine, bucketed by urgency under each booth I cover. */
+export type FieldBoardTask = {
+  id: number;
+  title: string;
+  booth: number;
+  due: string;
+  bucket: TaskBucket;
+  overdue: boolean;
+};
+export type FieldBoardBooth = FieldBooth & {
+  active: number;   // my open tasks here
+  completed: number;
+  overdue: number;
+  tasks: FieldBoardTask[];  // overdue first, then due today/upcoming, completed last
+};
+export type FieldTaskBoard = {
+  server_now: string;
+  counts: { overdue: number; today: number; completed: number };
+  booths: FieldBoardBooth[];  // booths with overdue work first
+};
 
 /** GET /api/v1/m/report-options */
 export type ReportOptions = {

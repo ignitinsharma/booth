@@ -1,24 +1,18 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { taskLook } from "@/lib/status";
 import { fieldApi } from "../api";
-import { useBoothSwitch } from "./useBoothSwitch";
 
+/** My tasks page: every task of mine, grouped under each booth I cover (GET /m/task-board). */
 export function useFieldTasks() {
-  const { data, isPending, error, refetch } = useQuery({ queryKey: ["field-tasks"], queryFn: fieldApi.tasks });
-  const booth = useBoothSwitch(data?.booths, data?.booth);
+  // key kept as "field-tasks": the task page, the offline queue and the booth switch all refresh it
+  const { data, isPending, error, refetch } = useQuery({ queryKey: ["field-tasks"], queryFn: fieldApi.taskBoard });
+  const booths = data?.booths ?? [];
   return {
     isLoading: isPending,
     error: error?.message ?? "",
     retry: () => refetch(),
-    booth,
-    noBooth: !!data && !data.booth,
-    boothLabel: data?.booth ? `Booth ${data.booth.number} · ${data.booth.village}` : "",
-    tasks: (data?.tasks ?? []).map((t) => ({
-      ...t,
-      ...taskLook(t),
-      done: t.status === "done",
-      sub: `Task #${t.id}${t.state === "progress" ? " · in progress" : ""}`,
-    })),
+    booths,
+    counts: data?.counts ?? { overdue: 0, today: 0, completed: 0 },
+    hasBooths: booths.length > 0,
   };
 }
