@@ -36,6 +36,17 @@ export const PRIORITY: Record<"normal" | "high" | "urgent", Chip | null> = {
   urgent: { label: "Urgent", tone: "danger" },
 };
 
+const PRIORITY_EDGE = { normal: "var(--color-text-subtlest)", high: "var(--color-data-orange)", urgent: "var(--color-data-red)" };
+
+/** How a task reads in a list: done and overdue show their status, everything else its priority. */
+export function taskLook(t: { status: TaskStatus; priority: "normal" | "high" | "urgent" }) {
+  if (t.status === "done" || t.status === "overdue") {
+    const s = TASK_STATUS[t.status];
+    return { edge: s.color, chip: { label: s.label, tone: s.tone } };
+  }
+  return { edge: PRIORITY_EDGE[t.priority], chip: PRIORITY[t.priority] ?? { label: "Normal", tone: "neutral" as LozengeTone } };
+}
+
 export type IssueKind = "problem" | "task_problem" | "information" | "urgent" | "other";
 export const ISSUE_KIND: Record<IssueKind, string> = {
   problem: "Problem",

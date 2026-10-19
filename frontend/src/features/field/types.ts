@@ -21,6 +21,7 @@ export type FieldHome = {
   totals: FieldHomeTotals;
   booth_rows: FieldHomeBoothRow[];
   week: FieldHomeWeek[];
+  next_tasks: FieldTask[];  // my open tasks everywhere, most urgent first
 };
 
 /** GET /api/v1/m/tasks: the same task shape as the leaders' list (TaskOut) */
