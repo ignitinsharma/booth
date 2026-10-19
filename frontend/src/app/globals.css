@@ -107,6 +107,8 @@
   /* Shadows: only floating layers (dropdowns, popovers, modals) */
   --shadow-raised: 0 1px 1px rgb(9 30 66 / 0.25), 0 0 1px rgb(9 30 66 / 0.31);
   --shadow-overlay: 0 8px 12px rgb(9 30 66 / 0.15), 0 0 1px rgb(9 30 66 / 0.31);
+  /* A hint of lift for overview/stat cards only (DESIGN.md §3) — cards stay otherwise flat */
+  --shadow-card: 0 1px 2px rgb(9 30 66 / 0.06), 0 2px 8px rgb(9 30 66 / 0.06);
 }
 
 /* shadcn theme variables, pointed at our tokens. No dark theme in this app. */
