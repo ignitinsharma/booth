@@ -87,8 +87,7 @@ export function useFieldHome() {
       };
     }),
 
-    week: week.map((w) => ({ label: w.label, count: w.count })),
-    weekMax: Math.max(1, ...week.map((w) => w.count)),
+    week,
 
     // tapping a booth makes it the current one and opens its tasks
     switchingTo: booth.isSwitching ? Number(booth.value) : null,

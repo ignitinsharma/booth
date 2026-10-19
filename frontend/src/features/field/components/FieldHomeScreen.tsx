@@ -12,7 +12,7 @@ import { fadeUp, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useFieldHome } from "../hooks/useFieldHome";
 import { UpNext } from "./UpNext";
-import { WeekBars } from "./WeekBars";
+import { WeekStrip } from "./WeekStrip";
 
 const STAT_ICON = { tasks: ListTodo, issues: AlertCircle, booths: MapPin, streak: Flame } as const;
 
@@ -24,9 +24,16 @@ function HomeSkeleton() {
     <div aria-busy aria-label="Loading home" className="flex flex-col gap-4">
       <Skeleton className="h-7 w-40 rounded-md" />
       <Skeleton className="h-4 w-56 rounded-md" />
-      <Skeleton className="h-64 rounded-lg" />
+      <Skeleton className="h-[74px] rounded-lg" />
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-5 w-28 rounded-md" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Skeleton className="h-28 rounded-lg" />
+          <Skeleton className="h-28 rounded-lg" />
+        </div>
+      </div>
+      <Skeleton className="h-36 rounded-lg" />
       <Skeleton className="h-20 rounded-lg" />
-      <Skeleton className="h-32 rounded-lg" />
     </div>
   );
 }
@@ -67,7 +74,7 @@ export function FieldHomeScreen() {
           <AnimatePresence initial={false}>
             {h.announcements.map((a) => (
               <motion.div key={a.id} layout exit={{ opacity: 0, height: 0, marginTop: -16 }} transition={{ duration: 0.25 }}>
-                <Card className="gap-2 border-warning-subtle bg-warning-subtle/40 px-5">
+                <Card className="gap-2 border-l-2 border-l-warning px-5">
                   <div className="flex items-center gap-2 text-xs font-medium text-warning-subtle-text">
                     <Megaphone size={14} strokeWidth={1.75} /> Announcement
                     {a.chip && <Lozenge tone={a.chip.tone}>{a.chip.label}</Lozenge>}
@@ -125,7 +132,7 @@ export function FieldHomeScreen() {
                         <span className="block truncate text-xs text-text-subtle">{b.village}</span>
                       </span>
 
-                      <span className="col-span-2 row-start-2 flex flex-col gap-1 md:col-span-1 md:col-start-2 md:row-start-1">
+                      <span className="col-span-2 row-start-2 flex flex-col gap-1 md:col-span-1 md:col-start-2 md:row-start-1 md:max-w-[26rem]">
                         <span className="flex items-center gap-2">
                           <ProgressBar
                             value={b.percent}
@@ -139,7 +146,7 @@ export function FieldHomeScreen() {
 
                       <span className="col-start-2 row-start-1 flex items-center gap-2 justify-self-end md:col-start-3">
                         <span className="text-xs text-text-subtle">{b.pending} pending</span>
-                        {b.openIssues > 0 && <span className="text-xs font-medium text-danger">{b.openIssues} issues</span>}
+                        {b.openIssues > 0 && <span className="text-xs font-medium text-danger">{b.openIssues} {b.openIssues === 1 ? "issue" : "issues"}</span>}
                         <ChevronRight size={16} strokeWidth={1.75} className="shrink-0 text-text-subtlest transition-transform group-hover:translate-x-0.5" />
                       </span>
                     </button>
@@ -154,7 +161,7 @@ export function FieldHomeScreen() {
               <h2 className="text-base font-semibold text-text">This week</h2>
               <span className="text-xs text-text-subtle">Tasks you completed each day</span>
             </div>
-            <WeekBars items={h.week} max={h.weekMax} />
+            <WeekStrip items={h.week} />
           </motion.section>
         </motion.div>
       )}

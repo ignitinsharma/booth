@@ -24,9 +24,7 @@ export function UpNext({ rows, onComplete }: { rows: Task[]; onComplete: (id: nu
       </div>
 
       {rows.length === 0 ? (
-        <div className="rounded-lg border border-border bg-surface">
-          <EmptyState icon={ClipboardCheck} title="Nothing waiting on you" message="New tasks from your leader show up here." />
-        </div>
+        <EmptyState className="py-8" icon={ClipboardCheck} title="Nothing waiting on you" message="New tasks from your leader show up here." />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {rows.map((t) => (
