@@ -161,6 +161,7 @@ Cards sit **flat** with a 1px border and no shadow. Only floating layers (dropdo
 - **Sidebar:** 240px, white, right border, **labeled** items (icon 20 + text 14 `font-semibold`). Group headings are small uppercase `text-text-subtlest`. Selected item: `bg-primary-subtle text-primary-subtle-text` with a 2px blue left indicator. Collapses to a 64px icon rail.
 - **Main:** `bg-page`, content max width `1440px`. Breadcrumbs → title row (actions right) → tabs → content.
 - **Dashboard grid:** `grid grid-cols-12 gap-4`. Gadgets span 4, 6, 8 or 12 columns. Mobile: 1 column, sidebar becomes a drawer.
+- **Field app:** the same `AppShell` frame as staff (labeled sidebar on desktop, bottom bar + drawer on phones), driven by `fieldNav` and rendered by `FieldShell` with `FieldTopbar`. Same tokens throughout; a full-width `banner` slot under the topbar carries the offline notice. Sections: Home, My booths, Tasks, Daily update, Report issue, Messages, Me (the first four of these — Home, Tasks, Messages, Me — are the phone bottom bar, the rest sit behind "More").
 
 ---
 
@@ -541,7 +542,7 @@ Every interactive component defines: **default, hover, focus-visible, pressed, d
 
 | Breakpoint | Behavior |
 |---|---|
-| `< md` | Sidebar → drawer, topbar nav collapses into a menu, 1-column gadgets, tables scroll horizontally |
+| `< md` | Sidebar → drawer, topbar nav collapses into a menu, 1-column gadgets, tables scroll horizontally. Field app: four tabs + "More" |
 | `md` | Sidebar collapsed to icon rail (64px), 2-column gadgets |
 | `xl` | Full labeled sidebar, 12-col dashboard grid |
 
