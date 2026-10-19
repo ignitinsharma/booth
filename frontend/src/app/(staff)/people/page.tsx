@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import { PeopleListScreen } from "@/features/people";
+import { PeopleScreen } from "@/features/people";
 
-// Suspense: the screen reads ?filter= and ?q=, which needs a boundary with Cache Components
+// Suspense: the screen reads the role plus ?filter=/?role= and ?q=, which needs a boundary with Cache Components
 export default function PeoplePage() {
   return (
     <Suspense>
-      <PeopleListScreen />
+      <PeopleScreen />
     </Suspense>
   );
 }

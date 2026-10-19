@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
       // (their manifest start_url was /m). Not the backend API paths, which live under /api/v1/m/*.
       { source: "/m", destination: "/user", permanent: true },
       { source: "/m/:path*", destination: "/user/:path*", permanent: true },
+      // People and Admin-users merged into one page. Old links (?role=) keep working.
+      { source: "/admin/users", destination: "/people", permanent: false },
     ];
   },
   async rewrites() {

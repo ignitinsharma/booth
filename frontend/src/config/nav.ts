@@ -1,6 +1,6 @@
 import {
   Building2, ChartColumn, CircleAlert, FileUp, LayoutDashboard, ListChecks, MapPinned, Megaphone, MessagesSquare,
-  Milestone, ShieldCheck, UserCog, Users, type LucideIcon,
+  Milestone, ShieldCheck, Users, type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/features/auth";
 
@@ -36,7 +36,6 @@ export const mainNav: NavItem[] = [
 
 export const adminNav: NavItem[] = [
   { href: "/admin", label: "Organisation", icon: Building2, permission: "manage_users", exact: true },
-  { href: "/admin/users", label: "People & roles", icon: UserCog, permission: "manage_users" },
   { href: "/admin/import", label: "Import", icon: FileUp, permission: "import_data" },
   { href: "/admin/permissions", label: "Permissions", icon: ShieldCheck, permission: "manage_users" },
   { href: "/admin/roadmap", label: "Build phases", icon: Milestone, permission: "manage_users" },

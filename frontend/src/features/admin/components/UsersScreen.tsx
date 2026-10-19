@@ -24,7 +24,7 @@ export function UsersScreen() {
   if (u.isForbidden) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader eyebrow="Three role levels" title="People & roles" />
+        <PageHeader eyebrow="Three role levels" title="People" />
         <EmptyState icon={ShieldAlert} title="Admins only" message="Ask an admin if someone needs an account or a new role." />
       </div>
     );
@@ -34,7 +34,7 @@ export function UsersScreen() {
     <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow="Three role levels"
-        title="People & roles"
+        title="People"
         actions={
           <Button onClick={u.openCreate} disabled={u.isLoading || !!u.error}>
             <UserPlus /> Create account
@@ -93,6 +93,7 @@ export function UsersScreen() {
                       isMe={a.isMe}
                       isLeader={a.role === "leader"}
                       busy={a.busy}
+                      href={a.role === "field" ? `/people/${a.id}` : undefined}
                       onReset={() => u.askReset(a)}
                       onToggle={() => u.askToggle(a)}
                       onEditConstituencies={() => u.startEdit(a)}

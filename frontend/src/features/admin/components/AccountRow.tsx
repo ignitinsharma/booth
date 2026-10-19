@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Ellipsis, KeyRound, MapPinned, UserCheck, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -18,6 +19,8 @@ type Props = {
   isMe: boolean;
   isLeader: boolean;
   busy: boolean;
+  /** Field people open their detail page; staff accounts have none. */
+  href?: string;
   onReset: () => void;
   onToggle: () => void;
   onEditConstituencies: () => void;
@@ -29,7 +32,13 @@ export function AccountRow(p: Props) {
       <span className="flex min-w-0 flex-1 flex-col gap-1 md:contents">
         <span className="flex min-w-0 flex-col">
           <span className="flex items-center gap-2">
-            <span className="truncate text-sm font-semibold text-text">{p.name}</span>
+            {p.href ? (
+              <Link href={p.href} className="truncate text-sm font-semibold text-text hover:underline">
+                {p.name}
+              </Link>
+            ) : (
+              <span className="truncate text-sm font-semibold text-text">{p.name}</span>
+            )}
             {p.isMe && <span className="shrink-0 text-xs text-text-subtlest">(you)</span>}
             {!p.isActive && <Lozenge>Inactive</Lozenge>}
           </span>
