@@ -672,6 +672,38 @@ def test_field_home_api(field, leader, db):
         assert leader.get(url).status_code == 403
 
 
+def test_field_home_dashboard_api(field, leader, db):
+    b14, b15 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15))
+    harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    lc = leader.get("/api/v1/csrf").json()["token"]
+    ids = [leader.post("/api/v1/tasks", json={"title": f"Dash {b.number}", "booth_id": b.id, "assignee_id": harpreet.id},
+                       headers={"X-CSRF-Token": lc}).json()["id"] for b in (b14, b15)]
+
+    h = field.get("/api/v1/m/home").json()
+    t = h["totals"]
+    assert set(t) == {"open_tasks", "open_issues", "booths", "streak"}
+    assert t["booths"] == 2 and t["streak"] == h["streak"] and isinstance(t["open_issues"], int)
+    open_now = db.scalar(select(func.count()).select_from(Task).where(
+        Task.assignee_id == harpreet.id, Task.status != "done"))
+    assert t["open_tasks"] == open_now and t["open_tasks"] >= 2
+
+    rows = h["booth_rows"]
+    assert [r["number"] for r in rows] == [14, 15]                       # ordered by booth number
+    assert all({"id", "number", "village", "pending", "done", "total", "open_issues"} <= set(r) for r in rows)
+    assert all(r["done"] + r["pending"] == r["total"] for r in rows)     # progress bar adds up
+
+    week = h["week"]
+    assert len(week) == 7 and [w["date"] for w in week] == sorted(w["date"] for w in week)  # oldest first
+    assert all(len(w["label"]) == 3 for w in week)
+
+    fc = field.get("/api/v1/csrf").json()["token"]
+    done = field.post(f"/api/v1/m/tasks/{ids[0]}/complete", json={"note": ""}, headers={"X-CSRF-Token": fc})
+    assert done.status_code == 204
+    after = field.get("/api/v1/m/home").json()
+    assert after["week"][-1]["date"] == week[-1]["date"] and after["week"][-1]["count"] >= 1  # today ticks up
+    assert after["totals"]["open_tasks"] == t["open_tasks"] - 1
+
+
 def test_field_tasks_api(field, leader, db):
     b14, b15, b20 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15, 20))
     harpreet = db.scalar(select(User).where(User.phone == FIELD))

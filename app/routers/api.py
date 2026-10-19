@@ -674,6 +674,29 @@ class FieldAnnouncementOut(BaseModel):
     when: str
 
 
+class FieldHomeTotalsOut(BaseModel):
+    open_tasks: int    # my open tasks across all my booths
+    open_issues: int   # open/ack issues at any of my booths
+    booths: int
+    streak: int
+
+
+class FieldHomeBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    pending: int       # my open tasks here
+    done: int          # my tasks done here (open ones and those finished in the last day)
+    total: int
+    open_issues: int   # open/ack issues at this booth
+
+
+class FieldHomeWeekOut(BaseModel):
+    date: str          # YYYY-MM-DD
+    label: str         # short weekday, e.g. "Mon"
+    count: int         # my tasks completed that day
+
+
 class FieldHomeOut(BaseModel):
     greeting: str
     first_name: str
@@ -686,6 +709,9 @@ class FieldHomeOut(BaseModel):
     updated_today: bool
     unread: int
     announcements: list[FieldAnnouncementOut]  # waiting for me, newest first
+    totals: FieldHomeTotalsOut                 # across all my booths (the Home dashboard)
+    booth_rows: list[FieldHomeBoothOut]        # one row per booth I cover
+    week: list[FieldHomeWeekOut]               # tasks completed per day, oldest first
 
 
 class FieldTasksOut(BaseModel):
@@ -1407,7 +1433,10 @@ def field_home(request: Request, booth: int | None = None, user: User = Depends(
         unread=messaging.unread_total(db, user),
         announcements=[FieldAnnouncementOut(id=a.id, title=a.title, body=a.body, priority=a.priority.value,
                                             require_ack=a.require_ack, when=when(a.created_at))
-                       for a in h["announcements"]])
+                       for a in h["announcements"]],
+        totals=FieldHomeTotalsOut(**field_service.home_totals(db, user, h["streak"])),
+        booth_rows=[FieldHomeBoothOut(**x) for x in field_service.booth_rows(db, user)],
+        week=[FieldHomeWeekOut(**x) for x in field_service.week_activity(db, user)])
 
 
 @router.post("/m/announcements/{ann_id}/ack", status_code=204)

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..models import (Acknowledgement, Announcement, Assignment, AuditLog, Booth, DailyUpdate, Issue, IssueKind, IssueStatus,
                       Priority, Task, TaskEvent, TaskStatus, User, announcement_booths)
-from ..timeutil import day_start_utc, local_today, timedelta, utcnow
+from ..timeutil import day_start_utc, local_today, timedelta, to_local, utcnow
 from . import audit
 from .tasks import set_status
 
@@ -157,6 +157,48 @@ def booths_progress(db: Session, user: User) -> dict[int, tuple[int, int]]:
         .where(Task.booth_id.in_(ids), Task.assignee_id == user.id,
                or_(Task.status != TaskStatus.done, Task.completed_at >= utcnow() - timedelta(days=1)))
         .group_by(Task.booth_id))}
+
+
+def home_totals(db: Session, user: User, streak_days: int) -> dict:
+    """My numbers across every booth I cover: open tasks, open issues, booth count (the Home KPI row)."""
+    ids = [b.id for b in user.booths]
+    open_tasks = db.scalar(select(func.count()).select_from(Task).where(
+        Task.assignee_id == user.id, Task.status != TaskStatus.done)) or 0
+    open_issues = 0
+    if ids:
+        open_issues = db.scalar(select(func.count()).select_from(Issue).where(
+            Issue.booth_id.in_(ids), Issue.status.in_((IssueStatus.open, IssueStatus.ack)))) or 0
+    return {"open_tasks": int(open_tasks), "open_issues": int(open_issues), "booths": len(ids), "streak": streak_days}
+
+
+def booth_rows(db: Session, user: User) -> list[dict]:
+    """One row per booth I cover: my task counts there and its open issues (the Home booth cards)."""
+    ids = [b.id for b in user.booths]
+    pending = dict(db.execute(select(Task.booth_id, func.count()).where(
+        Task.booth_id.in_(ids), Task.assignee_id == user.id, Task.status != TaskStatus.done)
+        .group_by(Task.booth_id)).all()) if ids else {}
+    issues = dict(db.execute(select(Issue.booth_id, func.count()).where(
+        Issue.booth_id.in_(ids), Issue.status.in_((IssueStatus.open, IssueStatus.ack)))
+        .group_by(Issue.booth_id)).all()) if ids else {}
+    progress = booths_progress(db, user)
+    return [{"id": b.id, "number": b.number, "village": b.village, "pending": int(pending.get(b.id, 0)),
+             "done": int(progress.get(b.id, (0, 0))[0]), "total": int(progress.get(b.id, (0, 0))[1]),
+             "open_issues": int(issues.get(b.id, 0))}
+            for b in sorted(user.booths, key=lambda x: x.number)]
+
+
+def week_activity(db: Session, user: User, days: int = 7) -> list[dict]:
+    """My tasks completed per local day, oldest first, for the last `days` days (the 7-bar strip)."""
+    start = local_today() - timedelta(days=days - 1)
+    stamps = db.scalars(select(Task.completed_at).where(
+        Task.assignee_id == user.id, Task.status == TaskStatus.done,
+        Task.completed_at >= day_start_utc(start))).all()
+    counts: dict = {}
+    for stamp in stamps:
+        if stamp:
+            counts[to_local(stamp).date()] = counts.get(to_local(stamp).date(), 0) + 1
+    return [{"date": (d := start + timedelta(days=i)).isoformat(), "label": d.strftime("%a"),
+             "count": counts.get(d, 0)} for i in range(days)]
 
 
 def daily_summary(db: Session, user: User, b: Booth | None) -> dict:
