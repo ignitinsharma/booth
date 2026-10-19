@@ -112,10 +112,9 @@ Tokens are named by **role**, not by look, so a theme is just a set of values. P
   --radius-lg: 8px;                 /* cards, popovers, modals */
   --radius-full: 9999px;            /* avatars, dots */
 
-  /* Shadows (floating layers, plus a hint of lift for overview cards) */
+  /* Shadows (only for floating layers) */
   --shadow-raised: 0 1px 1px rgb(9 30 66 / 0.25), 0 0 1px rgb(9 30 66 / 0.31);
   --shadow-overlay: 0 8px 12px rgb(9 30 66 / 0.15), 0 0 1px rgb(9 30 66 / 0.31);
-  --shadow-card: 0 1px 2px rgb(9 30 66 / 0.06), 0 2px 8px rgb(9 30 66 / 0.06);   /* overview/stat cards only */
 }
 
 body { background: var(--color-page); color: var(--color-text); font-size: 14px; }
@@ -138,7 +137,7 @@ body { background: var(--color-page); color: var(--color-text); font-size: 14px;
 
 ### Elevation
 
-Cards sit **flat** with a 1px border and no shadow. Only floating layers (dropdowns, popovers, modals, dragged board cards) use `shadow-overlay` / `shadow-raised` — plus one exception: **overview/stat cards** (dashboard KPI tiles, the field Home totals and booth cards) may add `shadow-card`, a very light lift (~6% alpha) that keeps the 1px border. It is not for lists, tables, forms or colored/alert cards.
+Cards sit **flat** with a 1px border and no shadow. Only floating layers (dropdowns, popovers, modals, dragged board cards) use `shadow-overlay` / `shadow-raised`. Hierarchy comes from type weight, dividers and spacing — never from elevation.
 
 ---
 
@@ -151,7 +150,7 @@ Cards sit **flat** with a 1px border and no shadow. Only floating layers (dropdo
 │ Project header │ Breadcrumbs                                        │
 │ ─ Planning     │ Page title                       [Actions]         │
 │   Timeline     │ Tabs (underline)                                   │
-│   Board        │ ┌ Gadget ┬ Gadget ┬ Gadget ┐   (cards, shadow-card)│
+│   Board        │ ┌ Gadget ┬ Gadget ┬ Gadget ┐   (cards, flat)       │
 │   List         │ └────────┴────────┴────────┘                        │
 │ ─ Development  │                                                    │
 │ [Collapse «]   │                                                    │
@@ -176,7 +175,7 @@ Build each once, reuse with props and variants.
 |---|---|---|
 | `Button` | 32px, 4px radius, medium weight. **Variant names are shadcn's**: `default` = primary (blue), `outline`/`secondary` = Jira default (grey), `ghost` = subtle, `destructive` = danger, `link` | `size: default (32) \| sm (28) \| xs (24) \| lg (40) \| icon*` |
 | `IconButton` | Square rounded-md icon button (not circular) | `variant: default \| subtle`, `size`, `label` (required) |
-| `Card` | White, 1px border, 8px radius, no shadow (add `shadow-card` on overview/stat cards only) | `padding: md \| sm \| none`, `interactive` (hover border + bg) |
+| `Card` | White, 1px border, 8px radius, no shadow | `padding: md \| sm \| none`, `interactive` (hover border + bg) |
 | `CardHeader` | Title left, actions right, optional bottom border | `title`, `actions` |
 | `Lozenge` | Status badge, uppercase bold, 3px radius | `tone: success \| warning \| danger \| info \| discovery \| neutral`, `appearance: subtle \| bold` |
 | `PageTabs` | Underline tabs for page sections and list filters, 2px blue indicator slides between tabs (shadcn already owns the name `Tabs`) | `items` (with optional `count`), `value`, `onChange`, `label` |
@@ -198,7 +197,7 @@ Build each once, reuse with props and variants.
 | `IssueCard` | Compact board card: summary, labels, key, priority icon, avatar |
 | `StatLegend` | Dot + label + count (donut legend) |
 | `ListItem` | Row with leading visual, title, meta, trailing action (meetings, tickets, activity) |
-| `Gadget` | `Card` + `CardHeader` + body slot + footer link, with `shadow-card`. Every dashboard widget uses this |
+| `Gadget` | `Card` + `CardHeader` + body slot + footer link. Every dashboard widget uses this |
 | `EmptyState` | Illustration/icon + title + description + CTA |
 | `PriorityIcon` | Highest / High / Medium / Low / Lowest arrows (Lucide `ChevronsUp`, `ChevronUp`, `Equal`, `ChevronDown`, `ChevronsDown`) |
 | `IssueTypeIcon` | Task / Bug / Story / Epic as small colored rounded squares |
@@ -562,7 +561,7 @@ Never fix pixel widths on cards; let the grid size them.
 
 **Don't**
 - Don't hard-code hex values or magic radii like `rounded-[22px]`.
-- Don't use big radii (> 8px), heavy shadows, gradients, or pastel card tints. The only card shadow allowed is `shadow-card`, and only on overview/stat cards.
+- Don't use big radii (> 8px), any card shadow, gradients, or pastel card tints.
 - Don't use circular icon buttons (avatars and dots are the only circles).
 - Don't mix icon libraries on one screen.
 - Don't put data fetching or mock data in `ui/` or `shared/`.
@@ -596,5 +595,5 @@ If any component was already built from the previous design:
 | Circular `IconButton` | Square `IconButton` |
 | `SidebarRail` | Labeled `Sidebar` |
 | `PillTabs` | `PageTabs` (filters, sections) or `ChoiceGroup` (form choices) |
-| `shadow-card` (flat everywhere) | Border only (`border-border`) — reintroduced as a subtle `shadow-card` for overview cards only (§3) |
+| `shadow-card` | Border only (`border-border`) |
 | `.app-backdrop` gradient | Removed; `bg-page` |

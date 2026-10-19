@@ -15,7 +15,7 @@ export function BoothCard({ b, onOpen, busy }: { b: Booth; onOpen: (id: number) 
       disabled={busy}
       aria-label={`Open ${b.title}`}
       className={cn(
-        "group flex w-full flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3.5 text-left shadow-card transition-colors",
+        "group flex w-full flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3.5 text-left transition-colors",
         "hover:border-primary/40 hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
       )}
     >

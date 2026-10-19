@@ -16,7 +16,7 @@ import { WeekBars } from "./WeekBars";
 
 function StatCard({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: number; tone?: string }) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3 shadow-card">
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3">
       <span className="flex items-center gap-1.5 text-xs font-medium text-text-subtle">
         <Icon size={14} strokeWidth={1.75} /> {label}
       </span>
@@ -88,7 +88,7 @@ export function FieldHomeScreen() {
           </motion.div>
 
           <motion.div variants={fadeUp}>
-            <Card className="gap-3 px-5 shadow-card">
+            <Card className="gap-3 px-5">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-text">Overall progress</p>
                 <span className="text-xs tabular-nums text-text-subtle">{h.progress.percent}%</span>
@@ -99,11 +99,11 @@ export function FieldHomeScreen() {
           </motion.div>
 
           <motion.div variants={fadeUp} className="grid grid-cols-2 gap-3">
-            <Link href="/user/report" className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-card transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+            <Link href="/user/report" className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-text"><Flag size={18} strokeWidth={1.75} /></span>
               <span className="min-w-0 text-sm font-semibold text-text">Report an issue</span>
             </Link>
-            <Link href="/user/daily" className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-card transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+            <Link href="/user/daily" className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-discovery-subtle text-text"><PenLine size={18} strokeWidth={1.75} /></span>
               <span className="min-w-0 text-sm font-semibold text-text">Daily update</span>
             </Link>
@@ -118,7 +118,7 @@ export function FieldHomeScreen() {
           </motion.div>
 
           <motion.div variants={fadeUp}>
-            <Card className="gap-4 px-5 shadow-card">
+            <Card className="gap-4 px-5">
               <div>
                 <p className="text-sm font-medium text-text">This week</p>
                 <p className="text-xs text-text-subtle">Tasks you completed each day</p>

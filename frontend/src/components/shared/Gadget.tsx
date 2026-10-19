@@ -19,7 +19,7 @@ type Props = {
 /** Jira dashboard gadget (DESIGN.md §7): flat card, header with title and actions, body, optional footer link. */
 export function Gadget({ title, meta, actions, footer, className, padding = "md", children }: Props) {
   return (
-    <section className={cn("col-span-12 flex min-w-0 flex-col rounded-lg border border-border bg-surface shadow-card", className)}>
+    <section className={cn("col-span-12 flex min-w-0 flex-col rounded-lg border border-border bg-surface", className)}>
       <header className="flex items-center gap-2 px-4 py-3">
         <h2 className="text-base font-semibold text-text">{title}</h2>
         {meta && <span className="text-sm text-text-subtlest tabular-nums">{meta}</span>}
