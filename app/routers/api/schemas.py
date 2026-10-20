@@ -1,0 +1,812 @@
+"""JSON API request and response models."""
+from datetime import datetime
+
+from pydantic import BaseModel
+
+
+class MeOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    role: str
+    booths: list[int]
+    permissions: list[str]
+    campaign: str
+
+
+class NavCountsOut(BaseModel):
+    tasks: int     # overdue
+    issues: int    # open
+    messages: int
+
+
+class AttentionOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    score: int
+    status: str  # attention | critical
+    covered: bool
+    open_issues: int
+    overdue: int
+    last_activity: str
+
+
+class FeedOut(BaseModel):
+    id: int
+    kind: str  # task | issue | message | update | assign | admin | info
+    action: str
+    actor: str
+    booth_id: int | None
+    booth_number: int | None
+    when: str
+
+
+class DashboardOut(BaseModel):
+    greeting: str
+    date: str
+    booths: int
+    people: int
+    activities_today: int
+    health: dict[str, int]  # good / attention / critical
+    uncovered: int
+    issues: dict[str, int]  # urgent / open / resolved (last 7 days)
+    attention: list[AttentionOut]
+    feed: list[FeedOut]
+
+
+class SearchBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    constituency: str
+    people: int
+
+
+class SearchPersonOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    booths: str
+
+
+class SearchIssueOut(BaseModel):
+    id: int
+    booth_number: int
+    text: str
+    status: str  # open | ack | resolved | dismissed
+    priority: str
+    when: str
+
+
+class SearchOut(BaseModel):
+    q: str
+    booths: list[SearchBoothOut]
+    people: list[SearchPersonOut]
+    issues: list[SearchIssueOut]
+
+
+class ScorePartOut(BaseModel):
+    key: str
+    label: str
+    value: int   # 0-100
+    weight: int
+
+
+class BoothPersonOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    is_contact: bool
+    is_active: bool
+    other_booths: str
+
+
+class BoothTaskOut(BaseModel):
+    id: int
+    title: str
+    assignee: str | None
+    priority: str
+    status: str  # pending | progress | done | overdue
+    due: str
+
+
+class BoothIssueOut(BaseModel):
+    id: int
+    kind: str
+    priority: str
+    status: str
+    text: str
+    reported_by: str
+    when: str
+
+
+class BoothDetailOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    constituency: str
+    electors: int
+    polling_location: str
+    contact: str | None
+    score: int
+    status: str
+    score_parts: list[ScorePartOut]
+    pending_tasks: int
+    overdue_tasks: int
+    open_issues: int
+    update_days: int  # days with a daily update in the last 7
+    last_active: str
+    people: list[BoothPersonOut]
+    tasks: list[BoothTaskOut]
+    issues: list[BoothIssueOut]
+    feed: list[FeedOut]
+
+
+class PersonOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    is_active: bool
+    booths: list[int]
+    booths_label: str  # "Booths 14 & 15", "No booths"
+    tasks_done: int
+    tasks_total: int
+    last_seen: str
+
+
+class PersonBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    is_contact: bool
+    visible: bool
+
+
+class PersonTaskOut(BaseModel):
+    id: int
+    title: str
+    booth_number: int
+    status: str  # pending | progress | done | overdue
+    due: str
+
+
+class PersonDetailOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    is_active: bool
+    last_seen: str
+    booths_label: str
+    booths: list[PersonBoothOut]
+    tasks: list[PersonTaskOut]
+    tasks_done: int
+    feed: list[FeedOut]
+
+
+class TempPasswordOut(BaseModel):
+    password: str
+
+
+class AssignBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    covered: bool
+
+
+class AssignPersonOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    booth_ids: list[int]
+
+
+class AssignOptionsOut(BaseModel):
+    booths: list[AssignBoothOut]
+    people: list[AssignPersonOut]
+
+
+class AssignIn(BaseModel):
+    person_id: int | None = None  # None: create a new field person from new_name + new_phone
+    new_name: str = ""
+    new_phone: str = ""
+    booth_ids: list[int] = []
+    contact: str = "none"
+
+
+class AssignOut(BaseModel):
+    person_id: int
+    booths: list[int]
+    temp_password: str | None
+
+
+class TaskBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    people: list[dict]
+
+
+class TaskPrefillOut(BaseModel):
+    booth_id: int | None
+    assignee_id: int | None
+    title: str
+    instructions: str
+    issue_id: int | None
+
+
+class TaskOptionsOut(BaseModel):
+    booths: list[TaskBoothOut]
+    prefill: TaskPrefillOut
+    today: str
+
+
+class TaskIn(BaseModel):
+    title: str
+    booth_id: int
+    assignee_id: int | None = None
+    priority: str = "normal"
+    due_date: str = ""  # YYYY-MM-DD
+    due_time: str = ""  # HH:MM; empty means 18:00
+    instructions: str = ""
+    issue_id: int | None = None
+
+
+class TaskCreatedOut(BaseModel):
+    id: int
+
+
+class TaskEventOut(BaseModel):
+    id: int
+    kind: str  # created | started | progress | completed | reopened | extended | reassigned | note
+    note: str
+    author: str
+    when: str
+    photo: str | None
+
+
+class TaskDetailOut(BaseModel):
+    id: int
+    title: str
+    instructions: str
+    booth_id: int
+    booth_number: int
+    village: str
+    assignee_id: int | None
+    assignee: str | None
+    priority: str
+    status: str  # pending | progress | done | overdue
+    state: str   # stored status: pending | progress | done
+    overdue: bool
+    due: str
+    created_by: str | None
+    people: list[dict]  # [{"id", "name"}] active people at the booth (for reassigning)
+    events: list[TaskEventOut]
+
+
+class StatusIn(BaseModel):
+    status: str
+
+
+class ExtendIn(BaseModel):
+    hours: int = 24
+
+
+class ReassignIn(BaseModel):
+    assignee_id: int
+
+
+class NoteIn(BaseModel):
+    note: str
+
+
+class TaskRefOut(BaseModel):
+    id: int
+    title: str
+
+
+class IssueDetailOut(BaseModel):
+    id: int
+    booth_id: int
+    booth_number: int
+    village: str
+    kind: str
+    priority: str
+    status: str  # open | ack | resolved | dismissed
+    text: str
+    reported_by: str | None
+    reported: str      # when
+    acknowledged: str  # when, "—" if not yet
+    follow_up_task: TaskRefOut | None
+    blocking_task: TaskRefOut | None
+    latitude: float | None
+    longitude: float | None
+    photo: str | None  # /media/... URL
+    voice: str | None
+    closed_by: str | None
+    closed: str | None  # when
+    resolution_note: str
+
+
+class CloseIn(BaseModel):
+    note: str = ""
+
+
+class AskIn(BaseModel):
+    question: str = ""
+
+
+class AskOut(BaseModel):
+    thread_id: int
+
+
+class ThreadSummaryOut(BaseModel):
+    id: int
+    title: str
+    subtitle: str
+    kind: str  # booth | direct
+    booth_id: int | None
+    last: str | None  # "You: …" / "Harpreet: …"
+    when: str
+    unread: int
+
+
+class MessageOut(BaseModel):
+    id: int
+    body: str
+    sender: str
+    mine: bool
+    when: str
+
+
+class ThreadOut(BaseModel):
+    id: int
+    title: str
+    subtitle: str
+    kind: str
+    booth_id: int | None
+    messages: list[MessageOut]
+
+
+class ReplyIn(BaseModel):
+    body: str
+
+
+class MessageBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    people: int
+
+
+class MessagePersonOut(BaseModel):
+    id: int
+    name: str
+    booths: str
+
+
+class NewMessageOptionsOut(BaseModel):
+    booths: list[MessageBoothOut]
+    people: list[MessagePersonOut]
+
+
+class NewMessageIn(BaseModel):
+    to: str  # person | booth | several | everyone
+    body: str
+    person_id: int | None = None
+    booth_ids: list[int] = []
+
+
+class NewMessageOut(BaseModel):
+    thread_id: int | None  # set when exactly one conversation received it
+    label: str
+
+
+class AnnouncementOut(BaseModel):
+    id: int
+    title: str
+    body: str
+    priority: str  # normal | high | urgent
+    audience: str  # "Booths 14 & 15 · contacts only", "24 booths"
+    when: str
+    created_by: str | None
+    require_ack: bool
+    acknowledged: int
+    recipients: int
+
+
+class AnnouncementIn(BaseModel):
+    title: str
+    body: str
+    audience: str = "everyone"  # everyone | selected | contacts
+    booth_ids: list[int] = []
+    priority: str = "high"
+    require_ack: bool = True
+
+
+class CreatedOut(BaseModel):
+    id: int
+
+
+class RemindOut(BaseModel):
+    reminded: int
+
+
+class PasswordIn(BaseModel):
+    current: str
+    new: str
+    confirm: str
+
+
+class LoginIn(BaseModel):
+    phone: str
+    password: str
+
+
+class BoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    electors: int
+    constituency: str
+    people: list[str]
+    score: int
+    status: str
+    pending_tasks: int
+    overdue_tasks: int
+    open_issues: int
+    last_activity: datetime | None
+    last_active: str
+
+
+class TaskOut(BaseModel):
+    id: int
+    title: str
+    booth: int
+    assignee: str | None
+    priority: str
+    status: str  # pending | progress | done | overdue
+    due_at: datetime | None
+    booth_id: int
+    due: str  # "Today 6:00 PM", "—"
+    overdue: bool
+    state: str
+
+
+class IssueOut(BaseModel):
+    id: int
+    booth: int
+    kind: str
+    priority: str
+    status: str
+    text: str
+    reported_by: str | None
+    created_at: datetime
+    booth_id: int
+    when: str
+    has_photo: bool
+    has_voice: bool
+    blocking_task_id: int | None
+    follow_up_task_id: int | None
+    resolved_this_week: bool
+
+
+class ReportSummaryOut(BaseModel):
+    booths: int
+    people: int
+    done: int
+    issues: int
+    uncovered: int
+
+
+class ReportBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    people: int
+    done: int          # completed in range
+    overdue: int       # now
+    open_issues: int   # now
+    updates: int       # daily updates in range
+    score: int
+    status: str
+
+
+class ReportPersonOut(BaseModel):
+    id: int
+    name: str
+    booths: list[int]
+    done: int          # completed in range
+    overdue: int       # now
+    issues: int        # raised in range
+    updates: int       # daily updates in range
+    last_seen: str
+
+
+class ReportOut(BaseModel):
+    range: str        # today | 7d | 30d (unknown values fall back to 7d)
+    label: str        # "Last 7 days"
+    date: str
+    summary: ReportSummaryOut
+    booths: list[ReportBoothOut]  # lowest score first
+    people: list[ReportPersonOut]
+
+
+class ConstituencyOut(BaseModel):
+    id: int
+    name: str
+    booths: int
+
+
+class OrgTotalsOut(BaseModel):
+    constituencies: int
+    booths: int
+    people: int        # field people
+    assignments: int
+
+
+class OrgOut(BaseModel):
+    name: str
+    constituencies: list[ConstituencyOut]  # name order
+    totals: OrgTotalsOut
+
+
+class AccountOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    role: str                     # admin | leader | field
+    is_active: bool
+    booths: list[int]             # field people
+    constituency_ids: list[int]   # leaders
+    last_seen: str
+
+
+class ConstituencyOptionOut(BaseModel):
+    id: int
+    name: str
+
+
+class AccountsOut(BaseModel):
+    users: list[AccountOut]       # role then name
+    counts: dict[str, int]        # per role
+    constituencies: list[ConstituencyOptionOut]
+
+
+class AccountIn(BaseModel):
+    name: str
+    phone: str
+    role: str = "field"
+    constituency_ids: list[int] = []
+
+
+class AccountCreatedOut(BaseModel):
+    id: int
+    name: str
+    phone: str
+    password: str
+
+
+class ConstituencyIdsIn(BaseModel):
+    constituency_ids: list[int] = []
+
+
+class ImportProblemOut(BaseModel):
+    line: int
+    message: str
+
+
+class ImportCredentialOut(BaseModel):
+    name: str
+    phone: str
+    password: str
+
+
+class ImportOut(BaseModel):
+    file: str
+    read: int
+    created: int
+    updated: int
+    errors: list[ImportProblemOut]           # any problem means nothing was imported
+    credentials: list[ImportCredentialOut]
+
+
+class PermissionRowOut(BaseModel):
+    key: str
+    label: str
+    grants: dict[str, bool | str]
+
+
+class PermissionsOut(BaseModel):
+    roles: list[dict[str, str]]  # [{"key", "label"}] in column order
+    rows: list[PermissionRowOut]
+
+
+class FieldBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+
+
+class FieldAnnouncementOut(BaseModel):
+    id: int
+    title: str
+    body: str
+    priority: str  # normal | high | urgent
+    require_ack: bool
+    when: str
+
+
+class FieldHomeTotalsOut(BaseModel):
+    open_tasks: int    # my open tasks across all my booths
+    overdue: int       # of those, past their due time
+    open_issues: int   # open/ack issues at any of my booths
+    booths: int
+    streak: int
+
+
+class FieldHomeBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    pending: int       # my open tasks here
+    done: int          # my tasks done here (open ones and those finished in the last day)
+    total: int
+    open_issues: int
+
+
+class FieldHomeDoneOut(BaseModel):
+    id: int
+    title: str
+    booth: int
+
+
+class FieldHomeWeekOut(BaseModel):
+    date: str          # YYYY-MM-DD
+    label: str         # short weekday, e.g. "Mon"
+    count: int         # my tasks completed that day
+    tasks: list[FieldHomeDoneOut]
+
+
+class FieldHomeIssueOut(BaseModel):
+    id: int
+    text: str
+    booth: int         # booth number
+    status: str        # "open" | "ack"
+    mine: bool         # I reported it
+    age: str
+
+
+class FieldHomeOut(BaseModel):
+    greeting: str
+    first_name: str
+    covers: str                       # "Booths 14 & 15", "" with no booths
+    booths: list[FieldBoothOut]
+    booth: FieldBoothOut | None       # the current booth (kept in the session, like the old /m app)
+    pending: int                      # my open tasks at this booth
+    open_issues: int                  # at this booth
+    streak: int                       # days in a row with a daily update
+    updated_today: bool
+    unread: int
+    announcements: list[FieldAnnouncementOut]  # waiting for me, newest first
+    totals: FieldHomeTotalsOut                 # across all my booths (the Home dashboard)
+    booth_rows: list[FieldHomeBoothOut]        # one row per booth I cover
+    week: list[FieldHomeWeekOut]               # tasks completed per day, oldest first
+    recent_issues: list[FieldHomeIssueOut]     # newest open/ack issues at my booths
+    next_tasks: list[TaskOut]
+
+
+class FieldTasksOut(BaseModel):
+    booths: list[FieldBoothOut]
+    booth: FieldBoothOut | None
+    tasks: list[TaskOut]
+
+
+class FieldBoardTaskOut(BaseModel):
+    id: int
+    title: str
+    booth: int
+    due: str      # "Today 6:00 PM", "—"
+    bucket: str   # overdue | today | upcoming | completed
+    overdue: bool
+
+
+class FieldBoardBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    active: int     # my open tasks here (overdue + due today + upcoming)
+    completed: int
+    overdue: int
+    tasks: list[FieldBoardTaskOut]
+
+
+class FieldBoardCountsOut(BaseModel):
+    overdue: int
+    today: int
+    completed: int
+
+
+class FieldTaskBoardOut(BaseModel):
+    server_now: str  # campaign-time ISO stamp, for showing "as of" without trusting the device clock
+    counts: FieldBoardCountsOut        # across every booth I cover (the summary pills)
+    booths: list[FieldBoardBoothOut]
+
+
+class FieldReportOptionsOut(BaseModel):
+    booths: list[FieldBoothOut]
+    booth: FieldBoothOut | None           # preselected: the blocking task's booth, else the current booth
+    blocking: dict[str, int | str] | None  # {"id", "title"} when reporting from "Something is blocking me"
+    kinds: list[dict[str, str]]
+
+
+class FieldBoothProgressOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    electors: int
+    polling_location: str
+    done: int   # my tasks done here (open ones and those finished in the last day)
+    total: int
+
+
+class FieldBoothsOut(BaseModel):
+    booth: FieldBoothOut | None  # the current booth
+    booths: list[FieldBoothProgressOut]
+
+
+class FieldDailyExistingOut(BaseModel):
+    summary: str
+    households_visited: int
+    has_problem: bool
+
+
+class FieldDailyOut(BaseModel):
+    date: str                                # "Friday, 16 October"
+    booths: list[FieldBoothOut]
+    booth: FieldBoothOut | None
+    done_today: int                          # my tasks completed here in the last 24h
+    remaining: int                           # my booths without an update today
+    existing: FieldDailyExistingOut | None
+
+
+class FieldDailyIn(BaseModel):
+    booth_id: int
+    summary: str = ""
+    households_visited: int = 0
+    has_problem: bool = False
+
+
+class FieldDailySavedOut(BaseModel):
+    created: bool
+    booth_number: int
+
+
+class FieldActivityOut(BaseModel):
+    time: str    # "10:42 AM" in the campaign timezone
+    action: str
+
+
+class FieldMeOut(BaseModel):
+    name: str
+    initials: str
+    phone: str
+    covers: str  # "Booths 14 & 15", "" with no booths
+    booths: int
+    tasks_total: int
+    tasks_done: int
+    issues: int  # reported by me
+    today: list[FieldActivityOut]
+
+
+class FieldBadgesOut(BaseModel):
+    unread: int
+
+
+class NameIn(BaseModel):
+    name: str
+
+
+class FieldNoteIn(BaseModel):
+    note: str = ""

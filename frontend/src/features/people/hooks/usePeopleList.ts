@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useMe } from "@/features/auth";
+import { useMe } from "@/features/auth/hooks/useMe";
 import { plural } from "@/lib/format";
 import { peopleApi } from "../api";
 import type { Person } from "../types";

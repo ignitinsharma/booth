@@ -1,5 +1,4 @@
-"""Reports for leaders and admins: booth and people performance over a date range, and the CSV exports.
-Shared by the Jinja /reports page and the JSON API."""
+"""Booth and people performance reports and CSV exports."""
 import csv
 import io
 
@@ -7,6 +6,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from ..constants import AUDIT_ADMIN
 from ..labels import HEALTH, booth_label
 from ..models import DailyUpdate, Issue, Task, TaskStatus, User
 from ..timeutil import day_start_utc, local_today, timedelta, utcnow
@@ -32,7 +32,8 @@ def booth_rows(db: Session, user: User, rng: str):
     st = stats.compute(db, booths)
     ids = [b.id for b in booths]
     done = dict(db.execute(select(Task.booth_id, func.count()).where(
-        Task.booth_id.in_(ids), Task.status == TaskStatus.done, Task.completed_at >= since).group_by(Task.booth_id)).all())
+        Task.booth_id.in_(ids), Task.status == TaskStatus.done, Task.completed_at >= since)
+        .group_by(Task.booth_id)).all())
     raised = dict(db.execute(select(Issue.booth_id, func.count()).where(
         Issue.booth_id.in_(ids), Issue.created_at >= since).group_by(Issue.booth_id)).all())
     updates = dict(db.execute(select(DailyUpdate.booth_id, func.count()).where(
@@ -87,7 +88,7 @@ def booths_csv(db: Session, user: User, rng: str) -> StreamingResponse:
              "; ".join(p.name for p in s.people), s.score, HEALTH[s.status][1], s.pending, s.overdue, done,
              s.open_issues, raised, updates)
             for s, done, raised, updates in booth_rows(db, user, rng)]
-    audit.log(db, user, "Exported booth report", kind="admin")
+    audit.log(db, user, "Exported booth report", kind=AUDIT_ADMIN)
     db.commit()
     return csv_response(f"booths-{rng}-{local_today()}.csv",
                 ["Constituency", "Booth", "Village", "Electors", "People", "Names", "Score", "Status",
@@ -100,7 +101,7 @@ def people_csv(db: Session, user: User, rng: str) -> StreamingResponse:
     rows = [(p.name, p.phone, booth_label(p.booth_numbers), "active" if p.is_active else "inactive",
              done, overdue, issues, updates)
             for p, done, overdue, issues, updates in people_rows(db, user, rng)]
-    audit.log(db, user, "Exported people report", kind="admin")
+    audit.log(db, user, "Exported people report", kind=AUDIT_ADMIN)
     db.commit()
     return csv_response(f"people-{rng}-{local_today()}.csv",
                 ["Name", "Phone", "Booths", "Status", "Completed in range", "Overdue now",

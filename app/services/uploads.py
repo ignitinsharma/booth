@@ -1,11 +1,9 @@
-"""Photo and voice-note uploads: S3 when configured, otherwise MEDIA_DIR with random names.
-
-The ticket → direct POST → complete → attach lifecycle is specified in AWS.md.
-"""
+"""Photo and voice-note uploads: S3 when configured, otherwise MEDIA_DIR."""
 import re
 import secrets
 from pathlib import Path
 
+import boto3
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
 from sqlalchemy import func, select, update
@@ -13,29 +11,15 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from ..config import settings
+from ..constants import (MSG_FILE_MISMATCH, MSG_FILE_TYPE_NOT_ALLOWED, MSG_STORAGE_UNAVAILABLE,
+                         MSG_UPLOAD_ATTACHED, MSG_UPLOAD_EXPIRED, MSG_UPLOAD_NOT_RECEIVED, OBJECT_AREA_MEDIA,
+                         OBJECT_AREA_PENDING, UPLOAD_ALLOWED, UPLOAD_ATTACHED, UPLOAD_CONFIRMED, UPLOAD_CONFIRMING,
+                         UPLOAD_CONTENT_TYPES, UPLOAD_EXPIRED, UPLOAD_KIND_IMAGE, UPLOAD_MODE_DIRECT,
+                         UPLOAD_MODE_SERVER, UPLOADS_PATH, UPLOAD_PENDING, UPLOAD_PURPOSES)
 from ..models import Upload
 from ..timeutil import timedelta, utcnow
 
-ALLOWED = {
-    "image": {".jpg", ".jpeg", ".png", ".webp", ".heic"},
-    "audio": {".mp3", ".m4a", ".ogg", ".wav", ".webm", ".aac"},
-}
-
-CONTENT_TYPES = {
-    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
-    ".heic": "image/heic", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg",
-    ".wav": "audio/wav", ".webm": "audio/webm", ".aac": "audio/aac",
-}
-
-# the only shape a stored name may have: what new_name() generates
 NAME_RE = re.compile(r"^[0-9a-f]{32}\.(jpg|jpeg|png|webp|heic|mp3|m4a|ogg|wav|webm|aac)$")
-
-# purpose → (kind, binding)
-PURPOSES = {
-    "task_photo": ("image", "task"),
-    "issue_photo": ("image", "booth"),
-    "issue_voice": ("audio", "booth"),
-}
 
 _client = None
 
@@ -43,7 +27,6 @@ _client = None
 def s3_client():
     global _client
     if _client is None:
-        import boto3
         _client = boto3.client(
             "s3",
             region_name=settings.s3_region,
@@ -63,9 +46,9 @@ def normalize_content_type(raw: str | None) -> str:
 
 def content_type_for(name: str) -> str:
     try:
-        return CONTENT_TYPES[Path(name).suffix.lower()]
+        return UPLOAD_CONTENT_TYPES[Path(name).suffix.lower()]
     except KeyError:
-        raise HTTPException(400, "That file type is not allowed.")
+        raise HTTPException(400, MSG_FILE_TYPE_NOT_ALLOWED)
 
 
 def check_magic(content_type: str, head: bytes) -> bool:
@@ -102,26 +85,23 @@ def key(name: str, area: str) -> str:
     return f"{settings.s3_prefix}{area}/{_safe(name)}"
 
 
-async def save(upload: UploadFile | None, kind: str = "image", name: str | None = None) -> str | None:
-    """Store the file and return its name, or None if nothing was sent.
-
-    Pass `name` for a ticketed upload, so it lands under the name the client was given.
-    """
+async def save(upload: UploadFile | None, kind: str = UPLOAD_KIND_IMAGE, name: str | None = None) -> str | None:
+    """Store the file and return its name, or None if nothing was sent."""
     if upload is None or not upload.filename:
         return None
     ext = Path(upload.filename).suffix.lower()
-    if ext not in ALLOWED[kind]:
+    if ext not in UPLOAD_ALLOWED[kind]:
         raise HTTPException(400, f"That file type is not allowed ({ext or 'no extension'}).")
     data = await upload.read(settings.max_upload_mb * 1024 * 1024 + 1)
     if len(data) > settings.max_upload_mb * 1024 * 1024:
         raise HTTPException(400, f"File is larger than {settings.max_upload_mb} MB.")
     if not data:
         return None
-    content_type = CONTENT_TYPES[ext]
+    content_type = UPLOAD_CONTENT_TYPES[ext]
     if name is not None and content_type_for(_safe(name)) != content_type:
         raise HTTPException(400, "That file does not match the upload ticket.")
     if not check_magic(content_type, data[:32]):
-        raise HTTPException(400, "That file does not look like the type it claims to be.")
+        raise HTTPException(400, MSG_FILE_MISMATCH)
     name = name or new_name(ext)
     if settings.s3_enabled:
         await run_in_threadpool(lambda: s3_client().put_object(
@@ -153,7 +133,7 @@ def presigned_url(name: str) -> str:
         "get_object",
         Params={
             "Bucket": settings.s3_bucket,
-            "Key": key(name, "media"),
+            "Key": key(name, OBJECT_AREA_MEDIA),
             "ResponseContentType": content_type,
             "ResponseContentDisposition": f'inline; filename="{name}"',
             "ResponseCacheControl": "private, max-age=300",
@@ -162,15 +142,10 @@ def presigned_url(name: str) -> str:
     )
 
 
-# ── ticket → complete → attach (AWS.md §7-8) ───────────────────────────────
-
 MB = 1024 * 1024
 DAY = timedelta(days=1)
-OBJECT_TTL_DAYS = 7
-
-EXT_FOR_CONTENT_TYPE = {v: k for k, v in CONTENT_TYPES.items() if k not in (".jpeg",)}
+EXT_FOR_CONTENT_TYPE = {v: k for k, v in UPLOAD_CONTENT_TYPES.items() if k not in (".jpeg",)}
 EXT_FOR_CONTENT_TYPE["image/jpeg"] = ".jpg"
-
 
 
 def owned(db: Session, user, upload_id: int) -> Upload:
@@ -192,19 +167,19 @@ def _check_quota(db: Session, user, size: int = 0) -> None:
     if total + size > settings.upload_daily_mb * MB:
         raise HTTPException(429, "You have uploaded a lot today. Try again tomorrow.")
     pending = db.scalar(select(func.count(Upload.id)).where(
-        *mine, Upload.status == "pending", Upload.created_at >= hour_ago))
+        *mine, Upload.status == UPLOAD_PENDING, Upload.created_at >= hour_ago))
     if pending >= settings.upload_max_pending_per_hour:
         raise HTTPException(429, "Too many uploads waiting to finish. Wait a few minutes and try again.")
 
 
 def _mode() -> str:
-    if settings.upload_mode == "server":
-        return "server"
+    if settings.upload_mode == UPLOAD_MODE_SERVER:
+        return UPLOAD_MODE_SERVER
     if settings.s3_enabled:
-        return "direct"
-    if settings.upload_mode == "direct":
+        return UPLOAD_MODE_DIRECT
+    if settings.upload_mode == UPLOAD_MODE_DIRECT:
         raise HTTPException(503, "Storage is not configured.")
-    return "server"
+    return UPLOAD_MODE_SERVER
 
 
 def presigned_post(upload: Upload) -> dict:
@@ -212,7 +187,7 @@ def presigned_post(upload: Upload) -> dict:
     meta = {"upload-id": str(upload.id), "user-id": str(upload.uploaded_by_id)}
     return s3_client().generate_presigned_post(
         Bucket=settings.s3_bucket,
-        Key=key(upload.name, "pending"),
+        Key=key(upload.name, OBJECT_AREA_PENDING),
         ExpiresIn=settings.s3_put_expiry_seconds,
         Fields={"Content-Type": upload.content_type, "x-amz-server-side-encryption": "AES256",
                 **{f"x-amz-meta-{k}": v for k, v in meta.items()}},
@@ -227,13 +202,13 @@ def presigned_post(upload: Upload) -> dict:
 def ticket(db: Session, user, *, purpose: str, content_type: str, size: int, task=None,
            booth_id: int | None = None) -> dict:
     """Reserve a name and hand back either a direct-POST policy or the server upload URL."""
-    if purpose not in PURPOSES:
+    if purpose not in UPLOAD_PURPOSES:
         raise HTTPException(400, "Unknown upload purpose.")
-    kind, binding = PURPOSES[purpose]
+    kind, binding = UPLOAD_PURPOSES[purpose]
     ctype = normalize_content_type(content_type)
     ext = EXT_FOR_CONTENT_TYPE.get(ctype)
-    if ext is None or ext.lstrip(".") not in {e.lstrip(".") for e in ALLOWED[kind]}:
-        raise HTTPException(400, "That file type is not allowed.")
+    if ext is None or ext.lstrip(".") not in {e.lstrip(".") for e in UPLOAD_ALLOWED[kind]}:
+        raise HTTPException(400, MSG_FILE_TYPE_NOT_ALLOWED)
     if size <= 0:
         raise HTTPException(400, "The file is empty.")
     if size > settings.max_upload_mb * MB:
@@ -250,11 +225,11 @@ def ticket(db: Session, user, *, purpose: str, content_type: str, size: int, tas
     db.add(row)
     db.flush()
     out = {"id": row.id, "mode": mode, "expires_at": row.expires_at}
-    if mode == "direct":
+    if mode == UPLOAD_MODE_DIRECT:
         post = presigned_post(row)
         out.update(url=post["url"], fields=post["fields"])
     else:
-        out["upload_url"] = f"/uploads/{row.id}/file"
+        out["upload_url"] = f"{UPLOADS_PATH}/{row.id}/file"
     db.commit()
     return out
 
@@ -269,51 +244,51 @@ def _missing(err: ClientError) -> bool:
 
 def _delete_pending(name: str) -> None:
     try:
-        s3_client().delete_object(Bucket=settings.s3_bucket, Key=key(name, "pending"))
+        s3_client().delete_object(Bucket=settings.s3_bucket, Key=key(name, OBJECT_AREA_PENDING))
     except ClientError:
         pass  # the bucket's lifecycle rule removes it
 
 
 def _reject(db: Session, row: Upload, message: str, status: int = 400) -> None:
     _delete_pending(row.name)
-    row.status = "expired"
+    row.status = UPLOAD_EXPIRED
     db.commit()
     raise HTTPException(status, message)
 
 
 def _retry_later(db: Session, row: Upload) -> None:
-    row.status = "pending"
+    row.status = UPLOAD_PENDING
     db.commit()
 
 
 def complete(db: Session, user, upload_id: int) -> str:
     """Verify what S3 received, copy it to the public prefix and mark it confirmed."""
     row = owned(db, user, upload_id)
-    if row.status in ("confirmed", "attached"):
+    if row.status in (UPLOAD_CONFIRMED, UPLOAD_ATTACHED):
         return row.name
-    if row.status == "expired" or row.expires_at < utcnow():
-        _reject(db, row, "This upload has expired. Please take it again.", 410)
+    if row.status == UPLOAD_EXPIRED or row.expires_at < utcnow():
+        _reject(db, row, MSG_UPLOAD_EXPIRED, 410)
     if not settings.s3_enabled:
-        raise HTTPException(409, "We have not received that file yet.")
+        raise HTTPException(409, MSG_UPLOAD_NOT_RECEIVED)
 
-    res = db.execute(update(Upload).where(Upload.id == row.id, Upload.status == "pending")
-                     .values(status="confirming"))
+    res = db.execute(update(Upload).where(Upload.id == row.id, Upload.status == UPLOAD_PENDING)
+                     .values(status=UPLOAD_CONFIRMING))
     if res.rowcount != 1:
         db.rollback()
         row = owned(db, user, upload_id)
-        if row.status in ("confirmed", "attached"):
+        if row.status in (UPLOAD_CONFIRMED, UPLOAD_ATTACHED):
             return row.name
         raise HTTPException(409, "That upload is already being checked. Try again.")
     db.commit()
 
-    pending, final = key(row.name, "pending"), key(row.name, "media")
+    pending, final = key(row.name, OBJECT_AREA_PENDING), key(row.name, OBJECT_AREA_MEDIA)
     try:
         head = s3_client().head_object(Bucket=settings.s3_bucket, Key=pending)
     except ClientError as err:
         _retry_later(db, row)
         if _missing(err):
-            raise HTTPException(409, "We have not received that file yet.")
-        raise HTTPException(502, "Storage is unavailable. Please try again.")
+            raise HTTPException(409, MSG_UPLOAD_NOT_RECEIVED)
+        raise HTTPException(502, MSG_STORAGE_UNAVAILABLE)
 
     meta = head.get("Metadata") or {}
     if str(meta.get("upload-id", "")) != str(row.id) or str(meta.get("user-id", "")) != str(row.uploaded_by_id):
@@ -327,16 +302,16 @@ def complete(db: Session, user, upload_id: int) -> str:
                                             Range="bytes=0-31")["Body"].read()
     except ClientError:
         _retry_later(db, row)
-        raise HTTPException(502, "Storage is unavailable. Please try again.")
+        raise HTTPException(502, MSG_STORAGE_UNAVAILABLE)
     if not check_magic(row.content_type, head_bytes):
-        _reject(db, row, "That file does not look like the type it claims to be.")
+        _reject(db, row, MSG_FILE_MISMATCH)
 
     try:
         s3_client().head_object(Bucket=settings.s3_bucket, Key=final)
     except ClientError as err:
         if not _missing(err):
             _retry_later(db, row)
-            raise HTTPException(502, "Storage is unavailable. Please try again.")
+            raise HTTPException(502, MSG_STORAGE_UNAVAILABLE)
         try:
             s3_client().copy_object(
                 Bucket=settings.s3_bucket, Key=final, CopySource={"Bucket": settings.s3_bucket, "Key": pending},
@@ -345,10 +320,10 @@ def complete(db: Session, user, upload_id: int) -> str:
                 ServerSideEncryption="AES256", CacheControl="private, max-age=31536000, immutable")
         except ClientError:
             _retry_later(db, row)
-            raise HTTPException(502, "Storage is unavailable. Please try again.")
+            raise HTTPException(502, MSG_STORAGE_UNAVAILABLE)
 
     _delete_pending(row.name)
-    row.status, row.confirmed_at, row.size_bytes = "confirmed", utcnow(), int(head["ContentLength"])
+    row.status, row.confirmed_at, row.size_bytes = UPLOAD_CONFIRMED, utcnow(), int(head["ContentLength"])
     db.commit()
     return row.name
 
@@ -356,12 +331,12 @@ def complete(db: Session, user, upload_id: int) -> str:
 def cancel(db: Session, user, upload_id: int) -> None:
     """Idempotent: pending/confirmed → expired; an attached file stays."""
     row = owned(db, user, upload_id)
-    if row.status == "attached":
-        raise HTTPException(409, "That file is already attached.")
-    if row.status != "expired":
-        if row.status in ("pending", "confirming"):
+    if row.status == UPLOAD_ATTACHED:
+        raise HTTPException(409, MSG_UPLOAD_ATTACHED)
+    if row.status != UPLOAD_EXPIRED:
+        if row.status in (UPLOAD_PENDING, UPLOAD_CONFIRMING):
             _delete_pending(row.name)
-        row.status = "expired"
+        row.status = UPLOAD_EXPIRED
         db.commit()
 
 
@@ -371,22 +346,22 @@ def claim(db: Session, user, upload_id: int, purpose: str, *, task=None,
     row = owned(db, user, upload_id)
     if row.purpose != purpose:
         raise HTTPException(400, "That upload is not for this.")
-    if row.status == "attached":
-        raise HTTPException(409, "That file is already attached.")
-    if row.status in ("pending", "confirming"):
+    if row.status == UPLOAD_ATTACHED:
+        raise HTTPException(409, MSG_UPLOAD_ATTACHED)
+    if row.status in (UPLOAD_PENDING, UPLOAD_CONFIRMING):
         raise HTTPException(409, "That file has not finished uploading.")
-    if row.status == "expired" or row.expires_at < utcnow():
-        row.status = "expired"
+    if row.status == UPLOAD_EXPIRED or row.expires_at < utcnow():
+        row.status = UPLOAD_EXPIRED
         db.commit()
         raise HTTPException(410, "That upload has expired. Please take it again.")
-    binding = PURPOSES[purpose][1]
+    binding = UPLOAD_PURPOSES[purpose][1]
     if binding == "task" and (task is None or row.task_id != task.id):
         raise HTTPException(400, "That upload was made for a different task.")
     if binding == "booth" and row.booth_id != booth_id:
         raise HTTPException(400, "That upload was made for a different booth.")
     # ponytail: two simultaneous attaches can both win; the row keeps the last event, and
     # duplicate attachments are harmless. Add SELECT ... FOR UPDATE if this ever matters.
-    row.status, row.attached_at = "attached", utcnow()
+    row.status, row.attached_at = UPLOAD_ATTACHED, utcnow()
     db.flush()
     return row
 

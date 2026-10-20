@@ -81,7 +81,7 @@ per constituency and is the identifier shown in the UI. Leaders get constituenci
   announcements, reports, admin), templates in `templates/leader/` and `templates/admin/`.
 - Field app: everything under `/m` is in `app/routers/worker.py` with `templates/worker/`. It works on the "current
   booth" kept in `request.session["booth_id"]`. Field users can only touch tasks where they are the assignee (`my_task`).
-- `app/routers/api.py` is a small read-only JSON API at `/api/v1`.
+- `app/routers/api/` is the JSON API at `/api/v1`, split by domain.
 
 **Request plumbing** (`app/web.py`, `app/security.py`):
 - Always render with `web.render()`. It injects user, flashes, csrf_token, and leader nav badge counts.
@@ -111,9 +111,11 @@ per constituency and is the identifier shown in the UI. Leaders get constituenci
   The theme is Jira/Atlassian-style (blue primary, flat white cards, small radii, labeled sidebar, lozenges).
 - Organised by feature (`features/<feature>/{api.ts,hooks,components,types.ts}`). `page.tsx` is one line, components
   are JSX only, and all logic (API, state, handlers) lives in hooks. See DESIGN.md §5.
+- **No barrel files.** Do not create `index.ts`/`index.tsx` re-export files. Import from the file that
+  defines the symbol, e.g. `@/features/auth/hooks/useMe`, never `@/features/auth`.
 - **`TODO.md` is the migration roadmap.** Pages are rebuilt one at a time in its order. Tick items off as they're done.
   The audit log page is intentionally not being rebuilt.
-- The frontend talks to FastAPI over JSON at `/api/v1` (`app/routers/api.py`, currently read-only). New endpoints go
+- The frontend talks to FastAPI over JSON at `/api/v1` (`app/routers/api/`). New endpoints go
   there and reuse the existing services (`scope`, `stats`, `messaging`, `audit`, `uploads`) and route guards. Don't
   re-implement business logic in TypeScript.
 - Authorisation stays on the server: every endpoint filters through `services/scope.py` and checks `PERMISSIONS`.

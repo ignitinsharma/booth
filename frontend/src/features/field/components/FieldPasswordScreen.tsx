@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { ChangePasswordForm } from "@/features/auth";
+import { ChangePasswordForm } from "@/features/auth/components/ChangePasswordScreen";
 
 /** The shared change-password form inside the field app (the leader page lives in the staff area). */
 export function FieldPasswordScreen() {

@@ -1,8 +1,8 @@
-"""Announcements: targeted at booths, separate from chat, optionally acknowledged.
-Shared by the Jinja /announcements page and the JSON API so both follow the same rules."""
+"""Announcements targeted at booths, separate from chat and optionally acknowledged."""
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from ..constants import AUDIT_MESSAGE
 from ..models import Acknowledgement, Announcement, Assignment, Priority, Role, User, announcement_booths
 from . import audit, messaging, scope
 
@@ -58,7 +58,7 @@ def publish(db: Session, user: User, *, title: str, body: str, audience: str, bo
                        priority=Priority(priority) if priority in Priority.__members__ else Priority.normal,
                        require_ack=require_ack, contacts_only=audience == "contacts", booths=targets)
     db.add(ann)
-    audit.log(db, user, f"Announcement “{ann.title}” published to {len(targets)} booth(s)", kind="message")
+    audit.log(db, user, f"Announcement “{ann.title}” published to {len(targets)} booth(s)", kind=AUDIT_MESSAGE)
     return ann
 
 
@@ -72,5 +72,5 @@ def remind(db: Session, user: User, ann: Announcement) -> int:
     pending = list(db.scalars(recipients_query(ann).where(User.id.not_in(acked))))
     for person in pending:
         messaging.send_direct(db, user, person, f"Reminder: please read and acknowledge “{ann.title}”.")
-    audit.log(db, user, f"Reminder for “{ann.title}” sent to {len(pending)} people", kind="message")
+    audit.log(db, user, f"Reminder for “{ann.title}” sent to {len(pending)} people", kind=AUDIT_MESSAGE)
     return len(pending)

@@ -1,0 +1,139 @@
+"""JSON API core routes."""
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+from ...config import settings
+from ...constants import SYSTEM_ACTOR, THIS_BOOTH_ONLY, UNKNOWN_REPORTER
+from ...db import get_db
+from ...models import AuditLog, Issue, Task, User
+from ...security import PERMISSIONS, can, csrf_token, login_required, logout_user, staff_required
+from ...labels import ISSUE_KIND, booth_label
+from ...services import dashboard as dashboard_service
+from ...services import search as search_service
+from ...services import scope, stats
+from ...timeutil import ago, greeting, long_date, when
+from ...services.auth import attempt_login, change_password
+from ...services.nav import nav_counts
+from .schemas import (
+    AttentionOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPersonOut, BoothTaskOut, DashboardOut, FeedOut,
+    LoginIn, MeOut, NavCountsOut, PasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut, SearchOut,
+    SearchPersonOut,
+)
+
+
+router = APIRouter()
+
+
+def _me(user: User) -> MeOut:
+    return MeOut(id=user.id, name=user.name, phone=user.phone, role=user.role.value, booths=user.booth_numbers,
+                 permissions=[key for key, _label, _grants in PERMISSIONS if can(user, key)],
+                 campaign=settings.campaign_name)
+
+
+@router.get("/csrf")
+def csrf(request: Request):
+    """The session's CSRF token. Send it as X-CSRF-Token on every POST/PUT/PATCH/DELETE."""
+    return {"token": csrf_token(request)}
+
+
+@router.post("/auth/login", response_model=MeOut)
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    user, error, status = attempt_login(request, db, body.phone, body.password)
+    if not user:
+        raise HTTPException(status, error)
+    return _me(user)
+
+
+@router.post("/auth/logout", status_code=204)
+def logout(request: Request):
+    logout_user(request)
+    return Response(status_code=204)
+
+
+@router.post("/account/password", status_code=204)
+def account_password(body: PasswordIn, request: Request, user: User = Depends(login_required),
+                     db: Session = Depends(get_db)):
+    error = change_password(request, db, user, body.current, body.new, body.confirm)
+    if error:
+        raise HTTPException(400, error)
+    return Response(status_code=204)
+
+
+@router.get("/me", response_model=MeOut)
+def me(user: User = Depends(login_required)):
+    return _me(user)
+
+
+@router.get("/nav-counts", response_model=NavCountsOut)
+def nav_badges(user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    """Sidebar badges."""
+    return nav_counts(db, user)
+
+
+@router.get("/dashboard", response_model=DashboardOut)
+def dashboard(user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    d = dashboard_service.summary(db, user)
+    return DashboardOut(
+        greeting=greeting(), date=long_date(), booths=d["booth_count"], people=d["people_count"],
+        activities_today=d["activities_today"], health=d["counts"], uncovered=d["uncovered"], issues=d["issues"],
+        attention=[AttentionOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, score=s.score,
+                                status=s.status, covered=s.covered, open_issues=s.open_issues, overdue=s.overdue,
+                                last_activity=ago(s.last_activity)) for s in d["attention"]],
+        feed=[FeedOut(id=e.id, kind=e.kind, action=e.action, actor=e.actor.name if e.actor else SYSTEM_ACTOR,
+                      booth_id=e.booth_id, booth_number=e.booth.number if e.booth else None, when=when(e.created_at))
+              for e in d["feed"]])
+
+
+@router.get("/search", response_model=SearchOut)
+def search(q: str = "", user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    r = search_service.run(db, user, q)
+    return SearchOut(
+        q=r["q"],
+        booths=[SearchBoothOut(id=b.id, number=b.number, village=b.village, constituency=b.constituency.name,
+                               people=len(b.assignments)) for b in r["booths"]],
+        people=[SearchPersonOut(id=p.id, name=p.name, phone=p.phone, booths=booth_label(p.booth_numbers))
+                for p in r["people"]],
+        issues=[SearchIssueOut(id=i.id, booth_number=i.booth.number, text=i.text, status=i.status.value,
+                               priority=i.priority.value, when=when(i.created_at)) for i in r["issues"]])
+
+
+@router.get("/booths", response_model=list[BoothOut])
+def booths(user: User = Depends(login_required), db: Session = Depends(get_db)):
+    st = stats.compute(db, scope.booths(db, user))
+    return [BoothOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, electors=s.booth.electors,
+                     constituency=s.booth.constituency.name, people=[p.name for p in s.people], score=s.score,
+                     status=s.status, pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues,
+                     last_activity=s.last_activity, last_active=ago(s.last_activity)) for s in st.values()]
+
+
+@router.get("/booths/{booth_id}", response_model=BoothDetailOut)
+def booth_detail(booth_id: int, user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    booth = scope.get_booth(db, user, booth_id)  # 404 outside the user's scope
+    s = stats.compute(db, [booth])[booth.id]
+    tasks = db.scalars(select(Task).where(Task.booth_id == booth.id).order_by(Task.status, Task.due_at)
+                       .options(selectinload(Task.assignee)))
+    issues = db.scalars(select(Issue).where(Issue.booth_id == booth.id).order_by(Issue.created_at.desc()).limit(50)
+                        .options(selectinload(Issue.reported_by)))
+    feed = db.scalars(select(AuditLog).where(AuditLog.booth_id == booth.id).order_by(AuditLog.created_at.desc())
+                      .limit(50).options(selectinload(AuditLog.actor)))
+    weights = settings.score_weights
+    return BoothDetailOut(
+        id=booth.id, number=booth.number, village=booth.village, constituency=booth.constituency.name,
+        electors=booth.electors, polling_location=booth.polling_location,
+        contact=booth.contact.name if booth.contact else None, score=s.score, status=s.status,
+        score_parts=[ScorePartOut(key=k, label=stats.COMPONENT_LABELS[k], value=v, weight=round(weights[k] * 100))
+                     for k, v in s.components.items()],
+        pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues, update_days=s.update_days,
+        last_active=ago(s.last_activity),
+        people=[BoothPersonOut(id=p.id, name=p.name, phone=p.phone, is_active=p.is_active,
+                               is_contact=bool(booth.contact and booth.contact.id == p.id),
+                               other_booths=booth_label([n for n in p.booth_numbers if n != booth.number])
+                               if len(p.booth_numbers) > 1 else THIS_BOOTH_ONLY)
+                for p in booth.people],
+        tasks=[BoothTaskOut(id=t.id, title=t.title, assignee=t.assignee.name if t.assignee else None,
+                            priority=t.priority.value, status=t.display_status, due=when(t.due_at)) for t in tasks],
+        issues=[BoothIssueOut(id=i.id, kind=ISSUE_KIND[i.kind.value], priority=i.priority.value, status=i.status.value,
+                              text=i.text, reported_by=i.reported_by.name if i.reported_by else UNKNOWN_REPORTER,
+                              when=when(i.created_at)) for i in issues],
+        feed=[FeedOut(id=e.id, kind=e.kind, action=e.action, actor=e.actor.name if e.actor else SYSTEM_ACTOR,
+                      booth_id=e.booth_id, booth_number=booth.number, when=when(e.created_at)) for e in feed])

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Camera, CircleCheck, CloudOff, Loader2, Play, SearchX, Send, TriangleAlert, WifiOff, X } from "lucide-react";
 import { ConfirmButton } from "@/components/shared/ConfirmButton";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { TaskHistory } from "@/features/tasks";
+import { TaskHistory } from "@/features/tasks/components/TaskHistory";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";

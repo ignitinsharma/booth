@@ -440,7 +440,7 @@ src/
 └─ hooks/
 ```
 
-Rules: one component per file, PascalCase filename, named export, `Props` type at the top. Barrel `index.ts` per folder. Navigation, tabs, filters and status → tone maps are config-driven, never hard-coded in JSX.
+Rules: one component per file, PascalCase filename, named export, `Props` type at the top. No barrel files (`index.ts` re-exports): import from the file that defines the symbol. Navigation, tabs, filters and status → tone maps are config-driven, never hard-coded in JSX.
 
 ---
 
@@ -654,7 +654,7 @@ To change the design, always go in this order:
 - [ ] All states handled (hover, focus-visible, pressed, disabled, loading, invalid)
 - [ ] Accessible name and role
 - [ ] Works at `< md`, `md` and `xl`
-- [ ] Exported through the folder `index.ts`
+- [ ] Imported directly from its defining file, never a barrel
 
 ### Migration notes (old BoothOps design → this version)
 

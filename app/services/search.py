@@ -1,5 +1,4 @@
-"""Staff search across booths, people and issues, limited to the user's scope.
-Used by the Jinja /search page and GET /api/v1/search."""
+"""Staff search across booths, people and issues, limited to the user's scope."""
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 

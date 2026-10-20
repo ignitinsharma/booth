@@ -1,4 +1,4 @@
-import { PermissionsScreen } from "@/features/admin";
+import { PermissionsScreen } from "@/features/admin/components/PermissionsScreen";
 
 export default function AdminPermissionsPage() {
   return <PermissionsScreen />;

@@ -1,4 +1,4 @@
-"""Leader dashboard numbers. Used by the Jinja page and GET /api/v1/dashboard so both always agree."""
+"""Leader dashboard numbers."""
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 

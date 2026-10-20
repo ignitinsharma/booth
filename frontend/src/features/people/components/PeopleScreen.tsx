@@ -1,6 +1,6 @@
 "use client";
-import { UsersScreen } from "@/features/admin";
-import { useMe } from "@/features/auth";
+import { UsersScreen } from "@/features/admin/components/UsersScreen";
+import { useMe } from "@/features/auth/hooks/useMe";
 import { PeopleListScreen } from "./PeopleListScreen";
 
 /** One route for everyone: an admin manages all accounts, a leader manages the field people in scope. */

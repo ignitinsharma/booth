@@ -1,8 +1,9 @@
-"""Issue workflow steps. Shared by the Jinja /issues pages and the JSON API so both follow the same rules."""
+"""Issue workflow steps."""
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..constants import AUDIT_ISSUE
 from ..models import Issue, IssueStatus, User
 from ..timeutil import utcnow
 from . import audit, messaging, scope
@@ -21,7 +22,7 @@ def acknowledge(db: Session, issue: Issue, actor: User) -> bool:
         return False
     issue.status = IssueStatus.ack
     issue.acknowledged_at = utcnow()
-    audit.log(db, actor, f"Issue #{issue.id} acknowledged", booth=issue.booth, kind="issue")
+    audit.log(db, actor, f"Issue #{issue.id} acknowledged", booth=issue.booth, kind=AUDIT_ISSUE)
     return True
 
 
@@ -39,7 +40,7 @@ def close(db: Session, issue: Issue, actor: User, status: IssueStatus, note: str
     issue.resolved_by_id = actor.id
     issue.resolved_at = utcnow()
     verb = "resolved" if status == IssueStatus.resolved else "dismissed"
-    audit.log(db, actor, f"Issue #{issue.id} {verb}: {note[:200]}", booth=issue.booth, kind="issue")
+    audit.log(db, actor, f"Issue #{issue.id} {verb}: {note[:200]}", booth=issue.booth, kind=AUDIT_ISSUE)
     if issue.reported_by:
         messaging.send_direct(db, actor, issue.reported_by, f"Issue #{issue.id} has been {verb}: {note}")
 
@@ -49,7 +50,7 @@ def reopen(db: Session, issue: Issue, actor: User) -> bool:
         return False
     issue.status = IssueStatus.ack
     issue.resolved_at = None
-    audit.log(db, actor, f"Issue #{issue.id} reopened", booth=issue.booth, kind="issue")
+    audit.log(db, actor, f"Issue #{issue.id} reopened", booth=issue.booth, kind=AUDIT_ISSUE)
     return True
 
 
@@ -62,5 +63,5 @@ def ask(db: Session, issue: Issue, actor: User, question: str) -> int:
     thread = messaging.direct_thread(db, actor, issue.reported_by)
     messaging.post(db, thread, actor, body)
     audit.log(db, actor, f"Asked {issue.reported_by.name} for more information on issue #{issue.id}",
-              booth=issue.booth, kind="issue")
+              booth=issue.booth, kind=AUDIT_ISSUE)
     return thread.id

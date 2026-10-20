@@ -1,5 +1,4 @@
-"""CSV import of booths and field people (admin Import page). All or nothing: if any row has a problem, nothing is
-written and the problems come back with their line numbers. Shared by the Jinja /admin/import page and the JSON API."""
+"""CSV import of booths and field people; all or nothing with per-line errors."""
 import csv
 import io
 
@@ -7,6 +6,7 @@ from fastapi import UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..constants import AUDIT_ADMIN
 from ..models import Assignment, Booth, Constituency, Role, User
 from ..security import hash_password, temp_password
 from . import audit
@@ -72,7 +72,8 @@ def import_booths(db: Session, user: User, const: Constituency, rows: list[dict[
             if update_existing:
                 updates.append((existing[number], data))
             else:
-                errors.append((line, f"Booth {number} already exists (choose to update existing booths to overwrite it)"))
+                errors.append((line, f"Booth {number} already exists "
+                                       "(choose to update existing booths to overwrite it)"))
         else:
             creates.append(Booth(constituency_id=const.id, number=number, **data))
     result = {**_result(filename, rows, errors), "kind": "booths"}
@@ -83,7 +84,7 @@ def import_booths(db: Session, user: User, const: Constituency, rows: list[dict[
         db.add_all(creates)
         result.update(created=len(creates), updated=len(updates))
         audit.log(db, user, f"{len(creates)} booths imported, {len(updates)} updated from {result['file']} "
-                            f"into {const.name}", kind="admin")
+                            f"into {const.name}", kind=AUDIT_ADMIN)
     return result
 
 
@@ -130,5 +131,5 @@ def import_people(db: Session, user: User, const: Constituency, rows: list[dict[
                 if b.id not in have:
                     person.assignments.append(Assignment(booth=b))
         audit.log(db, user, f"People import from {result['file']}: {result['created']} created, "
-                            f"{result['updated']} updated", kind="admin")
+                            f"{result['updated']} updated", kind=AUDIT_ADMIN)
     return result

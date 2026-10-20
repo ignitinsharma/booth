@@ -1,8 +1,9 @@
-"""Field people visible to a leader. Used by the Jinja /people page and GET /api/v1/people."""
+"""Field people visible to a leader."""
 from fastapi import HTTPException
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from ..constants import AUDIT_ADMIN, AUDIT_ASSIGN
 from ..models import Assignment, AuditLog, Booth, Role, Task, TaskStatus, User
 from .auth import normalise_phone
 from ..security import hash_password, temp_password
@@ -36,14 +37,12 @@ def detail(db: Session, user: User, person: User) -> dict:
             "done": sum(1 for t in tasks if t.status == TaskStatus.done)}
 
 
-# ── leader actions (shared by the Jinja forms and the JSON API; the caller commits) ──
-
 def remove_booth(db: Session, actor: User, person: User, booth: Booth) -> bool:
     a = db.scalar(select(Assignment).where(Assignment.user_id == person.id, Assignment.booth_id == booth.id))
     if not a:
         return False
     db.delete(a)
-    audit.log(db, actor, f"{person.name} removed from Booth {booth.number}", booth=booth, kind="assign")
+    audit.log(db, actor, f"{person.name} removed from Booth {booth.number}", booth=booth, kind=AUDIT_ASSIGN)
     return True
 
 
@@ -54,20 +53,20 @@ def make_contact(db: Session, actor: User, person: User, booth: Booth) -> bool:
         found = found or a.is_contact
     if found:
         audit.log(db, actor, f"{person.name} made point of contact for Booth {booth.number}", booth=booth,
-                  kind="assign")
+                  kind=AUDIT_ASSIGN)
     return found
 
 
 def toggle_active(db: Session, actor: User, person: User) -> None:
     person.is_active = not person.is_active
-    audit.log(db, actor, f"{person.name} {'reactivated' if person.is_active else 'deactivated'}", kind="admin")
+    audit.log(db, actor, f"{person.name} {'reactivated' if person.is_active else 'deactivated'}", kind=AUDIT_ADMIN)
 
 
 def reset_password(db: Session, actor: User, person: User) -> str:
     """Set and return a new temporary password (show it once)."""
     password = temp_password()
     person.password_hash = hash_password(password)
-    audit.log(db, actor, f"Reset password for {person.name}", kind="admin")
+    audit.log(db, actor, f"Reset password for {person.name}", kind=AUDIT_ADMIN)
     return password
 
 
@@ -87,9 +86,7 @@ class AssignError(ValueError):
 
 def assign(db: Session, actor: User, person_id: int | None, new_name: str, new_phone: str, booth_ids: list[int],
            contact: str) -> tuple[User, list[int], str | None]:
-    """Set which of the actor's booths a person covers (creating the person if person_id is None).
-    Booths outside the actor's scope are left alone. Returns (person, booth numbers chosen, temp password or None).
-    Raises AssignError with a user-facing message. The caller commits."""
+    """Set which of the actor's booths a person covers, creating them if needed."""
     allowed = {b.id: b for b in scope.booths(db, actor)}
     chosen = [allowed[i] for i in dict.fromkeys(booth_ids) if i in allowed]
     password = None
@@ -105,7 +102,7 @@ def assign(db: Session, actor: User, person_id: int | None, new_name: str, new_p
         person = User(name=name, phone=phone, role=Role.field, password_hash=hash_password(password))
         db.add(person)
         db.flush()
-        audit.log(db, actor, f"Added {name} as a field person", kind="assign")
+        audit.log(db, actor, f"Added {name} as a field person", kind=AUDIT_ASSIGN)
 
     if person.role != Role.field:
         raise HTTPException(400, "Only field people can be assigned to booths")  # the UI never offers this
@@ -127,7 +124,7 @@ def assign(db: Session, actor: User, person_id: int | None, new_name: str, new_p
                 a.is_contact = False
             next(a for a in person.assignments if a.booth_id == b.id).is_contact = True
     for b in added:
-        audit.log(db, actor, f"{person.name} assigned to Booth {b.number}", booth=b, kind="assign")
+        audit.log(db, actor, f"{person.name} assigned to Booth {b.number}", booth=b, kind=AUDIT_ASSIGN)
     for b in removed:
-        audit.log(db, actor, f"{person.name} removed from Booth {b.number}", booth=b, kind="assign")
+        audit.log(db, actor, f"{person.name} removed from Booth {b.number}", booth=b, kind=AUDIT_ASSIGN)
     return person, sorted(b.number for b in chosen), password

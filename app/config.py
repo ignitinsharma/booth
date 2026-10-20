@@ -2,6 +2,8 @@
 import os
 from pathlib import Path
 
+from .constants import UPLOAD_MODE_AUTO, UPLOAD_MODE_DIRECT, UPLOAD_MODE_SERVER
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 APP_DIR = BASE_DIR / "app"
 
@@ -53,8 +55,8 @@ class Settings:
         self.s3_access_key_id = env("S3_ACCESS_KEY_ID", env("AWS_ACCESS_KEY_ID", ""))
         self.s3_secret_access_key = env("S3_SECRET_ACCESS_KEY", env("AWS_SECRET_ACCESS_KEY", ""))
         self.s3_prefix = _normalize_prefix(env("S3_PREFIX", "uploads/"))
-        self.upload_mode = env("UPLOAD_MODE", "auto").strip().lower()
-        if self.upload_mode not in ("auto", "direct", "server"):
+        self.upload_mode = env("UPLOAD_MODE", UPLOAD_MODE_AUTO).strip().lower()
+        if self.upload_mode not in (UPLOAD_MODE_AUTO, UPLOAD_MODE_DIRECT, UPLOAD_MODE_SERVER):
             raise RuntimeError("UPLOAD_MODE must be auto, direct or server")
         self.s3_put_expiry_seconds = int(env("S3_PUT_EXPIRY_SECONDS", "900"))
         self.s3_get_expiry_seconds = int(env("S3_GET_EXPIRY_SECONDS", "300"))

@@ -1,9 +1,9 @@
-"""Login and password logic. Shared by the JSON API and the CLI; the HTML form routes were
-removed with the Jinja UI."""
+"""Login and password logic shared by the JSON API and the CLI."""
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..constants import AUDIT_ADMIN
 from ..models import User
 from ..security import (clear_failed_logins, hash_password, login_blocked, login_user, record_failed_login,
                         verify_password)
@@ -40,7 +40,7 @@ def change_password(request: Request, db: Session, user: User, current: str, new
     if new != confirm:
         return "The two new passwords do not match."
     user.password_hash = hash_password(new)
-    audit.log(db, user, "Changed own password", kind="admin")
+    audit.log(db, user, "Changed own password", kind=AUDIT_ADMIN)
     db.commit()
     login_user(request, user)  # refresh session fingerprint
     return ""

@@ -2,7 +2,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ROLE_LABEL, type Role, useMe } from "@/features/auth";
+import { useMe } from "@/features/auth/hooks/useMe";
+import { ROLE_LABEL } from "@/features/auth/types";
+import type { Role } from "@/features/auth/types";
 import { useCopyText } from "@/hooks/useCopyText";
 import { adminApi } from "../api";
 import type { Account, AccountCreated } from "../types";

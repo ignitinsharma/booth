@@ -2,7 +2,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardPlus, Megaphone, PenSquare, UserPlus } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useLogout, useMe, ROLE_LABEL } from "@/features/auth";
+import { useLogout } from "@/features/auth/hooks/useLogout";
+import { useMe } from "@/features/auth/hooks/useMe";
+import { ROLE_LABEL } from "@/features/auth/types";
 import { adminNav, BOTTOM_NAV_SIZE, mainNav, type NavItem, type NavLink } from "@/config/nav";
 import { useStoredFlag } from "@/hooks/useStoredFlag";
 import { shellApi } from "../api";

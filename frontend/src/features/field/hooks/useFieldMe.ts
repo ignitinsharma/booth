@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { useLogout } from "@/features/auth";
+import { useLogout } from "@/features/auth/hooks/useLogout";
 import { fieldApi } from "../api";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
 

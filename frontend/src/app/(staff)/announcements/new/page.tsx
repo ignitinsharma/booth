@@ -1,4 +1,4 @@
-import { NewAnnouncementScreen } from "@/features/announcements";
+import { NewAnnouncementScreen } from "@/features/announcements/components/NewAnnouncementScreen";
 
 export default function NewAnnouncementPage() {
   return <NewAnnouncementScreen />;

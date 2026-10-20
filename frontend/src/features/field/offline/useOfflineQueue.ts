@@ -1,7 +1,7 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { useMe } from "@/features/auth";
+import { useMe } from "@/features/auth/hooks/useMe";
 import { clearRejected, flush, queued, rejected, sendOrQueue, subscribe } from "./queue";
 
 const online = () => navigator.onLine;
