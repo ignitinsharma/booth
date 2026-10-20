@@ -36,7 +36,7 @@ export function FieldBoothsScreen() {
         <motion.ul variants={stagger} initial="hidden" animate="show" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {b.booths.map((x) => (
             <motion.li key={x.id} variants={fadeUp}>
-              <Card className="gap-3 px-5">
+              <Card className="h-full gap-3 px-5">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-base font-semibold text-text">{x.title}</h2>
                   {x.selected && <Lozenge tone="info">Selected</Lozenge>}
@@ -50,7 +50,7 @@ export function FieldBoothsScreen() {
                   <ProgressBar value={x.percent} tone={x.tone} aria-label={`${x.title} task progress`} />
                 </div>
                 {!x.selected && (
-                  <Button variant="outline" className="h-11 w-full rounded-md" onClick={() => b.switchTo(x.id)} disabled={b.switchingTo !== null}>
+                  <Button variant="outline" className="mt-auto h-11 w-full rounded-md" onClick={() => b.switchTo(x.id)} disabled={b.switchingTo !== null}>
                     {b.switchingTo === x.id ? <Loader2 className="animate-spin" /> : <ArrowRightLeft />}
                     {b.switchingTo === x.id ? "Switching…" : "Switch to this booth"}
                   </Button>
