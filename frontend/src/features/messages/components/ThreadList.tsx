@@ -1,4 +1,5 @@
 import { MessageSquare, Users } from "lucide-react";
+import { EmptyCard } from "@/components/shared/EmptyCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { ThreadSummary } from "../types";
@@ -31,7 +32,7 @@ export function ThreadList({ threads, loading, error, onRetry, onOpen, variant =
       </div>
     );
   }
-  if (threads.length === 0) return <p className="p-4 text-sm text-text-subtle">No conversations yet.</p>;
+  if (threads.length === 0) return <EmptyCard className="m-2" icon={MessageSquare}>No conversations yet.</EmptyCard>;
 
   return (
     <ul className={cards ? "flex flex-col gap-2" : "flex flex-col p-2"}>

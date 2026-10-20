@@ -1,5 +1,6 @@
 "use client";
-import { Loader2, Megaphone } from "lucide-react";
+import { Loader2, MapPinOff, Megaphone } from "lucide-react";
+import { EmptyCard } from "@/components/shared/EmptyCard";
 import { BoothChipPicker } from "@/components/shared/BoothChipPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,7 +55,7 @@ export function AnnouncementForm({ a }: Props) {
     );
   }
   if (a.isLoading) return <AnnouncementFormSkeleton />;
-  if (a.noBooths) return <p className="py-4 text-sm text-text-subtle">You have no booths yet. Ask an admin to give you a constituency first.</p>;
+  if (a.noBooths) return <EmptyCard icon={MapPinOff}>You have no booths yet. Ask an admin to give you a constituency first.</EmptyCard>;
 
   return (
     <form onSubmit={a.submit} noValidate aria-busy={a.isSaving} className="min-w-0">

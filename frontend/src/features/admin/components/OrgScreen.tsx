@@ -1,5 +1,6 @@
 "use client";
-import { Building2, CloudOff, Link2, Loader2, MapPin, Plus, ShieldAlert, UsersRound } from "lucide-react";
+import { Building2, CloudOff, Link2, Loader2, MapPin, MapPinOff, Plus, ShieldAlert, UsersRound } from "lucide-react";
+import { EmptyCard } from "@/components/shared/EmptyCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { StatTile } from "@/components/shared/StatTile";
@@ -67,7 +68,7 @@ export function OrgScreen() {
                 <div className="flex flex-col gap-2">
                   <span className="text-sm font-medium text-text">Constituencies</span>
                   {o.constituencies.length === 0 ? (
-                    <p className="rounded-md bg-neutral-subtle px-4 py-3 text-sm text-text-subtle">No constituencies yet. Add one to start importing booths.</p>
+                    <EmptyCard icon={MapPinOff}>No constituencies yet. Add one to start importing booths.</EmptyCard>
                   ) : (
                     <ul className="divide-y divide-border/60">
                       {o.constituencies.map((c) => (

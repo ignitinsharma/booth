@@ -1,5 +1,6 @@
 "use client";
-import { Loader2, SendHorizontal } from "lucide-react";
+import { Loader2, SendHorizontal, UsersRound } from "lucide-react";
+import { EmptyCard } from "@/components/shared/EmptyCard";
 import { BoothChipPicker } from "@/components/shared/BoothChipPicker";
 import { ConfirmButton } from "@/components/shared/ConfirmButton";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,7 @@ export function NewMessageForm({ m }: Props) {
     );
   }
   if (m.isLoading) return <NewMessageSkeleton />;
-  if (m.noTargets) return <p className="py-4 text-sm text-text-subtle">You have no booths or people to message yet.</p>;
+  if (m.noTargets) return <EmptyCard icon={UsersRound}>You have no booths or people to message yet.</EmptyCard>;
 
   const sendButton = (
     <>

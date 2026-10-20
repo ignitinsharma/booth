@@ -1,5 +1,6 @@
 "use client";
-import { Loader2 } from "lucide-react";
+import { Loader2, MapPinOff } from "lucide-react";
+import { EmptyCard } from "@/components/shared/EmptyCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -59,7 +60,7 @@ export function TaskForm({ t }: Props) {
     );
   }
   if (t.isLoading) return <TaskFormSkeleton />;
-  if (t.noBooths) return <p className="py-4 text-sm text-text-subtle">You have no booths yet. Ask an admin to give you a constituency first.</p>;
+  if (t.noBooths) return <EmptyCard icon={MapPinOff}>You have no booths yet. Ask an admin to give you a constituency first.</EmptyCard>;
 
   return (
     <form className="min-w-0" onSubmit={t.submit} noValidate aria-busy={t.isSaving}>

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { KeyRound } from "lucide-react";
+import { KeyRound, MapPinOff } from "lucide-react";
+import { EmptyCard } from "@/components/shared/EmptyCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -70,7 +71,7 @@ export function AccountScreen() {
           </CardHeader>
           <CardContent>
             {me.booths.length === 0 ? (
-              <p className="text-sm text-text-subtle">No booths are assigned to you directly.</p>
+              <EmptyCard icon={MapPinOff}>No booths are assigned to you directly.</EmptyCard>
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {me.booths.map((number) => (

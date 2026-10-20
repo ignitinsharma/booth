@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { CloudOff, KeyRound, Loader2, LogOut, Send } from "lucide-react";
+import { ClipboardList, CloudOff, KeyRound, Loader2, LogOut, Send } from "lucide-react";
+import { EmptyCard } from "@/components/shared/EmptyCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,7 @@ export function FieldMeScreen() {
             </CardHeader>
             <CardContent>
               {m.today.length === 0 ? (
-                <p className="text-sm text-text-subtle">Nothing recorded yet today.</p>
+                <EmptyCard icon={ClipboardList}>Nothing recorded yet today.</EmptyCard>
               ) : (
                 <ol className="flex flex-col divide-y divide-border">
                   {m.today.map((e, i) => (

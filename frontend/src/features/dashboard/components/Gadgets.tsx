@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { CheckCheck, ChevronRight } from "lucide-react";
+import { EmptyCard } from "@/components/shared/EmptyCard";
 import { DonutChart } from "@/components/charts/DonutChart";
 import { ActivityList, type ActivityItem } from "@/components/shared/ActivityList";
 import { Gadget } from "@/components/shared/Gadget";
@@ -109,7 +110,7 @@ export function OverdueTasksGadget({ rows, count, loading }: { rows: OverdueRow[
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}
         </div>
       ) : rows.length === 0 ? (
-        <p className="px-4 pb-2 text-sm text-text-subtle">Nothing overdue. Nice work.</p>
+        <EmptyCard icon={CheckCheck} className="mx-4 mb-2">Nothing overdue. Nice work.</EmptyCard>
       ) : (
         <ul className="divide-y divide-border border-t border-border">
           {rows.map((t) => (

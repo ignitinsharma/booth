@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, SendHorizontal } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, MessageCircle, SendHorizontal } from "lucide-react";
+import { EmptyCard } from "@/components/shared/EmptyCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -90,7 +91,7 @@ export function Conversation(p: Props) {
         ) : (
           <>
             {p.thread?.messages.length === 0 && p.pending.length === 0 && (
-              <li className="m-auto text-sm text-text-subtle">No messages yet. Say hello.</li>
+              <li className="m-auto w-full max-w-sm"><EmptyCard icon={MessageCircle}>No messages yet. Say hello.</EmptyCard></li>
             )}
             {p.thread?.messages.map((m) => (
               <Bubble key={m.id} mine={m.mine} sender={m.mine ? undefined : m.sender} body={m.body} meta={m.when} />
