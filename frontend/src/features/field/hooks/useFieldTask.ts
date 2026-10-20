@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { usePrefetchOnIntent } from "@/hooks/usePrefetchOnIntent";
 import { ApiError } from "@/lib/api";
 import { PRIORITY, TASK_STATUS } from "@/lib/status";
 import { fieldActions, fieldApi } from "../api";
@@ -31,6 +32,8 @@ export function useFieldTask() {
   // this task, the list and home all show its state
   const refresh = () => Promise.all(["field-task", "field-tasks", "field-home"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
   const q = useOfflineQueue();
+  // this task's report modal: has its options (and the blocking banner) ready before the click lands
+  const warmReport = usePrefetchOnIntent(["field-report-options", id], () => fieldApi.reportOptions(id));
   // set when an action was kept on the phone because there was no signal
   const [savedOffline, setSavedOffline] = useState("");
   const startedLocally = () =>
@@ -110,5 +113,7 @@ export function useFieldTask() {
     isCompleting: complete.isPending || complete.isSuccess,
     actionError: (start.error ?? update.error ?? complete.error)?.message ?? "",
     reportHref: `/user/report?task=${id}`,
+    // the report modal would otherwise wait for its options (and the blocking task) on the way open
+    warmReport,
   };
 }

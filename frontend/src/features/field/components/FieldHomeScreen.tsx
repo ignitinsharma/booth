@@ -57,10 +57,10 @@ export function FieldHomeScreen() {
           {h.status && <p className="mt-1 text-sm font-medium text-text-subtle">{h.status}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" nativeButton={false} render={<Link href="/user/report" />}>
+          <Button variant="outline" nativeButton={false} render={<Link href="/user/report" {...h.warmReport} />}>
             <Flag /> Report an issue
           </Button>
-          <Button variant="outline" nativeButton={false} render={<Link href="/user/daily" />}>
+          <Button variant="outline" nativeButton={false} render={<Link href="/user/daily" {...h.warmDaily} />}>
             <PenLine /> Daily update
           </Button>
         </div>

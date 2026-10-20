@@ -132,7 +132,7 @@ export function FieldTaskScreen() {
         ))}
 
       {f.isOpen && (
-        <Button variant="ghost" className={BIG} nativeButton={false} render={<Link href={f.reportHref} />}>
+        <Button variant="ghost" className={BIG} nativeButton={false} render={<Link href={f.reportHref} {...f.warmReport} />}>
           <TriangleAlert /> Something is blocking me
         </Button>
       )}
