@@ -44,16 +44,14 @@ export function TaskCard({ title, taskNumber, due, bucket, href, action, classNa
             {title}
           </span>
         </div>
-        <div className="mt-1 flex items-center justify-between gap-3 text-xs text-text-subtle">
-          <span className="tabular-nums">Task #{taskNumber}</span>
-          <span>{due}</span>
-        </div>
+        <div className="mt-1 text-xs tabular-nums text-text-subtle">Task #{taskNumber}</div>
       </div>
-      {action ? (
-        <div className="relative z-10 shrink-0">{action}</div>
-      ) : (
-        href && <ChevronRight size={16} strokeWidth={1.75} className="pointer-events-none shrink-0 text-text-subtlest" />
-      )}
+      {/* due and the chevron share one line, so they always line up */}
+      <div className="pointer-events-none flex shrink-0 items-center gap-2 text-xs whitespace-nowrap text-text-subtle">
+        <span>{due}</span>
+        {!action && href && <ChevronRight size={16} strokeWidth={1.75} className="text-text-subtlest" />}
+      </div>
+      {action && <div className="relative z-10 shrink-0">{action}</div>}
     </div>
   );
 }

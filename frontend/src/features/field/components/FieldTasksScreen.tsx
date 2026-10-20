@@ -82,7 +82,9 @@ export function FieldTasksScreen() {
 }
 
 function BoothSection({ booth }: { booth: FieldBoardBooth }) {
-  const [showDone, toggleDone] = useSessionFlag(`boothops:tasks-done:${booth.number}`);
+  // completed tasks are visible unless the person collapses them for this tab
+  const [hideDone, toggleDone] = useSessionFlag(`boothops:tasks-hidden:${booth.number}`);
+  const showDone = !hideDone;
   const [showAll, setShowAll] = useState(false);
   const id = `booth-${booth.number}`;
   const done = booth.tasks.filter((x) => x.bucket === "completed");
