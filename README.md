@@ -75,8 +75,8 @@ more is *Good*, 50–74 is *Attention*, and below 50 is *Critical*.
 - `docker compose up --build` runs the app with PostgreSQL. Set a real `SECRET_KEY` and `DEBUG=0`.
 - Put it behind HTTPS (nginx, Caddy, or a platform load balancer). With `DEBUG=0`, session cookies are
   HTTPS-only.
-- Uploaded photos and voice notes go in `MEDIA_DIR`. Put that on a persistent volume, or switch
-  `services/uploads.py` to S3.
+- Uploaded photos and voice notes go to S3 when `S3_BUCKET` + keys are set (see `.env.example`),
+  otherwise to `MEDIA_DIR`. On a single server, put `MEDIA_DIR` on a persistent volume.
 - Login throttling is in memory, one counter per process. With several workers or servers, move it to
   Redis.
 - The JSON API is at `/api/v1`, with interactive docs at `/api/docs` when `DEBUG=1`.

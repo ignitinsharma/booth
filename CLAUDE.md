@@ -99,8 +99,8 @@ per constituency and is the identifier shown in the UI. Leaders get constituenci
 - Record meaningful actions with `services.audit.log(db, actor, text, booth=, kind=)`. The caller commits.
   The audit log doubles as the live activity feed.
 - Task state changes go through `routers.tasks.set_status`, which writes `TaskEvent` rows. The field router reuses it.
-- Uploads (photos, voice notes) go through `services/uploads.py` into `MEDIA_DIR` with random names and are served
-  by `routers/media.py`.
+- Uploads (photos, voice notes) go through `services/uploads.py` into S3 when configured, otherwise
+  `MEDIA_DIR`, with random names; both are served by `routers/media.py` after a scope check.
 - Booth health score (`services/stats.py`) is computed for many booths in a few grouped queries. Keep it batched
   rather than per booth. The weights come from `SCORE_W_*` env vars.
 - Messaging (`services/messaging.py`): each booth has one booth thread (created lazily); direct threads have two
