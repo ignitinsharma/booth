@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from ..constants import AUDIT_MESSAGE
 from ..models import Assignment, Booth, Message, Role, Thread, ThreadKind, ThreadMember, User
 from ..timeutil import utcnow
 from . import audit, scope
@@ -139,8 +140,7 @@ class MessageError(ValueError):
 
 def send_new(db: Session, user: User, to: str, body: str, person_id: int | None,
              booth_ids: list[int]) -> tuple[int | None, str]:
-    """Send one message to a person, one booth team, several booth teams, or every booth the user oversees.
-    Returns (thread id if exactly one conversation, label). Raises MessageError. The caller commits."""
+    """Send one message to a person or booth team; returns (thread id, label)."""
     body = body.strip()
     if not body:
         raise MessageError("Write a message first")
@@ -150,7 +150,7 @@ def send_new(db: Session, user: User, to: str, body: str, person_id: int | None,
         person = scope.get_person(db, user, person_id)
         thread = direct_thread(db, user, person)
         post(db, thread, user, body)
-        audit.log(db, user, f"Messaged {person.name}", kind="message")
+        audit.log(db, user, f"Messaged {person.name}", kind=AUDIT_MESSAGE)
         return thread.id, person.name
 
     allowed = {b.id: b for b in scope.booths(db, user)}
@@ -167,7 +167,7 @@ def send_new(db: Session, user: User, to: str, body: str, person_id: int | None,
         last = booth_thread(db, b)
         post(db, last, user, body)
     label = f"Booth {targets[0].number} team" if len(targets) == 1 else f"{len(targets)} booth teams"
-    audit.log(db, user, f"Messaged {label}", booth=targets[0] if len(targets) == 1 else None, kind="message")
+    audit.log(db, user, f"Messaged {label}", booth=targets[0] if len(targets) == 1 else None, kind=AUDIT_MESSAGE)
     return (last.id if len(targets) == 1 else None), label
 
 

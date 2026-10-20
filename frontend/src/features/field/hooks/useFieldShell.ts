@@ -2,8 +2,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { useLogout, useMe, ROLE_LABEL } from "@/features/auth";
-import { messagesApi } from "@/features/messages";
+import { useLogout } from "@/features/auth/hooks/useLogout";
+import { useMe } from "@/features/auth/hooks/useMe";
+import { ROLE_LABEL } from "@/features/auth/types";
+import { messagesApi } from "@/features/messages/api";
 import { fieldNav, type NavLink } from "@/config/nav";
 import { useStoredFlag } from "@/hooks/useStoredFlag";
 import { fieldApi } from "../api";

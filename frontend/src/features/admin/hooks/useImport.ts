@@ -1,7 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useMe } from "@/features/auth";
+import { useMe } from "@/features/auth/hooks/useMe";
 import { useCopyText } from "@/hooks/useCopyText";
 import { plural } from "@/lib/format";
 import { adminApi } from "../api";

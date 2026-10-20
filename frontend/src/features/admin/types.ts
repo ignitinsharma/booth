@@ -1,4 +1,4 @@
-import type { Role } from "@/features/auth";
+import type { Role } from "@/features/auth/types";
 
 /** GET /api/v1/admin/org (app/routers/api.py) */
 export type Org = {

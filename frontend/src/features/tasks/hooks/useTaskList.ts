@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useMe } from "@/features/auth";
+import { useMe } from "@/features/auth/hooks/useMe";
 import { PRIORITY, TASK_STATUS } from "@/lib/status";
 import { tasksApi } from "../api";
 import type { Task } from "../types";

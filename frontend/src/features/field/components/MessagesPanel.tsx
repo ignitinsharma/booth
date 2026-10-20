@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { Popover, PopoverContent, PopoverTitle } from "@/components/ui/popover";
-import { ThreadList } from "@/features/messages";
+import { ThreadList } from "@/features/messages/components/ThreadList";
 import { useFieldInbox } from "../hooks/useFieldMessages";
 
 type Props = {

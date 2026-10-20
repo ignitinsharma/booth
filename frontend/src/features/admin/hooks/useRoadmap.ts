@@ -1,5 +1,5 @@
 "use client";
-import { useMe } from "@/features/auth";
+import { useMe } from "@/features/auth/hooks/useMe";
 import { plural } from "@/lib/format";
 import { PHASES } from "../roadmap";
 

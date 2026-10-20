@@ -1,4 +1,4 @@
-import type { TaskDetail } from "@/features/tasks";
+import type { TaskDetail } from "@/features/tasks/types";
 import { api } from "@/lib/api";
 import type { DailyInput, FieldBooths, FieldDaily, FieldHome, FieldMe, FieldTaskBoard, ReportInput, ReportOptions } from "./types";
 

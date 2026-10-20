@@ -2,7 +2,7 @@ import {
   Building2, ChartColumn, CircleAlert, House, LayoutDashboard, ListChecks, MapPinned, Megaphone,
   MessageCircle, MessagesSquare, Milestone, ShieldCheck, UserRound, Users, type LucideIcon,
 } from "lucide-react";
-import type { Permission } from "@/features/auth";
+import type { Permission } from "@/features/auth/types";
 
 export type NavBadge = "tasks" | "issues" | "messages";
 
@@ -10,17 +10,11 @@ export type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
-  /** Hidden unless the user has this permission (from /api/v1/me). */
   permission?: Permission;
-  /** Which /api/v1/nav-counts number to show on this item. */
   badge?: NavBadge;
-  /** Active only on this exact path, not its children. */
   exact?: boolean;
-  /** Also counts as active on these extra paths (e.g. Me stays lit on /password). */
   also?: string[];
-  /** Opens a panel instead of navigating; receives the clicked element so the panel can anchor to it. */
   onSelect?: (el: HTMLElement) => void;
-  /** Shows in the phone bottom bar; the rest go behind "More". */
   bottom?: boolean;
 };
 

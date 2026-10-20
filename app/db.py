@@ -13,10 +13,7 @@ class Base(DeclarativeBase):
 
 
 def database_url() -> str:
-    """PostgreSQL connection from the AP_DB_* variables.
-
-    DATABASE_URL, if set, overrides them — the test suite uses it to run on a throwaway database.
-    """
+    """PostgreSQL connection from AP_DB_*, overridable with DATABASE_URL."""
     override = os.environ.get("DATABASE_URL")
     if override:
         return config._resolve_sqlite(override)

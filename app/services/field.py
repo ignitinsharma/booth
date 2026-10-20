@@ -1,13 +1,13 @@
-"""The field person's app (/m): the current booth, their tasks, pending announcements and streak.
-Shared by the Jinja field app (routers/worker.py) and the JSON API."""
+"""The field person's app (/m): current booth, tasks, announcements and streak."""
 from datetime import date
 
 from fastapi import HTTPException, Request
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..models import (Acknowledgement, Announcement, Assignment, AuditLog, Booth, DailyUpdate, Issue, IssueKind, IssueStatus,
-                      Priority, Task, TaskEvent, TaskStatus, User, announcement_booths)
+from ..constants import AUDIT_ISSUE, AUDIT_TASK, AUDIT_UPDATE, TASK_EVENT_PROGRESS
+from ..models import (Acknowledgement, Announcement, Assignment, AuditLog, Booth, DailyUpdate, Issue,
+                      IssueKind, IssueStatus, Priority, Task, TaskEvent, TaskStatus, User, announcement_booths)
 from ..timeutil import day_start_utc, local_now, local_today, timedelta, to_local, utcnow, when
 from . import audit
 from .tasks import set_status
@@ -123,10 +123,7 @@ def _ordered(tasks: list[Task], today: date) -> list[tuple[str, Task]]:
 
 
 def task_board(db: Session, user: User) -> dict:
-    """Every task of mine, bucketed by urgency, under one heading per booth I cover (the field tasks page).
-
-    A section is returned for each of my booths even when it has no tasks, so the page can show the gaps.
-    """
+    """Every task of mine, bucketed by urgency under one heading per booth."""
     tasks = list(db.scalars(select(Task).options(selectinload(Task.booth)).where(Task.assignee_id == user.id)))
     by_booth: dict[int, list[Task]] = {}
     for t in tasks:
@@ -162,8 +159,8 @@ def send_update(db: Session, user: User, task: Task, note: str, photo: str | Non
         return False
     if task.status == TaskStatus.pending:
         set_status(db, task, user, TaskStatus.progress)
-    task.events.append(TaskEvent(author_id=user.id, kind="progress", note=note, attachment=photo))
-    audit.log(db, user, f"Progress update on task #{task.id}", booth=task.booth, kind="task")
+    task.events.append(TaskEvent(author_id=user.id, kind=TASK_EVENT_PROGRESS, note=note, attachment=photo))
+    audit.log(db, user, f"Progress update on task #{task.id}", booth=task.booth, kind=AUDIT_TASK)
     return True
 
 
@@ -206,7 +203,7 @@ def report_issue(db: Session, user: User, *, booth_id: int, kind: str, text: str
     db.add(issue)
     db.flush()
     audit.log(db, user, f"Issue #{issue.id} reported" + (f" (blocking task #{blocking.id})" if blocking else ""),
-              booth=booth, kind="issue")
+              booth=booth, kind=AUDIT_ISSUE)
     return issue
 
 
@@ -253,10 +250,7 @@ def booth_rows(db: Session, user: User) -> list[dict]:
 
 
 def week_activity(db: Session, user: User, days: int = 7, keep: int = 5) -> list[dict]:
-    """My tasks completed per local day, oldest first, for the last `days` days (the Home week chart).
-
-    Each day carries at most `keep` of them for the day's list; `count` is always the full total.
-    """
+    """My tasks completed per local day, oldest first, for the last `days` days."""
     start = local_today() - timedelta(days=days - 1)
     done = db.scalars(select(Task).options(selectinload(Task.booth)).where(
         Task.assignee_id == user.id, Task.status == TaskStatus.done,
@@ -311,7 +305,7 @@ def save_daily(db: Session, user: User, booth: Booth, summary: str, households: 
     upd.households_visited = max(0, households)
     upd.has_problem = has_problem
     if is_new:
-        audit.log(db, user, f"Daily update submitted for Booth {booth.number}", booth=booth, kind="update")
+        audit.log(db, user, f"Daily update submitted for Booth {booth.number}", booth=booth, kind=AUDIT_UPDATE)
     return is_new
 
 

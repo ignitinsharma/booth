@@ -4,7 +4,7 @@ import { ArrowLeft, SearchX, TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Conversation } from "@/features/messages";
+import { Conversation } from "@/features/messages/components/Conversation";
 import { usePrefetchOnIntent } from "@/hooks/usePrefetchOnIntent";
 import { fieldApi } from "../api";
 import { useFieldThread } from "../hooks/useFieldMessages";

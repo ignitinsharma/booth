@@ -13,7 +13,6 @@ from .db import get_db
 from .models import Role, User
 from .timeutil import timedelta, utcnow
 
-# ── passwords ──────────────────────────────────────────────────────────────
 
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
@@ -38,8 +37,6 @@ def temp_password() -> str:
     return f"{secrets.token_hex(2)}-{secrets.randbelow(9000) + 1000}"
 
 
-# ── login throttling (per process; use a shared store if you run several workers) ──
-
 _FAILS: dict[str, list[float]] = defaultdict(list)
 MAX_FAILS, WINDOW = 5, 15 * 60
 
@@ -57,8 +54,6 @@ def record_failed_login(key: str) -> None:
 def clear_failed_logins(key: str) -> None:
     _FAILS.pop(key, None)
 
-
-# ── sessions ───────────────────────────────────────────────────────────────
 
 class NotAuthenticated(Exception):
     pass
@@ -122,9 +117,7 @@ admin_required = require_role(Role.admin)
 field_required = require_role(Role.field)
 
 
-# ── permission matrix (single source of truth; the Permissions page renders this) ──
 # value: True / False / a string describing a limited grant (truthy).
-
 PERMISSIONS: list[tuple[str, str, dict[Role, bool | str]]] = [
     ("view_booths", "View booths", {Role.admin: "All", Role.leader: "Own constituencies", Role.field: "Own booths"}),
     ("create_task", "Create task", {Role.admin: True, Role.leader: True, Role.field: False}),
@@ -154,8 +147,6 @@ def require_perm(capability: str):
         return user
     return dep
 
-
-# ── CSRF ───────────────────────────────────────────────────────────────────
 
 def csrf_token(request: Request) -> str:
     token = request.session.get("csrf")

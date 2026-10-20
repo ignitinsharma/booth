@@ -1,14 +1,13 @@
-"""Upload tickets and verification (AWS.md §7-8). Field people only, as with every upload.
-
-Direct mode: POST /ticket → browser POSTs to S3 → POST /{id}/complete → attach.
-Server mode: POST /ticket → POST /{id}/file → attach (complete is idempotent).
-"""
+"""Upload tickets and verification: direct-to-S3 or a server upload."""
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ..constants import (MSG_UPLOAD_ATTACHED, MSG_UPLOAD_EXPIRED, UPLOAD_ATTACHED, UPLOAD_CONFIRMED,
+                         UPLOAD_EXPIRED, UPLOAD_ISSUE_PHOTO, UPLOAD_ISSUE_VOICE, UPLOADS_PREFIX, MEDIA_PREFIX,
+                         UPLOAD_PURPOSES)
 from ..db import get_db
 from ..models import User
 from ..security import field_required
@@ -16,7 +15,7 @@ from ..services import field as field_service
 from ..services import uploads
 from ..timeutil import utcnow
 
-router = APIRouter(prefix="/api/v1/uploads", tags=["uploads"])
+router = APIRouter(prefix=UPLOADS_PREFIX, tags=["uploads"])
 
 
 class TicketIn(BaseModel):
@@ -42,14 +41,14 @@ class UploadOut(BaseModel):
 
 
 def _out(name: str) -> UploadOut:
-    return UploadOut(name=name, url=f"/media/{name}")
+    return UploadOut(name=name, url=f"{MEDIA_PREFIX}/{name}")
 
 
 @router.post("/ticket", response_model=TicketOut)
 def create_ticket(body: TicketIn, user: User = Depends(field_required), db: Session = Depends(get_db)):
     """Reserve a name and return either the S3 POST policy or the server upload URL."""
     task = field_service.my_task(db, user, body.task_id) if body.task_id else None
-    if body.booth_id is not None and body.purpose.startswith("issue_"):
+    if body.booth_id is not None and body.purpose in (UPLOAD_ISSUE_PHOTO, UPLOAD_ISSUE_VOICE):
         field_service.own_booth(user, body.booth_id)  # 403 if it is not theirs
     return uploads.ticket(db, user, purpose=body.purpose, content_type=body.content_type,
                           size=body.size, task=task, booth_id=body.booth_id)
@@ -60,17 +59,17 @@ async def upload_file(upload_id: int, file: UploadFile = File(...), user: User =
                       db: Session = Depends(get_db)):
     """Server mode: receive the file under the ticketed name."""
     row = uploads.owned(db, user, upload_id)
-    if row.status == "attached":
-        raise HTTPException(409, "That file is already attached.")
-    if row.status == "expired" or row.expires_at < utcnow():
-        raise HTTPException(410, "This upload has expired. Please take it again.")
-    if row.status == "confirmed":
+    if row.status == UPLOAD_ATTACHED:
+        raise HTTPException(409, MSG_UPLOAD_ATTACHED)
+    if row.status == UPLOAD_EXPIRED or row.expires_at < utcnow():
+        raise HTTPException(410, MSG_UPLOAD_EXPIRED)
+    if row.status == UPLOAD_CONFIRMED:
         return _out(row.name)
-    kind = uploads.PURPOSES[row.purpose][0]
+    kind = UPLOAD_PURPOSES[row.purpose][0]
     name = await uploads.save(file, kind, name=row.name)
     if not name:
         raise HTTPException(400, "No file was sent.")
-    row.status, row.confirmed_at = "confirmed", utcnow()
+    row.status, row.confirmed_at = UPLOAD_CONFIRMED, utcnow()
     db.commit()
     return _out(row.name)
 

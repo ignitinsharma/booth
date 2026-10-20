@@ -1,7 +1,8 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { ROLE_LABEL, type Role } from "@/features/auth";
+import { ROLE_LABEL } from "@/features/auth/types";
+import type { Role } from "@/features/auth/types";
 import { adminApi } from "../api";
 import type { AccountCreated } from "../types";
 

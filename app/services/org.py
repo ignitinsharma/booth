@@ -1,7 +1,8 @@
-"""Organisation and constituencies (the admin Organisation page). Shared by the Jinja /admin page and the JSON API."""
+"""Organisation and constituencies."""
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..constants import AUDIT_ADMIN
 from ..models import Assignment, Booth, Constituency, Organisation, Role, User
 from . import audit
 
@@ -39,7 +40,7 @@ def rename(db: Session, user: User, name: str) -> Organisation:
     if not name:
         raise OrgError("Enter a name for the organisation")
     if name != org.name:
-        audit.log(db, user, f"Organisation renamed from {org.name} to {name}", kind="admin")
+        audit.log(db, user, f"Organisation renamed from {org.name} to {name}", kind=AUDIT_ADMIN)
         org.name = name
     return org
 
@@ -52,6 +53,6 @@ def add_constituency(db: Session, user: User, name: str) -> Constituency:
         raise OrgError("Enter a new, unique constituency name")
     c = Constituency(organisation_id=org.id, name=name)
     db.add(c)
-    audit.log(db, user, f"Constituency {name} added", kind="admin")
+    audit.log(db, user, f"Constituency {name} added", kind=AUDIT_ADMIN)
     db.flush()
     return c

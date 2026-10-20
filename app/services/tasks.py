@@ -1,11 +1,14 @@
-"""Creating and changing tasks.
-Shared by the Jinja pages, the field app and the JSON API so all follow the same rules."""
+"""Creating and changing tasks."""
 from datetime import date, time
 
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..constants import (
+    AUDIT_TASK, TASK_EVENT_COMPLETED, TASK_EVENT_CREATED, TASK_EVENT_EXTENDED, TASK_EVENT_NOTE, TASK_EVENT_REASSIGNED,
+    TASK_EVENT_REOPENED, TASK_EVENT_STARTED,
+)
 from ..models import Issue, IssueStatus, Priority, Role, Task, TaskEvent, TaskStatus, User
 from ..timeutil import local_to_utc, local_today, timedelta, utcnow
 from . import audit, scope
@@ -53,7 +56,7 @@ def create(db: Session, user: User, *, title: str, booth_id: int, assignee_id: i
                 else Priority.normal, due_at=due_at)
     db.add(task)
     db.flush()
-    task.events.append(TaskEvent(author_id=user.id, kind="created",
+    task.events.append(TaskEvent(author_id=user.id, kind=TASK_EVENT_CREATED,
                                  note=f"Assigned to {assignee.name}" if assignee else "Created"))
     if issue_id:
         iss = db.scalar(select(Issue).where(Issue.id == issue_id, Issue.booth_id == booth.id))
@@ -63,7 +66,7 @@ def create(db: Session, user: User, *, title: str, booth_id: int, assignee_id: i
                 iss.status = IssueStatus.ack
                 iss.acknowledged_at = utcnow()
     audit.log(db, user, f"Task #{task.id} “{title}” created" + (f" for {assignee.name}" if assignee else ""),
-              booth=booth, kind="task")
+              booth=booth, kind=AUDIT_TASK)
     return task
 
 
@@ -79,17 +82,16 @@ def get(db: Session, user: User, task_id: int) -> Task:
     return task
 
 
-# ── task actions (shared by the Jinja pages, the field app and the JSON API; the caller commits) ──
-
 def set_status(db: Session, task: Task, actor: User, status: TaskStatus, note: str = "") -> None:
     if task.status == status:
         return
-    kind = {TaskStatus.done: "completed", TaskStatus.progress: "started"}.get(status, "reopened")
+    kind = {TaskStatus.done: TASK_EVENT_COMPLETED, TaskStatus.progress: TASK_EVENT_STARTED}.get(
+        status, TASK_EVENT_REOPENED)
     task.status = status
     task.completed_at = utcnow() if status == TaskStatus.done else None
     task.events.append(TaskEvent(author_id=actor.id, kind=kind, note=note))
     verb = {"completed": "marked complete", "started": "started", "reopened": "reopened"}[kind]
-    audit.log(db, actor, f"Task #{task.id} {verb}", booth=task.booth, kind="task")
+    audit.log(db, actor, f"Task #{task.id} {verb}", booth=task.booth, kind=AUDIT_TASK)
 
 
 def extend(db: Session, task: Task, actor: User, hours: int) -> int:
@@ -97,8 +99,9 @@ def extend(db: Session, task: Task, actor: User, hours: int) -> int:
     hours = max(1, min(hours, 24 * 30))
     base = task.due_at if task.due_at and task.due_at > utcnow() else utcnow()
     task.due_at = base + timedelta(hours=hours)
-    task.events.append(TaskEvent(author_id=actor.id, kind="extended", note=f"Deadline extended by {hours} hours"))
-    audit.log(db, actor, f"Task #{task.id} deadline extended by {hours}h", booth=task.booth, kind="task")
+    task.events.append(TaskEvent(author_id=actor.id, kind=TASK_EVENT_EXTENDED,
+                                 note=f"Deadline extended by {hours} hours"))
+    audit.log(db, actor, f"Task #{task.id} deadline extended by {hours}h", booth=task.booth, kind=AUDIT_TASK)
     return hours
 
 
@@ -107,13 +110,13 @@ def reassign(db: Session, task: Task, actor: User, assignee_id: int) -> User:
     if not person or person.role != Role.field:
         raise TaskError("That person is not assigned to this booth")
     task.assignee = person
-    task.events.append(TaskEvent(author_id=actor.id, kind="reassigned", note=f"Reassigned to {person.name}"))
-    audit.log(db, actor, f"Task #{task.id} reassigned to {person.name}", booth=task.booth, kind="task")
+    task.events.append(TaskEvent(author_id=actor.id, kind=TASK_EVENT_REASSIGNED, note=f"Reassigned to {person.name}"))
+    audit.log(db, actor, f"Task #{task.id} reassigned to {person.name}", booth=task.booth, kind=AUDIT_TASK)
     return person
 
 
 def add_note(task: Task, actor: User, note: str) -> bool:
     if not note.strip():
         return False
-    task.events.append(TaskEvent(author_id=actor.id, kind="note", note=note.strip()))
+    task.events.append(TaskEvent(author_id=actor.id, kind=TASK_EVENT_NOTE, note=note.strip()))
     return True

@@ -1,5 +1,5 @@
 "use client";
-import { ThreadList } from "@/features/messages";
+import { ThreadList } from "@/features/messages/components/ThreadList";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 import { useFieldInbox } from "../hooks/useFieldMessages";
 

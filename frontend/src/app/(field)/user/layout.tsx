@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { FieldShell } from "@/features/field";
+import { FieldShell } from "@/features/field/components/FieldShell";
 
 // Suspense: the shell reads the pathname (Cache Components)
 // `modal` is the @modal slot: report, daily update and password open over the current page.

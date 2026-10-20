@@ -2,7 +2,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { messagesApi, useConversation } from "@/features/messages";
+import { messagesApi } from "@/features/messages/api";
+import { useConversation } from "@/features/messages/hooks/useConversation";
 import { fieldActions } from "../api";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
 

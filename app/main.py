@@ -1,6 +1,8 @@
 import logging
 from contextlib import asynccontextmanager
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -24,8 +26,6 @@ def migration_warning(current: str | None, head: str | None) -> str | None:
 def check_migrations() -> None:
     """Warn at startup instead of surfacing a missing table as a 500 on first request."""
     try:
-        from alembic.config import Config
-        from alembic.script import ScriptDirectory
         from sqlalchemy import text
 
         from .db import engine

@@ -5,6 +5,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..constants import MEDIA_PREFIX
 from ..db import get_db
 from ..models import Issue, Task, TaskEvent, User
 from ..security import login_required
@@ -13,7 +14,7 @@ from ..services import scope, uploads
 router = APIRouter()
 
 
-@router.get("/media/{name}")
+@router.get(f"{MEDIA_PREFIX}/{{name}}")
 def media(name: str, user: User = Depends(login_required), db: Session = Depends(get_db)):
     booth_ids = scope.booth_ids(user)
     in_issue = db.scalar(select(Issue.id).where(or_(Issue.attachment == name, Issue.voice == name),

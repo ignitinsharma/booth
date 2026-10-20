@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { useMe } from "@/features/auth";
+import { useMe } from "@/features/auth/hooks/useMe";
 import { adminApi } from "../api";
 
 export type Grant = { kind: "yes" | "no" | "limited"; text: string };

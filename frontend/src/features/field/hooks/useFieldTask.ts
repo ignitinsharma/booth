@@ -8,7 +8,7 @@ import { PRIORITY, TASK_STATUS } from "@/lib/status";
 import { fieldActions, fieldApi } from "../api";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
 import { uploadFile } from "../uploads";
-import type { TaskDetail } from "@/features/tasks";
+import type { TaskDetail } from "@/features/tasks/types";
 
 const NORMAL = { label: "Normal", tone: "neutral" as const };
 

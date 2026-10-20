@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { useMe } from "@/features/auth";
+import { useMe } from "@/features/auth/hooks/useMe";
 import { ApiError } from "@/lib/api";
 import { ISSUE_KIND, ISSUE_STATUS, PRIORITY } from "@/lib/status";
 import { issuesApi } from "../api";

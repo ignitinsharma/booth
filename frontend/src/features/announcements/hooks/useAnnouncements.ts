@@ -1,6 +1,6 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMe } from "@/features/auth";
+import { useMe } from "@/features/auth/hooks/useMe";
 import { plural } from "@/lib/format";
 import { ANNOUNCE_PRIORITY } from "@/lib/status";
 import { announcementsApi } from "../api";

@@ -1,7 +1,8 @@
-"""Accounts for the admin People & roles page. Shared by the Jinja /admin/users page and the JSON API."""
+"""Accounts for the admin People and roles page."""
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from ..constants import AUDIT_ADMIN
 from ..models import Assignment, Constituency, Role, User
 from .auth import normalise_phone
 from ..security import hash_password, temp_password
@@ -42,7 +43,7 @@ def create(db: Session, actor: User, *, name: str, phone: str, role: str,
     if new.role == Role.leader:
         new.constituencies = _constituencies(db, constituency_ids)
     db.add(new)
-    audit.log(db, actor, f"Account created for {new.name} ({role})", kind="admin")
+    audit.log(db, actor, f"Account created for {new.name} ({role})", kind=AUDIT_ADMIN)
     db.flush()
     return new, password
 
@@ -52,11 +53,11 @@ def set_constituencies(db: Session, actor: User, target: User, constituency_ids:
         raise UserError("Only leaders have constituencies")
     target.constituencies = _constituencies(db, constituency_ids)
     audit.log(db, actor, f"{target.name}'s constituencies set to "
-              + (", ".join(c.name for c in target.constituencies) or "none"), kind="admin")
+              + (", ".join(c.name for c in target.constituencies) or "none"), kind=AUDIT_ADMIN)
 
 
 def toggle_active(db: Session, actor: User, target: User) -> None:
     if target.id == actor.id:
         raise UserError("You cannot deactivate yourself")
     target.is_active = not target.is_active
-    audit.log(db, actor, f"{target.name} {'reactivated' if target.is_active else 'deactivated'}", kind="admin")
+    audit.log(db, actor, f"{target.name} {'reactivated' if target.is_active else 'deactivated'}", kind=AUDIT_ADMIN)

@@ -1,31 +1,28 @@
-"""Management commands.
-
-    python -m app.cli init-db                 # create/upgrade tables (runs Alembic migrations)
-    python -m app.cli create-admin            # create the first super admin (prompts)
-    python -m app.cli seed-demo               # fill an empty database with sample data
-"""
+"""Management commands for schema setup, admin creation, demo data and upload cleanup."""
 import argparse
 import getpass
 import random
 import sys
 import time
 
+from alembic import command
+from alembic.config import Config
+from botocore.exceptions import ClientError
 from sqlalchemy import delete, func, select, update
 
+from .constants import (AUDIT_ISSUE, AUDIT_TASK, OBJECT_AREA_MEDIA, OBJECT_AREA_PENDING, TASK_EVENT_COMPLETED,
+                        TASK_EVENT_CREATED, UPLOAD_CONFIRMING, UPLOAD_EXPIRED, UPLOAD_OBJECT_TTL_DAYS, UPLOAD_PENDING)
 from .config import BASE_DIR, settings
 from .db import SessionLocal
 from .models import (Assignment, AuditLog, Booth, Constituency, DailyUpdate, Issue, IssueKind, IssueStatus,
                      Organisation, Priority, Role, Task, TaskEvent, TaskStatus, Upload, User)
 from .services.auth import normalise_phone
-from .timeutil import timedelta, utcnow
 from .security import hash_password
 from .services import messaging
 from .timeutil import local_today, timedelta, utcnow
 
 
 def init_db() -> None:
-    from alembic import command
-    from alembic.config import Config
     cfg = Config(str(BASE_DIR / "alembic.ini"))
     cfg.set_main_option("script_location", str(BASE_DIR / "alembic"))
     command.upgrade(cfg, "head")
@@ -106,12 +103,12 @@ def seed_demo() -> None:
                      completed_at=created + timedelta(hours=rnd.randint(2, 30)) if st == TaskStatus.done else None,
                      instructions="Visit the assigned households, confirm the names against the printed list, "
                                   "and submit a photo of the completed sheet.")
-            t.events.append(TaskEvent(author=leader, kind="created", created_at=created,
+            t.events.append(TaskEvent(author=leader, kind=TASK_EVENT_CREATED, created_at=created,
                                       note=f"Assigned to {p.name}"))
             if st == TaskStatus.done:
-                t.events.append(TaskEvent(author=p, kind="completed", created_at=t.completed_at))
+                t.events.append(TaskEvent(author=p, kind=TASK_EVENT_COMPLETED, created_at=t.completed_at))
             db.add(t)
-            db.add(AuditLog(actor=leader, booth=b, kind="task", created_at=created,
+            db.add(AuditLog(actor=leader, booth=b, kind=AUDIT_TASK, created_at=created,
                             action=f"Task “{t.title}” created for {p.name}"))
 
         for k, (text, pri) in enumerate(ISSUES):
@@ -124,7 +121,7 @@ def seed_demo() -> None:
                 iss.resolved_at, iss.resolved_by, iss.resolution_note = created + timedelta(hours=5), leader, \
                     "Followed up with the panchayat; fixed."
             db.add(iss)
-            db.add(AuditLog(actor=p, booth=iss.booth, kind="issue", created_at=created, action="Issue reported"))
+            db.add(AuditLog(actor=p, booth=iss.booth, kind=AUDIT_ISSUE, created_at=created, action="Issue reported"))
 
         for p in people[:9]:
             for d in range(rnd.randint(0, 6)):
@@ -147,15 +144,13 @@ def seed_demo() -> None:
 
 def check_s3() -> None:
     """Prove the bucket credentials and permissions with a tiny round trip."""
-    from botocore.exceptions import ClientError
-
     from .services import uploads
 
     if not settings.s3_enabled:
         print("S3 is not configured: set S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY.")
         return
     client, name = uploads.s3_client(), uploads.new_name(".png")
-    probe = uploads.key(name, "pending")
+    probe = uploads.key(name, OBJECT_AREA_PENDING)
     try:
         client.head_bucket(Bucket=settings.s3_bucket)
         print(f"bucket       {settings.s3_bucket} ({settings.s3_region}) ok")
@@ -177,11 +172,11 @@ def cleanup_uploads() -> None:
     db = SessionLocal()
     try:
         stale = db.execute(update(Upload).where(
-            Upload.status == "confirming", Upload.created_at < utcnow() - timedelta(minutes=15)
-        ).values(status="pending"))
+            Upload.status == UPLOAD_CONFIRMING, Upload.created_at < utcnow() - timedelta(minutes=15)
+        ).values(status=UPLOAD_PENDING))
         expired = db.execute(update(Upload).where(
-            Upload.status.in_(("pending", "confirming")), Upload.expires_at < utcnow()
-        ).values(status="expired"))
+            Upload.status.in_((UPLOAD_PENDING, UPLOAD_CONFIRMING)), Upload.expires_at < utcnow()
+        ).values(status=UPLOAD_EXPIRED))
         db.commit()
         print(f"tickets       {stale.rowcount} back to pending, {expired.rowcount} expired")
 
@@ -190,11 +185,12 @@ def cleanup_uploads() -> None:
         referenced = set()
         for column in (TaskEvent.attachment, Issue.attachment, Issue.voice):
             referenced |= set(db.scalars(select(column).where(column.is_not(None))))
-        cutoff = time.time() - uploads.OBJECT_TTL_DAYS * 86400
+        cutoff = time.time() - UPLOAD_OBJECT_TTL_DAYS * 86400
         removed = 0
         if settings.s3_enabled:
             paginator = uploads.s3_client().get_paginator("list_objects_v2")
-            for page in paginator.paginate(Bucket=settings.s3_bucket, Prefix=settings.s3_prefix + "media/"):
+            prefix = settings.s3_prefix + f"{OBJECT_AREA_MEDIA}/"
+            for page in paginator.paginate(Bucket=settings.s3_bucket, Prefix=prefix):
                 for obj in page.get("Contents", []):
                     name = obj["Key"].rsplit("/", 1)[-1]
                     if obj["LastModified"].timestamp() < cutoff and name not in referenced \
@@ -207,7 +203,7 @@ def cleanup_uploads() -> None:
                     path.unlink()
                     removed += 1
         old = db.execute(delete(Upload).where(
-            Upload.status == "expired", Upload.expires_at < utcnow() - timedelta(days=30)))
+            Upload.status == UPLOAD_EXPIRED, Upload.expires_at < utcnow() - timedelta(days=30)))
         db.commit()
         print(f"files         {removed} unreferenced removed")
         print(f"rows          {old.rowcount} expired rows deleted")

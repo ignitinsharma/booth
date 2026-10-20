@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { useMe } from "@/features/auth";
-import { tasksApi } from "@/features/tasks";
+import { useMe } from "@/features/auth/hooks/useMe";
+import { tasksApi } from "@/features/tasks/api";
 import { plural } from "@/lib/format";
 import { HEALTH, type Health } from "@/lib/health";
 import { PRIORITY } from "@/lib/status";

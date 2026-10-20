@@ -1,8 +1,4 @@
-"""Data model: Organisation → Constituency → Booth, and people linked to booths by Assignment.
-
-One person can hold any number of booth assignments (there is no Area layer).
-Booth number is unique within a constituency and is the identifier used everywhere in the UI.
-"""
+"""Data model: Organisation → Constituency → Booth, with people linked by Assignment."""
 import enum
 from datetime import date, datetime
 
@@ -10,6 +6,7 @@ from sqlalchemy import (Boolean, Column, Date, DateTime, Enum, Float, ForeignKey
                         Text, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from .constants import AUDIT_INFO, UPLOAD_PENDING
 from .db import Base
 from .timeutil import utcnow
 
@@ -194,7 +191,7 @@ class TaskEvent(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
     author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-    kind: Mapped[str] = mapped_column(String(30))  # created, started, progress, completed, reopened, extended, reassigned
+    kind: Mapped[str] = mapped_column(String(30))  # TASK_EVENT_* in app/constants.py
     note: Mapped[str] = mapped_column(Text, default="")
     attachment: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
@@ -313,18 +310,15 @@ class DailyUpdate(Base):
 
 
 class Upload(Base):
-    """A photo/voice object moving pending → confirmed → attached (see AWS.md).
-
-    `name` is the stored filename and is also what TaskEvent.attachment / Issue.attachment / Issue.voice hold.
-    """
+    """A photo/voice object moving pending → confirmed → attached; `name` is the stored filename."""
     __tablename__ = "uploads"
     __table_args__ = (Index("ix_uploads_user_created", "uploaded_by_id", "created_at"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-    purpose: Mapped[str] = mapped_column(String(20))  # task_photo, issue_photo, issue_voice
+    purpose: Mapped[str] = mapped_column(String(20))  # UPLOAD_* purposes in app/constants.py
     content_type: Mapped[str] = mapped_column(String(64))
     size_bytes: Mapped[int] = mapped_column(Integer)
-    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)  # pending, confirming, confirmed, attached, expired
+    status: Mapped[str] = mapped_column(String(16), default=UPLOAD_PENDING, index=True)  # UPLOAD_* statuses
     uploaded_by_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     booth_id: Mapped[int | None] = mapped_column(ForeignKey("booths.id", ondelete="SET NULL"))
     task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id", ondelete="SET NULL"))
@@ -342,7 +336,7 @@ class AuditLog(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     booth_id: Mapped[int | None] = mapped_column(ForeignKey("booths.id", ondelete="SET NULL"), index=True)
-    kind: Mapped[str] = mapped_column(String(20), default="info")  # task, issue, message, update, assign, admin
+    kind: Mapped[str] = mapped_column(String(20), default=AUDIT_INFO)  # AUDIT_* kinds in app/constants.py
     action: Mapped[str] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
