@@ -30,7 +30,7 @@ type Props = { items: ActivityItem[]; showBooth?: boolean; empty?: string };
 
 /** Icon + "Booth 14 · action" + "actor · when" rows. */
 export function ActivityList({ items, showBooth = true, empty = "No activity yet." }: Props) {
-  if (items.length === 0) return <p className="py-6 text-sm text-text-subtle">{empty}</p>;
+  if (items.length === 0) return <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-text-subtle">{empty}</div>;
   return (
     <ol className="flex flex-col gap-4">
       {items.map((item) => {
