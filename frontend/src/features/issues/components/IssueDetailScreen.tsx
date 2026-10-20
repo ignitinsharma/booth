@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight, ClipboardPlus, CloudOff, SearchX } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { MediaImage } from "@/components/shared/MediaImage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -103,10 +104,8 @@ export function IssueDetailScreen() {
               )}
             </dl>
             {i.photo && (
-              <a href={i.photo} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-md border border-border/60">
-                {/* eslint-disable-next-line @next/next/no-img-element -- user upload served by the API, size unknown */}
-                <img src={i.photo} alt="Photo attached to the issue" loading="lazy" referrerPolicy="no-referrer"
-                  className="max-h-80 w-full object-cover" />
+              <a href={i.photo} target="_blank" rel="noreferrer" className="block">
+                <MediaImage src={i.photo} alt="Photo attached to the issue" className="h-80 w-full" />
               </a>
             )}
             {i.voice && (

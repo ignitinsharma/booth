@@ -1,6 +1,7 @@
 import {
   CalendarClock, CircleCheck, CirclePlay, CirclePlus, MessageSquareText, PencilLine, RotateCcw, UserRoundCog, type LucideIcon,
 } from "lucide-react";
+import { MediaImage } from "@/components/shared/MediaImage";
 import { cn } from "@/lib/utils";
 import type { TaskDetail, TaskEventKind } from "../types";
 
@@ -34,10 +35,8 @@ export function TaskHistory({ events }: { events: TaskDetail["events"] }) {
               </p>
               {e.note && <p className="mt-1 whitespace-pre-wrap text-text-subtle">{e.note}</p>}
               {e.photo && (
-                <a href={e.photo} target="_blank" rel="noreferrer" className="mt-2 block w-fit overflow-hidden rounded-md border border-border/60">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- user upload served by the API, size unknown */}
-                  <img src={e.photo} alt="Photo sent from the field" loading="lazy" referrerPolicy="no-referrer"
-                    className="max-h-40 max-w-56 object-cover" />
+                <a href={e.photo} target="_blank" rel="noreferrer" className="mt-2 block w-fit">
+                  <MediaImage src={e.photo} alt="Photo sent from the field" className="h-40 w-56 max-w-full" />
                 </a>
               )}
             </div>
