@@ -47,6 +47,9 @@ def s3_client():
         _client = boto3.client(
             "s3",
             region_name=settings.s3_region,
+            # boto3 presigns for the global host otherwise; non-us-east-1 buckets answer 307 and a
+            # browser will not re-POST a form to the redirect target
+            endpoint_url=f"https://s3.{settings.s3_region}.amazonaws.com",
             aws_access_key_id=settings.s3_access_key_id,
             aws_secret_access_key=settings.s3_secret_access_key,
         )
