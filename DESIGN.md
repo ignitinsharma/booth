@@ -1,49 +1,307 @@
-# DESIGN.md — UI System (Jira / Atlassian-style theme)
+# DESIGN.md — BoothOps UI System
 
-> Source of truth for every component and page in this project.
-> Stack: **Next.js (App Router) · TypeScript · Tailwind CSS**.
-> Visual direction: clean, dense, work-management UI like Jira. Flat white surfaces, 1px borders, blue primary, small radii, labeled sidebar, status lozenges.
-> Colors are based on the Atlassian design language (approximate hex values). Tune them once in `globals.css` and the whole app follows.
-
----
-
-## 0. The Golden Rule: Reuse Before You Build
-
-Before writing any new UI:
-
-1. Check `src/components/ui/` for a primitive that already does it.
-2. Check `src/components/shared/` for a composed pattern.
-3. Check `src/features/<feature>/components/` for a feature-specific piece.
-4. **Extend** (new `variant` / new prop) instead of duplicating.
-5. Only if none fit, create a new component, in the lowest layer where it makes sense.
-
-Never hard-code a color, radius, shadow or font size in a component. Use semantic tokens (section 2).
+> Source of truth for every page and component in this project.
+> Stack: **Next.js (App Router) · TypeScript · Tailwind CSS v4 · shadcn/ui on Base UI**.
+> Colors come from the original palette (blue primary, Atlassian-style neutrals and status colors).
+> Shape, depth, typography, components and rules follow the Hiretivo system: crisp, bordered, flat, rounded, confident.
+> Change a token in `globals.css` and the whole app follows. Change a rule here first, then the code (section 15).
 
 ---
 
-## 1. Libraries
+## 1. Visual Theme & Atmosphere
+
+BoothOps is a field-operations app used by staff on desktop and by field workers on phones. The look is clean and professional: white surfaces on a very light grey page, a confident blue primary, and structure created by **1px borders and whitespace, never shadows**. Headings are bold with tight letter-spacing; body text is neutral and readable. Status is shown with colored pill badges.
+
+**Key characteristics**
+
+- Inter everywhere. Headings 600–700 with tight negative letter-spacing. Body 400–500.
+- Blue primary (`#0c66e4`) with white text for the one main action on a screen.
+- Outlined secondary buttons (white, grey border). Never fill secondary actions.
+- Rounded shapes: 8px controls, 12px cards and modals, full pills for badges.
+- **No shadows anywhere.** Depth = border + background step (`page` → `surface`).
+- Light mode only. No dark mode.
+- Subtle grid pattern on hero areas only (login, empty full-page states, field home header).
+- Dense where data lives (lists, rows), airy where a person decides (forms, cards, modals).
+
+---
+
+## 2. Color Palette & Roles
+
+Colors are unchanged from the original system. Use the token, never the hex.
+
+### Primary (blue)
+
+| Token | Hex | Role |
+|---|---|---|
+| `primary` | `#0c66e4` | Primary buttons, links, focus border, selected state |
+| `primary-hover` | `#0055cc` | Hover on primary |
+| `primary-pressed` | `#09326c` | Active/pressed on primary |
+| `primary-subtle` | `#e9f2ff` | Selected nav item, selected row, selected choice |
+| `primary-subtle-text` | `#0055cc` | Text on `primary-subtle` |
+| `focus` | `#388bff` | Keyboard focus outline |
+
+### Surfaces and borders
+
+| Token | Hex | Role |
+|---|---|---|
+| `page` | `#f7f8f9` | App background behind cards |
+| `surface` | `#ffffff` | Cards, topbar, sidebar, modals, inputs |
+| `surface-hover` | `#f1f2f4` | Hover on rows, items, ghost buttons |
+| `surface-pressed` | `#dcdfe4` | Pressed state |
+| `border` | `#dcdfe4` | Every default border and divider |
+| `border-strong` | `#b3b9c4` | Card hover border, emphasized dividers |
+
+### Text
+
+| Token | Hex | Role |
+|---|---|---|
+| `text` | `#172b4d` | Headings, primary text, labels |
+| `text-subtle` | `#44546f` | Body descriptions, secondary text, icons |
+| `text-subtlest` | `#626f86` | Meta, placeholders, axis labels |
+| `text-disabled` | `#8993a4` | Disabled text |
+| `text-inverse` | `#ffffff` | Text on primary / bold fills |
+
+### Status (bold = fills and dots, subtle = badge background and text)
+
+| Tone | Bold | Subtle bg | Subtle text |
+|---|---|---|---|
+| success | `#1f845a` | `#dcfff1` | `#216e4e` |
+| warning | `#f5cd47` | `#fff7d6` | `#7f5f01` |
+| danger | `#c9372c` | `#ffeceb` | `#ae2e24` |
+| info | `#0c66e4` | `#e9f2ff` | `#0055cc` |
+| discovery (purple) | `#6e5dc6` | `#f3f0ff` | `#5e4db2` |
+| neutral | — | `#f1f2f4` | `#44546f` |
+
+### Data viz
+
+`data-blue #1d7afc` · `data-teal #2898bd` · `data-green #22a06b` · `data-yellow #e2b203` · `data-orange #faa53d` · `data-red #e34935` · `data-purple #8270db` · `data-gray #8590a2` · `track #ebecf0` (empty progress / donut track)
+
+### Color rules
+
+- Blue is only for primary actions, links, focus and selected states, so it stays meaningful.
+- Status color carries emphasis in lists; surfaces stay white.
+- Never use arbitrary shades. If a new color is truly needed, add a token first.
+
+---
+
+## 3. Typography
+
+Font: **Inter** via `next/font`. Fallbacks: `ui-sans-serif, system-ui, sans-serif`. No other fonts.
+
+### Hierarchy
+
+| Role | Size | Weight | Line height | Letter spacing | Usage |
+|---|---|---|---|---|---|
+| Display | 3.5rem (56px) | 700 | 1.2 | -0.02em | Login / landing hero only |
+| Page title | 1.75rem (28px) | 700 | 1.3 | -0.015em | One per page |
+| Section title | 1.25rem (20px) | 600 | 1.4 | -0.01em | Section headings on a page |
+| Card title | 1rem (16px) | 600 | 1.5 | -0.005em | Card and gadget headers |
+| Body | 0.875rem (14px) | 400 | 1.6 | 0 | Default text in the app |
+| Body-lg | 1rem (16px) | 400 | 1.7 | 0 | Lead paragraphs, text inputs on phones |
+| Caption | 0.75rem (12px) | 400–500 | 1.5 | 0 | Meta, helper text, timestamps |
+| Label | 0.75rem (12px) | 500 | 1.5 | 0.05em | Badges, overlines (uppercase) |
+
+### Principles
+
+- Weight 600–700 for headings. **700 is the maximum**; never 800+.
+- Tight negative letter-spacing on headings only; body is 0.
+- Line-height never below 1.1.
+- `tabular-nums` on every number (counts, dates, KPIs, table columns).
+- App body is 14px (data-dense UI). On phones, text inputs are 16px to stop iOS zoom.
+
+### Tailwind classes
+
+```
+Display:        font-bold text-5xl md:text-6xl leading-tight tracking-tight
+Page title:     font-bold text-2xl md:text-[28px] leading-snug tracking-tight text-text
+Section title:  font-semibold text-xl leading-snug tracking-tight text-text
+Card title:     font-semibold text-base leading-normal text-text
+Body:           text-sm leading-relaxed text-text
+Body muted:     text-sm leading-relaxed text-text-subtle
+Caption:        text-xs text-text-subtle
+Label:          font-medium text-xs uppercase tracking-wider text-text-subtlest
+Numbers:        tabular-nums
+```
+
+---
+
+## 4. Shape, Depth & Spacing
+
+### Radius scale (the only radii allowed)
+
+| Token | Value | Tailwind | Use |
+|---|---|---|---|
+| `radius-control` | 8px | `rounded-lg` | Buttons, inputs, selects, tabs, list items, nav items |
+| `radius-card` | 12px | `rounded-xl` | Cards, modals, drawers, popovers, menus |
+| `radius-pill` | 9999px | `rounded-full` | Status badges, filter pills, avatars, dots, progress bars |
+| `radius-sm` | 4px | `rounded` | Checkboxes only |
+
+Pills are never used on inputs or cards.
+
+### Depth
+
+| Level | Treatment | Use |
+|---|---|---|
+| 0 Flat | No border, `bg-page` | Page background |
+| 1 Border | `border border-border bg-surface` | Cards, inputs, sections, popovers, menus |
+| 2 Overlay | Level 1 + `bg-black/50` backdrop | Modals, drawers |
+
+**No shadows.** No `shadow-*` classes, no shadow tokens. Dropdowns and popovers separate from the page with a border (`border-border-strong` when floating over content). A dragged card gets `border-primary`, not a shadow.
+
+### Spacing
+
+- 4px base unit, standard Tailwind scale. 8px grid for layout.
+- Page padding `p-6` (`p-4` on phones). Card padding `p-6` (`p-4` for compact cards and list gadgets). Gap between cards `gap-4`.
+- List row height 48px (compact lists 40px). Control height 40px default.
+
+---
+
+## 5. Component Stylings
+
+### Buttons
+
+**Primary (blue)** — the one main action on a screen
+- Bg `primary`, text `text-inverse`, weight 500, 14px, radius 8px, no border
+- Padding `px-5 py-2.5` (height 40px)
+- Hover `primary-hover` · Active `primary-pressed` · Focus: 2px `focus` outline, 2px offset
+- No shadow, no gradient
+
+**Secondary (outlined)**
+- Bg `surface`, text `text`, weight 500, 14px, `border border-border`, radius 8px
+- Hover `surface-hover` · Active `surface-pressed`
+
+**Ghost** — toolbar and tertiary actions: transparent, `text-text-subtle`, hover `surface-hover`
+**Destructive** — `danger` fill, white text; use only for confirm-delete. Hover `opacity-90`
+**Link** — `text-primary`, hover underline, no padding
+
+| Size | Height | Padding | Font | Use |
+|---|---|---|---|---|
+| `xs` | 24px | `px-2` | 12px | Inline row actions |
+| `sm` | 32px | `px-3` | 12–13px | Small actions, dense toolbars |
+| `default` | 40px | `px-5` | 14px | Standard |
+| `lg` | 48px | `px-6` | 16px | Prominent CTAs, field app primary action |
+| `icon` | 40×40 | — | — | Icon-only (square, rounded-lg) |
+
+Icon buttons are **rounded squares** (8px radius), never circles. Always need an accessible label.
+
+### Input fields
+
+- Height 40px, radius 8px, `bg-surface`, `border border-border`
+- Focus: `border-primary ring-2 ring-primary/20` (replaces the old 2px border)
+- Invalid: `border-danger ring-2 ring-danger/20`
+- Placeholder `text-subtlest` · Disabled `opacity-50`
+- Left icon optional (16px, `text-subtlest`)
+- Phones: 16px text
+
+### Cards & containers
+
+- Radius 12px, `border border-border`, `bg-surface`, padding 24px (16px compact)
+- No shadow. Interactive cards: hover `border-border-strong`, optional `bg-surface-hover`
+- Card header: title left, actions right, optional bottom border
+
+### Badges, pills and status
+
+- **Status badge**: pill (`rounded-full`), `px-2.5 py-0.5`, 12px weight 500, subtle tone bg + subtle text. Always carries text (status is never color-only)
+- **Filter pill / feature pill**: `bg-page`, `border border-border`, `rounded-full`, `px-3.5 py-1.5`, 14px weight 500, optional 16px icon left
+- **Neutral tag**: `bg-neutral-subtle text-neutral-subtle-text rounded-full px-3 py-1 text-sm font-medium`
+- Bold appearance (solid fill, white text) only for counts on dark moments such as notification dots
+
+### Tabs
+
+- Underline tabs for page sections and list filters (`PageTabs`): 2px `primary` indicator slides between tabs, `border-b border-border` under the row
+- Inactive `text-text-subtle`, hover `text-text`, active `text-primary`
+- Form choices use `ChoiceGroup` (compact button group, selected = `primary-subtle` + `primary` border)
+
+### Modals, drawers, popovers
+
+- Radius 12px, `border border-border`, `bg-surface`, **no shadow**
+- Overlay `bg-black/50`
+- Header title 20px/600, body padding 24px, footer right-aligned buttons (secondary left of primary)
+- Phones: modals become bottom sheets (top corners 12px)
+
+### Navigation
+
+- **Topbar**: white, `h-14`, sticky, `border-b border-border`. Nav links weight 500, `text-text-subtle`, hover/active `text-text`. CTA is the blue primary button.
+- **Sidebar**: 240px, white, `border-r border-border`. Items `h-10 px-3 rounded-lg gap-3`, icon 20px + label 14px weight 600. Selected: `bg-primary-subtle text-primary-subtle-text`. Hover `surface-hover`. Group headings are Label style. Collapses to a 64px icon rail.
+- Breadcrumbs: 12–14px, `text-text-subtle`, current page `text-text`
+
+### Lists and rows (replaces data-table libraries)
+
+- A `Card` with `padding="none"`; rows share one column template per list (e.g. `TASK_COLUMNS`)
+- Row: 48px, `px-4`, `border-b border-border` (last row none), hover `surface-hover`
+- Stacks to a card-per-row layout on phones. No table library.
+
+### Grid background pattern (hero areas only)
+
+```css
+background-image:
+  linear-gradient(rgba(0, 0, 0, 0.04) 1px, transparent 1px),
+  linear-gradient(90deg, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
+background-size: 64px 64px;
+```
+
+Use on login, full-page empty states and the field home header. Not on working screens.
+
+### Avatars, progress, charts
+
+- Avatar: round, initials fallback, sizes `xs/sm/md/lg`, stacked group with `+N`
+- ProgressBar: 8px high, `rounded-full`, `track` color, fill by tone
+- Charts: palette only from `data-*` tokens, flat segments with 2px white gaps, 2px lines, faint dashed gridlines, axis text 12px `text-subtlest`, legend or direct labels always, tooltip is a bordered white card (no shadow)
+
+---
+
+## 6. Layout
+
+```
+┌ Topbar (h-14, bg-surface, border-b) ───────────────────────────────┐
+│ Logo · nav links · [ Create ]            │ Search │ 🔔 ? Avatar     │
+├ Sidebar (w-60) ┬ Main (bg-page, p-6) ──────────────────────────────┤
+│ Project header │ Breadcrumbs                                       │
+│ ─ Group        │ Page title                        [Actions]       │
+│   Item         │ Tabs (underline)                                  │
+│   Item         │ ┌ Card ┬ Card ┬ Card ┐  (flat, bordered)          │
+│ [Collapse «]   │ └──────┴──────┴──────┘                            │
+└────────────────┴───────────────────────────────────────────────────┘
+```
+
+- Main content max width `1440px`. Breadcrumbs → title row (actions right) → tabs → content.
+- Dashboard grid: `grid grid-cols-12 gap-4`. Cards span 4, 6, 8 or 12. Phones: 1 column.
+- **Field app**: same `AppShell` frame (`FieldShell` + `FieldTopbar`, driven by `fieldNav`), same tokens. Full-width `banner` slot under the topbar carries the offline notice. Sections: Home, My booths, Tasks, Daily update, Report issue, Messages, Me. Phone bottom bar = Home, Tasks, Messages, Me; the rest sit behind "More".
+
+### Breakpoints
+
+| Name | Width | Behavior |
+|---|---|---|
+| Mobile | `< md` (<768px) | 1 column, sidebar → drawer, bottom bar for field app, lists stack |
+| Tablet | `md` | Sidebar collapses to 64px rail, 2-column grid |
+| Desktop | `xl` | Full labeled sidebar, 12-col grid |
+
+Never fix pixel widths on cards; let the grid size them.
+
+---
+
+## 7. Libraries
 
 Only what is installed and approved (CLAUDE.md rule 2). Anything else needs admin approval first.
 
 | Purpose | Package | Notes |
 |---|---|---|
-| Components | **shadcn/ui** on **Base UI** (`@base-ui/react`, style base-nova) | Not Radix. Check the generated file in `components/ui/` for prop and `data-*` names |
-| Icons | **`lucide-react`** | Only icon set. Stroke `1.75`; 16 inline/buttons, 18–20 sidebar and top bar, 24 empty states |
-| Animation | **`motion`** | Popovers, tab underline, list fades (section 8) |
-| Class utilities | **`cn`** package (re-exported from `lib/utils`) | Does the clsx + tailwind-merge job |
-| Variants | `class-variance-authority` (cva) | Typed component variants |
-| Charts | **`recharts`** | Styled to our tokens |
+| Components | **shadcn/ui on Base UI** (`@base-ui/react`, style base-nova) | Not Radix. Check the generated file in `components/ui/` for prop and `data-*` names |
+| Icons | **`lucide-react`** | Only icon set. Stroke 1.75. Sizes: 16 inline/buttons, 20 sidebar/topbar, 24 empty states |
+| Animation | **`motion`** | Popovers, tab underline, list fades (section 10) |
+| Class utilities | **`cn`** package, re-exported from `lib/utils` | Does the clsx + tailwind-merge job |
+| Variants | `class-variance-authority` | Typed component variants |
+| Charts | **`recharts`** | Styled to tokens |
 | Data fetching | `@tanstack/react-query` | All server state |
-| Font | `next/font` → **Inter** | Closest free match to Atlassian Sans |
+| Font | `next/font` → **Inter** | |
 
-Tables are row lists in a `Card` (a shared column template per list, e.g. `TASK_COLUMNS`), not a table library: they stack on phones.
 No `@tanstack/react-table`, no Phosphor, no clsx/tailwind-merge (decided 2026-10-16).
 
 ---
 
-## 2. Design Tokens (semantic)
+## 8. Design Tokens (`src/app/globals.css`)
 
-Tokens are named by **role**, not by look, so a theme is just a set of values. Put these in `src/app/globals.css`. (Tailwind v4 CSS-first. On v3, map the same names in `tailwind.config.ts > theme.extend`.)
+Tokens are named by role, not by look. Tailwind v4 CSS-first.
 
 ```css
 @import "tailwindcss";
@@ -52,36 +310,36 @@ Tokens are named by **role**, not by look, so a theme is just a set of values. P
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   /* Surfaces */
-  --color-page: #f7f8f9;            /* app background (sunken) */
-  --color-surface: #ffffff;         /* cards, topbar, sidebar */
-  --color-surface-hover: #f1f2f4;   /* row / item hover */
+  --color-page: #f7f8f9;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f1f2f4;
   --color-surface-pressed: #dcdfe4;
-  --color-border: #dcdfe4;          /* default 1px border */
+  --color-border: #dcdfe4;
   --color-border-strong: #b3b9c4;
 
   /* Text */
-  --color-text: #172b4d;            /* headings, primary text */
-  --color-text-subtle: #44546f;     /* secondary text, icons */
-  --color-text-subtlest: #626f86;   /* meta, placeholders, axis labels */
+  --color-text: #172b4d;
+  --color-text-subtle: #44546f;
+  --color-text-subtlest: #626f86;
   --color-text-disabled: #8993a4;
   --color-text-inverse: #ffffff;
 
-  /* Primary (brand / action) */
+  /* Primary */
   --color-primary: #0c66e4;
   --color-primary-hover: #0055cc;
   --color-primary-pressed: #09326c;
-  --color-primary-subtle: #e9f2ff;  /* selected nav item, selected row */
+  --color-primary-subtle: #e9f2ff;
   --color-primary-subtle-text: #0055cc;
-  --color-focus: #388bff;           /* 2px focus ring */
+  --color-focus: #388bff;
 
-  /* Status: bold (fills, bars, dots) */
+  /* Status: bold */
   --color-success: #1f845a;
   --color-warning: #f5cd47;
   --color-danger: #c9372c;
   --color-info: #0c66e4;
-  --color-discovery: #6e5dc6;       /* purple */
+  --color-discovery: #6e5dc6;
 
-  /* Status: subtle (lozenge background / text) */
+  /* Status: subtle */
   --color-success-subtle: #dcfff1;
   --color-success-subtle-text: #216e4e;
   --color-warning-subtle: #fff7d6;
@@ -104,363 +362,104 @@ Tokens are named by **role**, not by look, so a theme is just a set of values. P
   --color-data-red: #e34935;
   --color-data-purple: #8270db;
   --color-data-gray: #8590a2;
-  --color-track: #ebecf0;           /* empty progress / donut track */
+  --color-track: #ebecf0;
 
-  /* Radius (small and crisp) */
-  --radius-sm: 3px;                 /* lozenges, checkboxes */
-  --radius-md: 4px;                 /* buttons, inputs, tabs */
-  --radius-lg: 8px;                 /* cards, popovers, modals */
-  --radius-full: 9999px;            /* avatars, dots */
-
-  /* Shadows (only for floating layers) */
-  --shadow-raised: 0 1px 1px rgb(9 30 66 / 0.25), 0 0 1px rgb(9 30 66 / 0.31);
-  --shadow-overlay: 0 8px 12px rgb(9 30 66 / 0.15), 0 0 1px rgb(9 30 66 / 0.31);
+  /* Radius (section 4). No shadow tokens exist on purpose. */
+  --radius-sm: 4px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-pill: 9999px;
 }
 
-body { background: var(--color-page); color: var(--color-text); font-size: 14px; }
+body {
+  background: var(--color-page);
+  color: var(--color-text);
+  font-size: 14px;
+  font-family: var(--font-sans);
+}
 ```
-
-### Typography scale (base 14px)
-
-| Role | Classes |
-|---|---|
-| Page title | `text-2xl font-semibold tracking-tight text-text` (24px) |
-| Section / card title | `text-base font-semibold text-text` (16px) |
-| Body | `text-sm text-text` (14px) |
-| Secondary / meta | `text-xs text-text-subtle` (12px) |
-| Lozenge / overline | `text-[11px] font-bold uppercase tracking-wide` |
-| Numbers / KPIs | `tabular-nums` always |
-
-### Spacing and density
-
-8px grid. Page padding `p-6`. Card padding `p-4`. Gap between cards `gap-4`. Table row height 40px. Button height 32px (default), 24px (compact), 40px (large). Dense is the default; do not add extra whitespace.
-
-### Elevation
-
-Cards sit **flat** with a 1px border and no shadow. Only floating layers (dropdowns, popovers, modals, dragged board cards) use `shadow-overlay` / `shadow-raised`. Hierarchy comes from type weight, dividers and spacing — never from elevation.
 
 ---
 
-## 3. Layout Anatomy
+## 9. Component Catalog & Folder Structure
 
-```
-┌ Topbar (h-14, bg-surface, border-b) ────────────────────────────────┐
-│ Logo · Your work ▾ · Projects ▾ · Dashboards ▾ · [ Create ] │ Search │ 🔔 ? ⚙ Avatar │
-├ Sidebar (w-60) ┬ Main (bg-page, p-6) ───────────────────────────────┤
-│ Project header │ Breadcrumbs                                        │
-│ ─ Planning     │ Page title                       [Actions]         │
-│   Timeline     │ Tabs (underline)                                   │
-│   Board        │ ┌ Gadget ┬ Gadget ┬ Gadget ┐   (cards, flat)       │
-│   List         │ └────────┴────────┴────────┘                        │
-│ ─ Development  │                                                    │
-│ [Collapse «]   │                                                    │
-└────────────────┴────────────────────────────────────────────────────┘
-```
+### Golden rule: reuse before you build
 
-- **Topbar:** white, 56px, bottom border. Left: logo, nav links with chevrons, blue **Create** button. Right: search (`w-64`, expands on focus), notifications, help, settings, avatar.
-- **Sidebar:** 240px, white, right border, **labeled** items (icon 20 + text 14 `font-semibold`). Group headings are small uppercase `text-text-subtlest`. Selected item: `bg-primary-subtle text-primary-subtle-text` with a 2px blue left indicator. Collapses to a 64px icon rail.
-- **Main:** `bg-page`, content max width `1440px`. Breadcrumbs → title row (actions right) → tabs → content.
-- **Dashboard grid:** `grid grid-cols-12 gap-4`. Gadgets span 4, 6, 8 or 12 columns. Mobile: 1 column, sidebar becomes a drawer.
-- **Field app:** the same `AppShell` frame as staff (labeled sidebar on desktop, bottom bar + drawer on phones), driven by `fieldNav` and rendered by `FieldShell` with `FieldTopbar`. Same tokens throughout; a full-width `banner` slot under the topbar carries the offline notice. Sections: Home, My booths, Tasks, Daily update, Report issue, Messages, Me (the first four of these — Home, Tasks, Messages, Me — are the phone bottom bar, the rest sit behind "More").
+1. Check `src/components/ui/` for a primitive that already does it.
+2. Check `src/components/shared/` for a composed pattern.
+3. Check `src/features/<feature>/components/` for a feature piece.
+4. **Extend** (new `variant` or prop) instead of duplicating.
+5. Only if none fit, create a new component in the lowest layer where it makes sense.
 
----
+Never hard-code a color, radius or font size in a component. Never use a shadow.
 
-## 4. Component Catalog
-
-Build each once, reuse with props and variants.
-
-### 4.1 Primitives: `src/components/ui/`
+### Primitives: `src/components/ui/`
 
 | Component | Description | Variants / props |
 |---|---|---|
-| `Button` | 32px, 4px radius, medium weight. **Variant names are shadcn's**: `default` = primary (blue), `outline`/`secondary` = Jira default (grey), `ghost` = subtle, `destructive` = danger, `link` | `size: default (32) \| sm (28) \| xs (24) \| lg (40) \| icon*` |
-| `IconButton` | Square rounded-md icon button (not circular) | `variant: default \| subtle`, `size`, `label` (required) |
-| `Card` | White, 1px border, 8px radius, no shadow | `padding: md \| sm \| none`, `interactive` (hover border + bg) |
-| `CardHeader` | Title left, actions right, optional bottom border | `title`, `actions` |
-| `Lozenge` | Status badge, uppercase bold, 3px radius | `tone: success \| warning \| danger \| info \| discovery \| neutral`, `appearance: subtle \| bold` |
-| `PageTabs` | Underline tabs for page sections and list filters, 2px blue indicator slides between tabs (shadcn already owns the name `Tabs`) | `items` (with optional `count`), `value`, `onChange`, `label` |
-| `ChoiceGroup` | Pick-one choice inside a form (priority, audience, yes/no): compact button group, selected = blue subtle | `items`, `value`, `onChange`, `label`, `wrap` |
-| `Avatar` / `AvatarGroup` | Round, initials fallback, stacked group with `+N` | `size: xs \| sm \| md \| lg` |
-| `Input` / `SearchInput` | 32px, 1px border, **2px blue border on focus** | `leftIcon`, `invalid` |
-| `Select` / `DropdownMenu` | Popover list with hover bg and checkmarks | `options`, `multi` |
-| `ProgressBar` | 8px high, rounded-full, grey track | `value`, `tone` |
+| `Button` | 40px, 8px radius, weight 500. Variant names are shadcn's | `variant: default (primary blue) \| outline \| secondary \| ghost \| destructive \| link`, `size: xs \| sm \| default \| lg \| icon*` |
+| `IconButton` | Rounded-square icon button | `variant: ghost \| outline`, `size`, `label` (required) |
+| `Card` / `CardHeader` | White, 1px border, 12px radius, no shadow | `padding: md \| sm \| none`, `interactive` |
+| `StatusBadge` | Pill badge, subtle tone by default | `tone: success \| warning \| danger \| info \| discovery \| neutral`, `appearance: subtle \| bold` |
+| `PageTabs` | Underline tabs for sections and list filters (shadcn owns the name `Tabs`) | `items` (optional `count`), `value`, `onChange`, `label` |
+| `ChoiceGroup` | Pick-one choice in a form | `items`, `value`, `onChange`, `label`, `wrap` |
+| `Avatar` / `AvatarGroup` | Round, initials, `+N` | `size` |
+| `Input` / `SearchInput` | 40px, ring focus | `leftIcon`, `invalid` |
+| `Select` / `DropdownMenu` | Bordered popover list with hover bg and checkmarks | `options`, `multi` |
+| `ProgressBar` | 8px, pill, `track` bg | `value`, `tone` |
 | `Checkbox` / `Radio` / `Toggle` | Blue when checked | — |
-| `Tooltip` | Dark `#172b4d` bg, white 12px text | `content`, `side` |
-| `Modal` / `Drawer` | `shadow-overlay`, 8px radius, dimmed backdrop | `size` |
-| `Skeleton` | Same radius as target element | — |
+| `Tooltip` | `text` bg, white 12px text | `content`, `side` |
+| `Modal` / `Drawer` | 12px radius, border, dimmed backdrop, no shadow | `size` |
+| `Skeleton` | Same radius as target | — |
 
-### 4.2 Shared patterns: `src/components/shared/`
+### Shared patterns: `src/components/shared/`
 
-| Component | Used for |
-|---|---|
-| `IssueRow` | Issue type icon + key (`PROJ-123`) + summary + lozenge + avatar. Used in lists, "Assigned to me", search results |
-| `IssueCard` | Compact board card: summary, labels, key, priority icon, avatar |
-| `StatLegend` | Dot + label + count (donut legend) |
-| `ListItem` | Row with leading visual, title, meta, trailing action (meetings, tickets, activity) |
-| `Gadget` | `Card` + `CardHeader` + body slot + footer link. Every dashboard widget uses this |
-| `EmptyState` | Illustration/icon + title + description + CTA |
-| `PriorityIcon` | Highest / High / Medium / Low / Lowest arrows (Lucide `ChevronsUp`, `ChevronUp`, `Equal`, `ChevronDown`, `ChevronsDown`) |
-| `IssueTypeIcon` | Task / Bug / Story / Epic as small colored rounded squares |
-| `DataTable` | TanStack table wrapper: sticky header, row hover, sort icons, 40px rows |
+`ListRow` (leading visual, title, meta, badge, trailing action) · `Gadget` (Card + header + body + footer link; every dashboard widget) · `StatLegend` · `EmptyState` (icon + title + description + CTA) · `PriorityIcon` · `PageHeader` pieces. Data never lives here; pass via props.
 
-### 4.3 Layout: `src/components/layout/`
+### Layout: `src/components/layout/`
 
-`AppShell`, `Topbar`, `Sidebar` (+ `SidebarItem`, `SidebarGroup`), `Breadcrumbs`, `PageHeader`, `DashboardGrid`.
+`AppShell`, `Topbar`, `Sidebar` (+ `SidebarItem`, `SidebarGroup`), `Breadcrumbs`, `PageHeader`, `DashboardGrid`, `FieldShell`, `FieldTopbar`.
 
-### 4.4 Charts: `src/components/charts/`
+### Charts: `src/components/charts/`
 
-| Component | Notes |
-|---|---|
-| `DonutChart` | Thinner ring than before, flat segments with 2px white gaps, center total, legend via `StatLegend` |
-| `LineAreaChart` | 2 series, 2px lines, 8% opacity fill, faint dashed horizontal gridlines, white tooltip with `shadow-overlay` |
-| `BarChart` / `HorizontalBarList` | 8px bars, 2px radius, labels left, count right |
+`DonutChart`, `LineAreaChart`, `BarChart` / `HorizontalBarList`. Rules in section 5.
 
-Chart rules: palette only from `--color-data-*`, axis text `text-xs text-text-subtlest`, light gridlines `border` color, always include a legend or direct labels.
+### Feature components: `src/features/<feature>/components/`
 
-### 4.5 Feature components: `src/features/dashboard/components/`
+Only **compose** primitives and shared patterns. Layout styling only.
 
-`AssignedToMeGadget`, `StatusOverviewGadget`, `IncomeExpenseGadget`, `InvoiceOverviewGadget`, `MeetingsGadget`, `OpenTicketsGadget`.
-These only **compose** primitives and shared patterns. No custom styling beyond layout.
-
----
-
-## 5. Folder Structure
+### Folder structure
 
 ```
 src/
-├─ app/
-│  ├─ layout.tsx                  # fonts, providers, MotionConfig
-│  ├─ globals.css                 # tokens (section 2)
-│  └─ (app)/
-│     ├─ layout.tsx               # AppShell (Topbar + Sidebar)
-│     └─ dashboard/page.tsx       # composes gadgets
-├─ components/
-│  ├─ ui/                         # primitives (4.1)
-│  ├─ shared/                     # composed patterns (4.2)
-│  ├─ layout/                     # shell, topbar, sidebar, breadcrumbs
-│  └─ charts/                     # chart wrappers
-├─ features/
-│  └─ dashboard/
-│     ├─ components/              # gadgets (4.5)
-│     ├─ data/                    # mock data / fetchers
-│     └─ types.ts
-├─ config/
-│  └─ nav.ts                      # topbar links + sidebar groups (icon, label, href)
-├─ lib/
-│  ├─ utils.ts                    # cn()
-│  └─ motion.ts                   # shared motion presets
-└─ hooks/                         # useMediaQuery, useDisclosure, etc.
+├─ app/ (layout.tsx, globals.css, (app)/layout.tsx → AppShell, pages compose features)
+├─ components/ { ui/, shared/, layout/, charts/ }
+├─ features/<feature>/ { components/, data/, types.ts }
+├─ config/ { nav.ts, fieldNav.ts, status.ts }
+├─ lib/ { utils.ts, motion.ts }
+└─ hooks/
 ```
 
-Rules:
-- One component per file, PascalCase filename, named export, `Props` type at the top.
-- Barrel `index.ts` per folder.
-- Data never lives in `ui/` or `shared/`; pass via props.
-- Navigation, tabs, filters and status → tone mappings are config-driven, not hard-coded in JSX.
+Rules: one component per file, PascalCase filename, named export, `Props` type at the top. Barrel `index.ts` per folder. Navigation, tabs, filters and status → tone maps are config-driven, never hard-coded in JSX.
 
 ---
 
-## 6. Core Code (copy these first)
+## 10. Motion
 
-### `lib/utils.ts`
-
-```ts
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
-
-export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
-```
-
-### `components/ui/Button.tsx`
-
-```tsx
-import { cva, type VariantProps } from "class-variance-authority";
-import type { LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
-
-const button = cva(
-  "inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors " +
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50",
-  {
-    variants: {
-      variant: {
-        primary: "bg-primary text-text-inverse hover:bg-primary-hover active:bg-primary-pressed",
-        default: "bg-neutral-subtle text-text hover:bg-surface-pressed",
-        subtle: "bg-transparent text-text-subtle hover:bg-surface-hover",
-        danger: "bg-danger text-text-inverse hover:opacity-90",
-        link: "bg-transparent text-primary hover:underline px-0",
-      },
-      size: { sm: "h-6 px-2 text-xs", md: "h-8 px-3 text-sm", lg: "h-10 px-4 text-sm" },
-    },
-    defaultVariants: { variant: "default", size: "md" },
-  }
-);
-
-type Props = React.ButtonHTMLAttributes<HTMLButtonElement> &
-  VariantProps<typeof button> & { leftIcon?: LucideIcon };
-
-export function Button({ variant, size, leftIcon: Icon, className, children, ...props }: Props) {
-  return (
-    <button className={cn(button({ variant, size }), className)} {...props}>
-      {Icon && <Icon size={16} strokeWidth={1.75} />}
-      {children}
-    </button>
-  );
-}
-```
-
-### `components/ui/Card.tsx`
-
-```tsx
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/lib/utils";
-
-const card = cva("rounded-lg border border-border bg-surface", {
-  variants: {
-    padding: { md: "p-4", sm: "p-3", none: "" },
-    interactive: { true: "transition-colors hover:bg-surface-hover cursor-pointer", false: "" },
-  },
-  defaultVariants: { padding: "md", interactive: false },
-});
-
-type CardProps = React.HTMLAttributes<HTMLDivElement> & VariantProps<typeof card>;
-
-export function Card({ padding, interactive, className, ...props }: CardProps) {
-  return <div className={cn(card({ padding, interactive }), className)} {...props} />;
-}
-```
-
-### `components/ui/Lozenge.tsx`
-
-```tsx
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/lib/utils";
-
-const lozenge = cva(
-  "inline-flex items-center rounded-sm px-1 py-0.5 text-[11px] font-bold uppercase tracking-wide leading-4",
-  {
-    variants: {
-      tone: {
-        success: "",
-        warning: "",
-        danger: "",
-        info: "",
-        discovery: "",
-        neutral: "",
-      },
-      appearance: { subtle: "", bold: "text-text-inverse" },
-    },
-    compoundVariants: [
-      { tone: "success", appearance: "subtle", class: "bg-success-subtle text-success-subtle-text" },
-      { tone: "warning", appearance: "subtle", class: "bg-warning-subtle text-warning-subtle-text" },
-      { tone: "danger", appearance: "subtle", class: "bg-danger-subtle text-danger-subtle-text" },
-      { tone: "info", appearance: "subtle", class: "bg-info-subtle text-info-subtle-text" },
-      { tone: "discovery", appearance: "subtle", class: "bg-discovery-subtle text-discovery-subtle-text" },
-      { tone: "neutral", appearance: "subtle", class: "bg-neutral-subtle text-neutral-subtle-text" },
-      { tone: "success", appearance: "bold", class: "bg-success" },
-      { tone: "danger", appearance: "bold", class: "bg-danger" },
-      { tone: "info", appearance: "bold", class: "bg-info" },
-      { tone: "discovery", appearance: "bold", class: "bg-discovery" },
-      { tone: "warning", appearance: "bold", class: "bg-warning !text-text" },
-      { tone: "neutral", appearance: "bold", class: "bg-text-subtle" },
-    ],
-    defaultVariants: { tone: "neutral", appearance: "subtle" },
-  }
-);
-
-type Props = React.HTMLAttributes<HTMLSpanElement> & VariantProps<typeof lozenge>;
-
-export const Lozenge = ({ tone, appearance, className, ...props }: Props) => (
-  <span className={cn(lozenge({ tone, appearance }), className)} {...props} />
-);
-```
-
-### `components/ui/Tabs.tsx` (sliding underline)
-
-```tsx
-"use client";
-import { motion } from "motion/react";
-import { useId } from "react";
-import { cn } from "@/lib/utils";
-
-type Item<T extends string> = { value: T; label: string };
-
-export function Tabs<T extends string>({
-  items, value, onChange, className,
-}: { items: Item<T>[]; value: T; onChange: (v: T) => void; className?: string }) {
-  const id = useId();
-  return (
-    <div role="tablist" className={cn("flex gap-1 border-b border-border", className)}>
-      {items.map((item) => {
-        const active = item.value === value;
-        return (
-          <button
-            key={item.value}
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(item.value)}
-            className={cn(
-              "relative px-3 py-2 text-sm font-medium transition-colors",
-              active ? "text-primary" : "text-text-subtle hover:bg-surface-hover hover:text-text"
-            )}
-          >
-            {item.label}
-            {active && (
-              <motion.span
-                layoutId={`tab-${id}`}
-                className="absolute inset-x-0 -bottom-px h-0.5 bg-primary"
-                transition={{ duration: 0.15, ease: "easeOut" }}
-              />
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-```
-
-### `components/ui/IconButton.tsx`
-
-```tsx
-import type { LucideIcon } from "lucide-react";
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/lib/utils";
-
-const iconButton = cva(
-  "inline-flex items-center justify-center rounded-md text-text-subtle transition-colors hover:bg-surface-hover " +
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-  {
-    variants: {
-      variant: { subtle: "", default: "border border-border bg-surface" },
-      size: { sm: "size-6", md: "size-8", lg: "size-10" },
-    },
-    defaultVariants: { variant: "subtle", size: "md" },
-  }
-);
-
-type Props = React.ButtonHTMLAttributes<HTMLButtonElement> &
-  VariantProps<typeof iconButton> & { icon: LucideIcon; label: string };
-
-export function IconButton({ icon: Icon, label, variant, size, className, ...props }: Props) {
-  return (
-    <button aria-label={label} title={label} className={cn(iconButton({ variant, size }), className)} {...props}>
-      <Icon size={16} strokeWidth={1.75} />
-    </button>
-  );
-}
-```
-
-### `lib/motion.ts`
+- Durations 120–200ms, `easeOut`. Nothing bounces.
+- **Allowed:** popover fade+scale, modal fade, tab underline slide, sidebar collapse, skeleton shimmer.
+- **Avoid:** card lifts, hover scaling, staggered entrances on every page load. Hover feedback = background or border color only.
+- Charts draw in once on mount, 500ms max.
+- Wrap root in `<MotionConfig reducedMotion="user">`.
 
 ```ts
+// lib/motion.ts
 export const popover = {
   initial: { opacity: 0, scale: 0.97, y: -4 },
   animate: { opacity: 1, scale: 1, y: 0 },
   exit: { opacity: 0, scale: 0.97 },
   transition: { duration: 0.12, ease: "easeOut" },
 };
-
 export const fadeIn = {
   initial: { opacity: 0 },
   animate: { opacity: 1 },
@@ -468,7 +467,56 @@ export const fadeIn = {
 };
 ```
 
-### `config/status.ts` (status → tone map, reused everywhere)
+---
+
+## 11. Interaction States & Accessibility
+
+Every interactive component defines: default, hover, focus-visible, pressed, disabled, loading, invalid (inputs).
+
+- Focus ring (buttons, items): `outline-2 outline-offset-2 outline-focus`. Inputs: `border-primary ring-2 ring-primary/20`.
+- Disabled: `opacity-50`, no pointer events.
+- Loading: `Skeleton` matching final shape; buttons show `Loader2` spinner and keep the same width.
+- Icon-only buttons need `aria-label`.
+- Text contrast ≥ 4.5:1. Never use `text-subtlest` for essential text on colored fills.
+- Status is never color-only; badges always carry text.
+- Tabs use `role="tablist"` / `role="tab"`; menus follow the ARIA menu pattern (Base UI under our shadcn wrappers).
+- Charts get an `aria-label` summary or sr-only table.
+- Touch targets ≥ 40px on phones (44px for primary field actions).
+
+---
+
+## 12. Tailwind Reference (copy-paste, do not invent alternatives)
+
+```tsx
+// Primary button
+<button className="h-10 rounded-lg bg-primary px-5 text-sm font-medium text-text-inverse transition-colors hover:bg-primary-hover active:bg-primary-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+
+// Secondary (outlined) button
+<button className="h-10 rounded-lg border border-border bg-surface px-5 text-sm font-medium text-text transition-colors hover:bg-surface-hover active:bg-surface-pressed">
+
+// Card
+<div className="rounded-xl border border-border bg-surface p-6">
+
+// Interactive card
+<div className="rounded-xl border border-border bg-surface p-6 transition-colors hover:border-border-strong cursor-pointer">
+
+// Input
+<input className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm placeholder:text-text-subtlest focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+
+// Status badge (subtle)
+<span className="inline-flex items-center rounded-full bg-success-subtle px-2.5 py-0.5 text-xs font-medium text-success-subtle-text">
+
+// Filter pill
+<span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-page px-3.5 py-1.5 text-sm font-medium text-text">
+
+// Sidebar item (selected)
+<a className="flex h-10 items-center gap-3 rounded-lg bg-primary-subtle px-3 text-sm font-semibold text-primary-subtle-text">
+
+// Modal
+<DialogContent className="rounded-xl border border-border bg-surface">
+```
+
+### Status → tone map (`config/status.ts`, reused everywhere)
 
 ```ts
 export const statusTone = {
@@ -478,122 +526,153 @@ export const statusTone = {
   Done: "success",
   Blocked: "danger",
   Overdue: "danger",
-  "Partially Paid": "warning",
-  "Fully Paid": "success",
   Draft: "neutral",
 } as const;
 ```
 
----
+### Button (reference implementation)
 
-## 7. Component Specs
+```tsx
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/utils";
 
-**Topbar:** `h-14 bg-surface border-b border-border px-4`. Nav links are `Button variant="subtle"` with a `ChevronDown`. **Create** is `Button variant="primary"`. Search is a 32px input that widens on focus. Right icons use `IconButton` with a small red dot for unread notifications.
-
-**Sidebar:** `w-60 bg-surface border-r border-border`. Project header (square project icon 32px + name + "Software project" in `text-xs`). `SidebarItem`: `h-8 px-3 rounded-md gap-3` with `font-semibold` labels, hover `bg-surface-hover`, selected `bg-primary-subtle text-primary-subtle-text` plus the 2px blue left indicator (colour marks the selection, not extra weight). Icons are lucide at 20px: `LayoutDashboard`, `MapPinned`, `Users`, `ListChecks`, `CircleAlert`, `MessagesSquare`, `Megaphone`, `ChartColumn`; admin group: `Building2`, `UserCog`, `FileUp`, `ShieldCheck`, `Milestone`.
-
-**Gadget (dashboard widget):** `Card padding="none"`. Header `px-4 py-3` with title `text-base font-semibold`, actions `IconButton` (`Maximize2`, `Ellipsis`). Body `p-4`. Optional footer `px-4 py-3 border-t` with a `Button variant="link"` ("See all").
-
-**Assigned to me (replaces My Tasks):** `IssueRow` list: type icon, key in `text-text-subtle`, summary (truncate), `Lozenge` for status, `Avatar`. Row hover `bg-surface-hover`, 40px height, 1px dividers.
-
-**Status overview (replaces Projects Overview):** `DonutChart` with center total, legend below. Segments map to status tones: In Progress = blue, Completed = green, Not Started = grey.
-
-**Income vs Expense:** `LineAreaChart`, blue (income) and orange (expense), tooltip lists both with colored dots, range select (`Select`) in the header.
-
-**Invoice overview:** rows of label + `Lozenge` count + amount (`tabular-nums`) + 8px `ProgressBar`. Tones: Overdue danger, Not Paid warning, Partially Paid info, Fully Paid success, Draft neutral.
-
-**Meetings:** `ListItem` with provider icon, title, time, `ArrowUpRight` trailing. Footer link "See all meetings".
-
-**Open tickets:** `ListItem` with `Avatar`, name, message (2 lines), `PriorityIcon`, `Button size="sm"` ("Check").
-
----
-
-## 8. Motion Guidelines (functional, not decorative)
-
-- Durations 120-200ms, `easeOut`. Nothing bounces.
-- **Allowed:** popover/dropdown fade+scale, modal fade, tab underline slide, sidebar collapse width, drag shadow on board cards, skeleton shimmer.
-- **Avoid:** card lifts, hover scaling, staggered entrances on every page load. Hover feedback = background or border color change only.
-- Chart draw-in once on mount, 500ms max.
-- Wrap root in `<MotionConfig reducedMotion="user">`.
-
----
-
-## 9. Interaction and States
-
-Every interactive component defines: **default, hover, focus-visible, pressed, disabled, loading, invalid** (inputs).
-- Focus ring: `outline-2 outline-offset-2 outline-focus`.
-- Inputs: focus = 2px `border-primary`; invalid = 2px `border-danger`.
-- Disabled: `opacity-50` and no pointer events.
-- Loading: `Skeleton` matching final shape; buttons show a spinner (`Loader2` with `animate-spin`) and stay the same width.
+const button = cva(
+  "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-colors " +
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-text-inverse hover:bg-primary-hover active:bg-primary-pressed",
+        outline: "border border-border bg-surface text-text hover:bg-surface-hover active:bg-surface-pressed",
+        secondary: "border border-border bg-surface text-text hover:bg-surface-hover active:bg-surface-pressed",
+        ghost: "bg-transparent text-text-subtle hover:bg-surface-hover",
+        destructive: "bg-danger text-text-inverse hover:opacity-90",
+        link: "bg-transparent px-0 text-primary hover:underline",
+      },
+      size: {
+        xs: "h-6 px-2 text-xs",
+        sm: "h-8 px-3 text-xs",
+        default: "h-10 px-5 text-sm",
+        lg: "h-12 px-6 text-base",
+        icon: "size-10",
+      },
+    },
+    defaultVariants: { variant: "default", size: "default" },
+  }
+);
+```
 
 ---
 
-## 10. Accessibility
+## 13. Do's and Don'ts
 
-- Icon-only buttons need `aria-label` (our `IconButton` requires `label`).
-- Text contrast ≥ 4.5:1. Never use `text-text-subtlest` for essential text on colored fills.
-- Status is never color-only: lozenges always carry text.
-- Tabs use `role="tablist"` / `role="tab"`; menus follow the ARIA menu pattern (Base UI primitives under our shadcn `ui/` wrappers for Select, Dropdown, Dialog, Tooltip).
-- Charts get an `aria-label` summary or an sr-only table.
+### Do
 
----
+- Use semantic tokens and `cn()` for every class list
+- Use blue (`primary`) with white text for the single main action
+- Use outlined secondary buttons next to it
+- Use 1px `border` for depth; step `page` → `surface` for layering
+- Use `rounded-lg` for controls, `rounded-xl` for cards and modals, `rounded-full` for badges
+- Use Inter 600–700 for headings with tight letter-spacing
+- Put `tabular-nums` on numbers
+- Add a variant to an existing primitive before creating a new one
+- Show badges, avatars and meta in lists; data density is a feature
 
-## 11. Responsive Rules
+### Don't
 
-| Breakpoint | Behavior |
-|---|---|
-| `< md` | Sidebar → drawer, topbar nav collapses into a menu, 1-column gadgets, tables scroll horizontally. Field app: four tabs + "More" |
-| `md` | Sidebar collapsed to icon rail (64px), 2-column gadgets |
-| `xl` | Full labeled sidebar, 12-col dashboard grid |
-
-Never fix pixel widths on cards; let the grid size them.
-
----
-
-## 12. Do / Don't
-
-**Do**
-- Use semantic tokens and `cn()` for every class list.
-- Add a variant to an existing primitive before creating a new one.
-- Keep surfaces white and flat; let status color (lozenges, bars) carry emphasis.
-- Use blue only for primary actions, links and selected states, so it stays meaningful.
-- Show issue keys, avatars and lozenges in lists. Density is a feature.
-
-**Don't**
-- Don't hard-code hex values or magic radii like `rounded-[22px]`.
-- Don't use big radii (> 8px), any card shadow, gradients, or pastel card tints.
-- Don't use circular icon buttons (avatars and dots are the only circles).
-- Don't mix icon libraries on one screen.
-- Don't put data fetching or mock data in `ui/` or `shared/`.
-- Don't duplicate a component because spacing differs slightly. Add a prop.
+- Don't use any shadow, glow or gradient (the hero grid pattern is the only decoration)
+- Don't hard-code hex values or magic radii like `rounded-[22px]`
+- Don't use `rounded-full` on inputs, cards or buttons
+- Don't use circular icon buttons (avatars and dots are the only circles)
+- Don't use font weight 800+ or line-height below 1.1
+- Don't use black for primary buttons
+- Don't use dark mode
+- Don't fill secondary buttons
+- Don't mix icon libraries on one screen
+- Don't put data fetching or mock data in `ui/` or `shared/`
+- Don't duplicate a component because spacing differs slightly; add a prop
+- Don't add color-only status; always include text
 
 ---
 
-## 13. New Component Checklist
+## 14. Rules for AI Agents
 
-- [ ] Searched `ui/`, `shared/`, and feature folders for an existing match
-- [ ] Uses only semantic tokens (color, radius, shadow, font size)
+1. ALWAYS read this file before writing or changing any UI.
+2. ALWAYS check `ui/`, `shared/` and feature folders for an existing component first.
+3. ALWAYS use semantic tokens; NEVER hard-code hex, radius or font size.
+4. NEVER use shadows. Borders only.
+5. NEVER use dark mode.
+6. NEVER use `rounded-full` on inputs, cards or buttons.
+7. NEVER use font weight above 700.
+8. ALWAYS use `default` (blue) for the primary action and `outline` for secondary.
+9. ALWAYS use subtle borders (`border-border`) for cards, inputs and lists.
+10. ALWAYS use Inter. No other fonts.
+11. ALWAYS use `lucide-react` icons only.
+12. ALWAYS handle all states (hover, focus-visible, pressed, disabled, loading, invalid).
+13. If the design needs something this file does not define, STOP and propose an addition to this file; do not invent a one-off.
+
+### Agent prompt guide
+
+**Quick reference**
+- Primary button: blue `#0c66e4`, white text, hover `#0055cc`
+- Secondary button: white, 1px `#dcdfe4` border
+- Page bg `#f7f8f9`, card bg `#ffffff`, border `#dcdfe4`
+- Text `#172b4d`, secondary `#44546f`, meta `#626f86`
+- Radius: 8 controls, 12 cards, full pills. No shadows.
+
+**Example prompts**
+- "Hero: white bg with subtle 64px grid pattern. Headline 56px Inter 700, tight tracking, `text-text`. Blue primary button (`rounded-lg`) and outlined secondary."
+- "Card: `rounded-xl`, `border border-border`, white, `p-6`. Title 16px/600, body 14px `text-text-subtle`, status as a pill badge."
+- "Task row: 48px, `px-4`, `border-b border-border`, hover `surface-hover`. Title, booth meta in caption style, status pill, trailing icon button."
+
+**Iteration guide**
+1. Inter 600–700 headings, tight tracking
+2. Blue primary, outlined secondary
+3. Flat and bordered, no shadows
+4. 8 / 12 / full radius scale
+5. Grid pattern on hero areas only
+6. Light mode only
+
+---
+
+## 15. Change Protocol (how this file stays the single source of truth)
+
+To change the design, always go in this order:
+
+1. **Decide** the change in this file first (edit the section and add a line to the changelog below).
+2. **Tokens** — update `globals.css` if it is a color, radius or font change.
+3. **Primitives** — update the matching component in `ui/` or `shared/`.
+4. **Pages** — pages should need no edits if they only compose components. If they do, that is a sign a one-off crept in; move it into a component.
+5. **Checklist** — run the checklist below on any new or changed component.
+
+### New component checklist
+
+- [ ] Searched `ui/`, `shared/` and feature folders for an existing match
+- [ ] Uses only semantic tokens (color, radius, font size); no shadow
 - [ ] Variants via `cva`, classes merged via `cn`
 - [ ] Icons from `lucide-react` at 16 / 20 / 24
-- [ ] All states handled (hover, focus, pressed, disabled, loading)
+- [ ] All states handled (hover, focus-visible, pressed, disabled, loading, invalid)
 - [ ] Accessible name and role
-- [ ] Responsive at `md` and `xl`
+- [ ] Works at `< md`, `md` and `xl`
 - [ ] Exported through the folder `index.ts`
 
----
-
-## 14. Migration Notes (Panze-style → Jira-style)
-
-If any component was already built from the previous design:
+### Migration notes (old BoothOps design → this version)
 
 | Old | New |
 |---|---|
-| `--color-dark` primary | `--color-primary` (blue) |
-| `rounded-card` (24px) | `rounded-lg` (8px) |
-| `rounded-pill` buttons/tabs | `rounded-md` buttons, underline `Tabs` |
-| Pastel `Card tone` | Removed; use white `Card` + `Lozenge` for color |
-| Circular `IconButton` | Square `IconButton` |
-| `SidebarRail` | Labeled `Sidebar` |
-| `PillTabs` | `PageTabs` (filters, sections) or `ChoiceGroup` (form choices) |
-| `shadow-card` | Border only (`border-border`) |
-| `.app-backdrop` gradient | Removed; `bg-page` |
+| Card radius 8px | `rounded-xl` (12px) |
+| Button/input radius 4px | `rounded-lg` (8px) |
+| Control height 32px | 40px default (32px = `sm`) |
+| Card padding `p-4` | `p-6` (`p-4` compact) |
+| `Lozenge` (3px radius, bold uppercase) | `StatusBadge` pill, 12px weight 500, subtle tone |
+| `shadow-raised`, `shadow-overlay` | Removed; border + backdrop only |
+| Input focus 2px border | `border-primary ring-2 ring-primary/20` |
+| Heading `font-semibold` page titles | `font-bold`, tight tracking |
+| Sidebar item `h-8` | `h-10` |
+| List rows 40px | 48px (40px compact) |
+| `DataTable` (TanStack) | Row lists in a `Card` with a shared column template |
+| Jira template gadgets (Income/Expense, Invoices, Meetings) | Removed; build BoothOps gadgets from `Gadget` + shared patterns |
+
+### Changelog
+
+- 2026-10-20: Merged Hiretivo-style shape, depth, typography and rules into the original palette. Colors unchanged.
