@@ -36,7 +36,8 @@ export function TaskHistory({ events }: { events: TaskDetail["events"] }) {
               {e.photo && (
                 <a href={e.photo} target="_blank" rel="noreferrer" className="mt-2 block w-fit overflow-hidden rounded-md border border-border/60">
                   {/* eslint-disable-next-line @next/next/no-img-element -- user upload served by the API, size unknown */}
-                  <img src={e.photo} alt="Photo sent from the field" className="max-h-40 max-w-56 object-cover" />
+                  <img src={e.photo} alt="Photo sent from the field" loading="lazy" referrerPolicy="no-referrer"
+                    className="max-h-40 max-w-56 object-cover" />
                 </a>
               )}
             </div>

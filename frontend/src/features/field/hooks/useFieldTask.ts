@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api";
 import { PRIORITY, TASK_STATUS } from "@/lib/status";
 import { fieldActions, fieldApi } from "../api";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
+import { uploadFile } from "../uploads";
 import type { TaskDetail } from "@/features/tasks";
 
 const NORMAL = { label: "Normal", tone: "neutral" as const };
@@ -48,7 +49,17 @@ export function useFieldTask() {
     },
   });
   const update = useMutation({
-    mutationFn: () => q.sendOrQueue(fieldActions.taskUpdate(id, note.trim(), photo)),
+    mutationFn: async () => {
+      if (!photo) return q.sendOrQueue(fieldActions.taskUpdate(id, note.trim(), null));
+      let up;
+      try {
+        up = await uploadFile("task_photo", photo, { task_id: id });
+      } catch (e) {
+        throw new Error(`The photo could not be uploaded. ${(e as Error).message}`);
+      }
+      // the file is safely in storage; queueing the attach (a string id) works offline
+      return q.sendOrQueue(fieldActions.taskUpdate(id, note.trim(), null, up.id));
+    },
     onSuccess: async (res) => {
       if (res.queued) {
         startedLocally();

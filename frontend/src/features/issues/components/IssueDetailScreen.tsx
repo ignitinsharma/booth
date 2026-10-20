@@ -105,7 +105,8 @@ export function IssueDetailScreen() {
             {i.photo && (
               <a href={i.photo} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-md border border-border/60">
                 {/* eslint-disable-next-line @next/next/no-img-element -- user upload served by the API, size unknown */}
-                <img src={i.photo} alt="Photo attached to the issue" className="max-h-80 w-full object-cover" />
+                <img src={i.photo} alt="Photo attached to the issue" loading="lazy" referrerPolicy="no-referrer"
+                  className="max-h-80 w-full object-cover" />
               </a>
             )}
             {i.voice && (

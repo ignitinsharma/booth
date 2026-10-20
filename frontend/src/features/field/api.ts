@@ -23,14 +23,15 @@ export const fieldApi = {
 export const fieldActions = {
   ack: (id: number) => ({ label: "Announcement marked as read", path: `/m/announcements/${id}/ack` }),
   startTask: (id: number) => ({ label: `Started task #${id}`, path: `/m/tasks/${id}/start` }),
-  taskUpdate: (id: number, note: string, photo: File | null) => {
+  taskUpdate: (id: number, note: string, photo: File | null, uploadId?: number) => {
     const form = new FormData();
     form.set("note", note);
-    if (photo) form.set("photo", photo);
+    if (uploadId) form.set("upload_id", String(uploadId));
+    else if (photo) form.set("photo", photo);
     return { label: `Update on task #${id}`, path: `/m/tasks/${id}/update`, form };
   },
   completeTask: (id: number) => ({ label: `Completed task #${id}`, path: `/m/tasks/${id}/complete`, json: { note: "" } }),
-  report: (r: ReportInput, booth: string) => {
+  report: (r: ReportInput, booth: string, uploaded?: { photo?: number; voice?: number }) => {
     const form = new FormData();
     form.set("booth_id", String(r.booth_id));
     form.set("kind", r.kind);
@@ -41,8 +42,10 @@ export const fieldActions = {
       form.set("latitude", String(r.latitude));
       form.set("longitude", String(r.longitude));
     }
-    if (r.photo) form.set("photo", r.photo);
-    if (r.voice) form.set("voice", r.voice);
+    if (uploaded?.photo) form.set("photo_upload_id", String(uploaded.photo));
+    else if (r.photo) form.set("photo", r.photo);
+    if (uploaded?.voice) form.set("voice_upload_id", String(uploaded.voice));
+    else if (r.voice) form.set("voice", r.voice);
     return { label: `Issue report · ${booth}`, path: "/m/issues", form };
   },
   daily: (body: DailyInput, booth: string) => ({ label: `Daily update · ${booth}`, path: "/m/daily", json: body }),

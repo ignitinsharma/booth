@@ -6,6 +6,7 @@ import { useLocation } from "@/hooks/useLocation";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { fieldActions, fieldApi } from "../api";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
+import { uploadFile } from "../uploads";
 import type { ReportInput } from "../types";
 
 export const URGENCY: { value: ReportInput["priority"]; label: string }[] = [
@@ -45,8 +46,24 @@ export function useReportIssue() {
   }, []);
 
   const send = useMutation({
-    mutationFn: () =>
-      q.sendOrQueue<{ id: number }>(fieldActions.report({
+    mutationFn: async () => {
+      // upload first, then create the issue with ids only — a failed file must not leave a half-report
+      const uploaded: { photo?: number; voice?: number } = {};
+      if (photo) {
+        try {
+          uploaded.photo = (await uploadFile("issue_photo", photo, { booth_id: boothId! })).id;
+        } catch (e) {
+          throw new Error(`The photo could not be uploaded. ${(e as Error).message}`);
+        }
+      }
+      if (voice.file) {
+        try {
+          uploaded.voice = (await uploadFile("issue_voice", voice.file, { booth_id: boothId! })).id;
+        } catch (e) {
+          throw new Error(`The voice note could not be uploaded. ${(e as Error).message}`);
+        }
+      }
+      return q.sendOrQueue<{ id: number }>(fieldActions.report({
         booth_id: boothId!,
         kind: kindValue,
         text: text.trim(),
@@ -54,9 +71,10 @@ export function useReportIssue() {
         task_id: o?.blocking?.id ?? null,
         latitude: location.coords?.latitude ?? null,
         longitude: location.coords?.longitude ?? null,
-        photo,
-        voice: voice.file,
-      }, `Booth ${o?.booths.find((b) => b.id === boothId)?.number ?? ""}`)),
+        photo: null,
+        voice: null,
+      }, `Booth ${o?.booths.find((b) => b.id === boothId)?.number ?? ""}`, uploaded));
+    },
     onSuccess: () => {
       resetOnLeave.current = reset;
       return queryClient.invalidateQueries({ queryKey: ["field-home"] });
