@@ -117,8 +117,9 @@ def test_dashboard(leader, field, db):
 
 def test_search(leader, field, db):
     from app.models import Issue
-    def search(q):
-        r = leader.get("/api/v1/search", params={"q": q})
+
+    def search(q, client=leader):
+        r = client.get("/api/v1/search", params={"q": q})
         assert r.status_code == 200
         return r.json()
 
@@ -130,8 +131,61 @@ def test_search(leader, field, db):
     assert search("98000000000000")["booths"] == []  # too big for an INTEGER column: no number comparison
     issue = db.scalar(select(Issue).limit(1))
     assert issue.id in [i["id"] for i in search(f"#{issue.id}")["issues"]]
-    assert search("   ") == {"q": "", "booths": [], "people": [], "issues": []}
+    assert search("   ") == {"q": "", "booths": [], "people": [], "tasks": [], "issues": []}
     assert field.get("/api/v1/search", params={"q": "14"}).status_code == 403
+
+
+def test_search_ranking_and_formats(admin, leader, db):
+    from app.models import Booth, Constituency
+
+    const = db.scalar(select(Constituency).where(Constituency.name == "Ludhiana"))
+    b = Booth(constituency=const, number=77, village="14 Mile Road", polling_location="Community Hall")
+    db.add(b)
+    db.commit()
+    try:
+        # an exact booth number outranks a village that merely contains "14"
+        assert [x["number"] for x in admin.get("/api/v1/search", params={"q": "14"}).json()["booths"]][0] == 14
+        # polling location is searchable
+        numbers = [x["number"] for x in admin.get("/api/v1/search", params={"q": "community hall"}).json()["booths"]]
+        assert numbers == [77]
+        # phone digits survive spacing and punctuation
+        people = leader.get("/api/v1/search", params={"q": "98000-00000"}).json()["people"]
+        assert people and people[0]["phone"] == FIELD
+        # words in any order still match a person
+        people = leader.get("/api/v1/search", params={"q": "  SINGH   harpreet "}).json()["people"]
+        assert any(p["phone"] == FIELD for p in people)
+    finally:
+        db.delete(b)
+        db.commit()
+
+
+def test_search_tasks_and_scope(admin, leader, db):
+    from app.models import Booth, Constituency, Task, User
+
+    me = db.scalar(select(User).where(User.phone == LEADER))
+    inside = db.scalar(select(Booth).where(Booth.number == 14))
+    outside = Booth(constituency=db.scalar(select(Constituency).where(Constituency.name == "Jagraon")),
+                    number=99, village="Far away")
+    db.add(outside)
+    db.flush()
+    t_in = Task(booth=inside, title="Verify voter list", created_by=me)
+    t_out = Task(booth=outside, title="Secret plan memo", created_by=me)
+    db.add_all([t_in, t_out])
+    db.commit()
+    try:
+        found = leader.get("/api/v1/search", params={"q": "voter list"}).json()["tasks"]
+        assert [t["id"] for t in found] == [t_in.id]
+        assert found[0]["booth_number"] == 14 and found[0]["status"]
+        # a task outside the leader's constituency must not be discoverable
+        assert leader.get("/api/v1/search", params={"q": "secret plan"}).json()["tasks"] == []
+        assert [t["id"] for t in admin.get("/api/v1/search", params={"q": "secret plan"}).json()["tasks"]] == [t_out.id]
+        # the task number is an identifier
+        assert t_in.id in [t["id"] for t in leader.get("/api/v1/search", params={"q": str(t_in.id)}).json()["tasks"]]
+    finally:
+        db.delete(t_in)
+        db.delete(t_out)
+        db.delete(outside)
+        db.commit()
 
 
 def test_booth_detail(leader, field, db):

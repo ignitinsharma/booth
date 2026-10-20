@@ -70,6 +70,16 @@ class SearchPersonOut(BaseModel):
     booths: str
 
 
+class SearchTaskOut(BaseModel):
+    id: int
+    title: str
+    booth_id: int
+    booth_number: int
+    assignee: str | None
+    status: str  # pending | progress | done | overdue
+    priority: str
+
+
 class SearchIssueOut(BaseModel):
     id: int
     booth_number: int
@@ -83,6 +93,7 @@ class SearchOut(BaseModel):
     q: str
     booths: list[SearchBoothOut]
     people: list[SearchPersonOut]
+    tasks: list[SearchTaskOut]
     issues: list[SearchIssueOut]
 
 

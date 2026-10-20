@@ -17,7 +17,7 @@ from ...services.nav import nav_counts
 from .schemas import (
     AttentionOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPersonOut, BoothTaskOut, DashboardOut, FeedOut,
     LoginIn, MeOut, NavCountsOut, PasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut, SearchOut,
-    SearchPersonOut,
+    SearchPersonOut, SearchTaskOut,
 )
 
 
@@ -93,6 +93,9 @@ def search(q: str = "", user: User = Depends(staff_required), db: Session = Depe
                                people=len(b.assignments)) for b in r["booths"]],
         people=[SearchPersonOut(id=p.id, name=p.name, phone=p.phone, booths=booth_label(p.booth_numbers))
                 for p in r["people"]],
+        tasks=[SearchTaskOut(id=t.id, title=t.title, booth_id=t.booth_id, booth_number=t.booth.number,
+                             assignee=t.assignee.name if t.assignee else None,
+                             status=t.display_status, priority=t.priority.value) for t in r["tasks"]],
         issues=[SearchIssueOut(id=i.id, booth_number=i.booth.number, text=i.text, status=i.status.value,
                                priority=i.priority.value, when=when(i.created_at)) for i in r["issues"]])
 

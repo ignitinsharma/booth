@@ -130,7 +130,6 @@ Staff pages are gated by permission, so a leader sees fewer items than an admin.
 | Route | Page | What it shows |
 |---|---|---|
 | `/dashboard` | Dashboard | Greeting, key numbers (booths, people, activity today), health tiles (good / attention / critical / unassigned), "needs your attention" list, open-issue stats, and a live activity feed. |
-| `/search` | Search | Results across booths, people, tasks and issues. |
 | `/booths` | Booth list | All booths in scope, filtered by health. |
 | `/booths/{id}` | Booth detail | One booth: health score, the people covering it, its tasks and its issues. |
 | `/people` | People | One place to manage a person. An **admin** sees every account (role tiles, role tabs, Create account, reset password, deactivate, edit constituencies). A **leader** sees the field people in scope, with their booth coverage and task progress. |
