@@ -19,7 +19,7 @@ export function PageTabs<T extends string>({ items, value, onChange, label, clas
   const id = useId();
   return (
     <Tabs value={value} onValueChange={(v) => onChange(v as T)} className={cn("min-w-0", className)}>
-      <TabsList variant="line" aria-label={label} className="h-auto! w-full max-w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border p-0">
+      <TabsList variant="line" aria-label={label} className="no-scrollbar h-auto! w-full max-w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border p-0 pb-px">
         {items.map((item) => (
           <TabsTrigger
             key={item.value}

@@ -156,3 +156,10 @@
     @apply font-sans;
   }
 }
+/** Horizontal scrollers (tab strips): keep scrolling, hide the bar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
