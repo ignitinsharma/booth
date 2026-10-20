@@ -35,20 +35,18 @@ export function useFieldShell(onMessages?: (el: HTMLElement) => void) {
     count: item.badge ? (data?.unread ?? 0) : 0,
   }));
 
-  const booths = [...(me?.booths ?? [])].sort((a, b) => a - b);
   const bottom = items.filter((item) => item.bottom);
+  // the sidebar navigates to /user/messages; only the topbar icon and bottom tab open the popover
+  const railItems = items.map((item) => ({ ...item, onSelect: undefined }));
 
   return {
-    // the offline page must show even when the profile can't be loaded
-    ready: isField || pathname === "/user/offline",
-    covers: booths.length === 0 ? "" : booths.length === 1 ? `Booth ${booths[0]}` : `Booths ${booths.slice(0, -1).join(", ")} & ${booths.at(-1)}`,
     user: me && {
       name: me.name,
       initials: me.name.split(" ").slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
       roleLabel: ROLE_LABEL[me.role],
       campaign: me.campaign,
     },
-    railItems: items,
+    railItems,
     bottomItems: bottom,
     bottomMoreItems: items.filter((item) => !item.bottom),
     unreadMessages: (data?.unread ?? 0) > 0,
