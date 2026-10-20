@@ -10,5 +10,6 @@ export { FieldReportScreen } from "./components/FieldReportScreen";
 export { ReportIssueDialog } from "./components/ReportIssueDialog";
 export { FieldShell } from "./components/FieldShell";
 export { FieldTaskScreen } from "./components/FieldTaskScreen";
+export { TaskDialog } from "./components/TaskDialog";
 export { FieldTasksScreen } from "./components/FieldTasksScreen";
 export { FieldThreadScreen } from "./components/FieldThreadScreen";

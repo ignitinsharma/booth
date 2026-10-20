@@ -9,7 +9,7 @@ export function NewAnnouncementDialog() {
   return (
     // closing = going back to the page underneath; ignored while publishing
     <Dialog open onOpenChange={(open) => !open && !a.isSaving && a.cancel()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent size="xl">
         <DialogHeader>
           <DialogTitle>New announcement</DialogTitle>
           <DialogDescription>Goes to booth phones and can ask people to acknowledge it</DialogDescription>

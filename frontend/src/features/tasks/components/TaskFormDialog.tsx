@@ -9,7 +9,7 @@ export function TaskFormDialog() {
   return (
     // closing = going back to the page underneath; ignored while saving
     <Dialog open onOpenChange={(open) => !open && !t.isSaving && t.cancel()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent size="xl">
         <DialogHeader>
           <DialogTitle>Create task</DialogTitle>
           <DialogDescription>{t.subtitle}</DialogDescription>

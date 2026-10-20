@@ -17,7 +17,7 @@ type Props = {
 export function ConstituenciesDialog({ name, constituencies, selected, saving, error, onToggle, onSave, onClose }: Props) {
   return (
     <Dialog open={!!name} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>Constituencies for {name}</DialogTitle>
           <DialogDescription>They see every booth in the constituencies you pick</DialogDescription>

@@ -21,7 +21,7 @@ export function CreateUserDialog({ constituencies, onCreated, onClose }: Props) 
   const f = c.fields;
   return (
     <Dialog open onOpenChange={(open) => !open && !c.isSaving && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Create account</DialogTitle>
           <DialogDescription>A temporary password is shown once after saving</DialogDescription>

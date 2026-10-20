@@ -11,7 +11,7 @@ export function ReportIssueDialog() {
   return (
     // closing = going back to the page underneath; ignored while sending
     <Dialog open onOpenChange={(open) => !open && !r.isSending && router.back()}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>Report something</DialogTitle>
           <DialogDescription>Your leader sees this immediately</DialogDescription>

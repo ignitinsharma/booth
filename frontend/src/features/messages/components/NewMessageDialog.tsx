@@ -9,7 +9,7 @@ export function NewMessageDialog() {
   return (
     // closing = going back to the page underneath; ignored while sending
     <Dialog open onOpenChange={(open) => !open && !m.isSending && m.cancel()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent size="xl">
         <DialogHeader>
           <DialogTitle>New message</DialogTitle>
           <DialogDescription>One person, one booth team, or many booths at once</DialogDescription>

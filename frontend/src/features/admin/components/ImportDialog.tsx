@@ -9,7 +9,7 @@ export function ImportDialog() {
   // closing = going back to the page underneath
   return (
     <Dialog open onOpenChange={(open) => !open && router.back()}>
-      <DialogContent className="sm:max-w-2xl lg:max-w-4xl">
+      <DialogContent size="2xl">
         <DialogHeader>
           <DialogTitle>Import booths &amp; people</DialogTitle>
           <DialogDescription>Hundreds of booths should never be typed by hand.</DialogDescription>
