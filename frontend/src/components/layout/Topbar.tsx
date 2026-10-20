@@ -1,13 +1,16 @@
+"use client";
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, ChevronDown, KeyRound, LogOut, Mail, PanelLeft, Plus, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, ChevronDown, KeyRound, LogOut, Mail, PanelLeft, Plus, Search, UserRound, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { SearchAutocomplete } from "@/features/search/components/SearchAutocomplete";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
-import { SearchInput } from "@/components/ui/search-input";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type User = { name: string; initials: string; roleLabel: string; campaign: string };
@@ -26,70 +29,86 @@ type Props = {
 
 /** White 56px Jira-style top bar (DESIGN.md §7): logo, Create, search, notifications, user menu. */
 export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout, onToggleNav }: Props) {
+  const [searchOpen, setSearchOpen] = useState(false);
   return (
-    <header className="flex h-14 items-center gap-2 border-b border-border bg-surface px-3 md:gap-3 md:px-4">
-      <IconButton icon={PanelLeft} label="Toggle sidebar" onClick={onToggleNav} />
-      <Link href="/dashboard" className="flex shrink-0 items-center gap-2 rounded-md p-1 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus">
-        <Image src="/icon.svg" alt="" width={28} height={28} className="rounded-md" loading="eager" />
-        <span className="text-base font-semibold text-text">BoothOps</span>
-      </Link>
+    <>
+      <header className="grid h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-surface px-3 md:gap-3 md:px-4">
+        <div className="flex min-w-0 items-center gap-2 md:gap-3">
+          <IconButton icon={PanelLeft} label="Toggle sidebar" onClick={onToggleNav} />
+          <Link href="/dashboard" className="flex shrink-0 items-center gap-2 rounded-md p-1 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus">
+            <Image src="/icon.svg" alt="" width={28} height={28} className="rounded-md" loading="eager" />
+            <span className="text-base font-semibold text-text">BoothOps</span>
+          </Link>
 
-      {createItems.length > 0 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button />}>
-            <Plus /> <span className="hidden sm:inline">Create</span> <ChevronDown className="hidden sm:block" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-52">
-            {createItems.map((c) => (
-              <DropdownMenuItem key={c.href} render={<Link href={c.href} />}>
-                <c.icon size={16} strokeWidth={1.75} /> {c.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+          {createItems.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button />}>
+                <Plus /> <span className="hidden sm:inline">Create</span> <ChevronDown className="hidden sm:block" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-52">
+                {createItems.map((c) => (
+                  <DropdownMenuItem key={c.href} render={<Link href={c.href} />}>
+                    <c.icon size={16} strokeWidth={1.75} /> {c.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
 
-      <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1">
-        <SearchInput action="/search" placeholder="Search" expandFrom="md" className="mr-1 hidden md:flex" />
-        <IconButton href="/messages" icon={Mail} label="Messages" dot={unreadMessages} className="hidden md:inline-flex" />
-        <IconButton href="/issues" icon={Bell} label="Open issues" dot={openIssues} />
-        {!user ? (
-          <Skeleton className="size-8 rounded-full" />
-        ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <button className="flex items-center gap-2 rounded-md p-1 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus" />
-              }
-            >
-              <Avatar size="sm">
-                <AvatarFallback className="bg-primary text-xs font-semibold text-text-inverse">{user.initials}</AvatarFallback>
-              </Avatar>
-              <span className="hidden leading-tight xl:block">
-                <span className="block text-sm font-medium whitespace-nowrap text-text">{user.name}</span>
-                <span className="block text-xs text-text-subtlest">{user.roleLabel}</span>
-              </span>
-              <ChevronDown size={16} strokeWidth={1.75} className="hidden text-text-subtle xl:block" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <div className="px-2 py-1.5">
-                <p className="text-sm font-medium text-text">{user.name}</p>
-                <p className="text-xs text-text-subtlest">{user.roleLabel} · {user.campaign}</p>
-              </div>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem render={<Link href="/account" />}>
-                <UserRound size={16} strokeWidth={1.75} /> My account
-              </DropdownMenuItem>
-              <DropdownMenuItem render={<Link href="/account/password" />}>
-                <KeyRound size={16} strokeWidth={1.75} /> Change password
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onLogout}>
-                <LogOut size={16} strokeWidth={1.75} /> Sign out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
-    </header>
+        <div className="hidden min-w-0 justify-center md:flex">
+          <SearchAutocomplete className="w-[var(--search-w)] [--search-w:20rem] max-w-[min(48rem,100%)] transition-[width] duration-500 ease-in-out focus-within:w-full has-[input:not(:placeholder-shown)]:w-full motion-reduce:transition-none lg:[--search-w:24rem] xl:[--search-w:26rem]" />
+        </div>
+
+        <div className="flex items-center justify-end gap-1">
+          <IconButton icon={Search} label="Search" onClick={() => setSearchOpen(true)} className="md:hidden" />
+          <IconButton href="/messages" icon={Mail} label="Messages" dot={unreadMessages} className="hidden md:inline-flex" />
+          <IconButton href="/issues" icon={Bell} label="Open issues" dot={openIssues} />
+          {!user ? (
+            <Skeleton className="size-8 rounded-full" />
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <button className="flex items-center gap-2 rounded-md p-1 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus" />
+                }
+              >
+                <Avatar size="sm">
+                  <AvatarFallback className="bg-primary text-xs font-semibold text-text-inverse">{user.initials}</AvatarFallback>
+                </Avatar>
+                <span className="hidden leading-tight xl:block">
+                  <span className="block text-sm font-medium whitespace-nowrap text-text">{user.name}</span>
+                  <span className="block text-xs text-text-subtlest">{user.roleLabel}</span>
+                </span>
+                <ChevronDown size={16} strokeWidth={1.75} className="hidden text-text-subtle xl:block" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <div className="px-2 py-1.5">
+                  <p className="text-sm font-medium text-text">{user.name}</p>
+                  <p className="text-xs text-text-subtlest">{user.roleLabel} · {user.campaign}</p>
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem render={<Link href="/account" />}>
+                  <UserRound size={16} strokeWidth={1.75} /> My account
+                </DropdownMenuItem>
+                <DropdownMenuItem render={<Link href="/account/password" />}>
+                  <KeyRound size={16} strokeWidth={1.75} /> Change password
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onLogout}>
+                  <LogOut size={16} strokeWidth={1.75} /> Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+      </header>
+
+      <Sheet open={searchOpen} onOpenChange={setSearchOpen}>
+        <SheetContent side="top" className="gap-0 p-3">
+          <SheetTitle className="sr-only">Search</SheetTitle>
+          <SearchAutocomplete autoFocus onNavigate={() => setSearchOpen(false)} />
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

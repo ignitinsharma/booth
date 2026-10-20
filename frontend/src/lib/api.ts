@@ -15,7 +15,9 @@ async function csrfToken(): Promise<string> {
   return csrf;
 }
 
-async function request<T>(method: Method, path: string, body?: unknown, retried = false): Promise<T> {
+async function request<T>(
+  method: Method, path: string, body?: unknown, retried = false, init?: RequestInit
+): Promise<T> {
   const headers: Record<string, string> = {};
   // FastAPI rejects unsafe requests without the session's CSRF token (security.csrf_protect)
   if (method !== "GET") headers["X-CSRF-Token"] = await csrfToken();
@@ -23,6 +25,7 @@ async function request<T>(method: Method, path: string, body?: unknown, retried 
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
   const res = await fetch(`/api/v1${path}`, {
+    ...init,
     method,
     headers,
     credentials: "include",
@@ -31,7 +34,7 @@ async function request<T>(method: Method, path: string, body?: unknown, retried 
   // the session (and its CSRF token) expired: fetch a fresh token and try once more
   if (res.status === 403 && method !== "GET" && !retried) {
     csrf = null;
-    return request<T>(method, path, body, true);
+    return request<T>(method, path, body, true, init);
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
@@ -41,7 +44,7 @@ async function request<T>(method: Method, path: string, body?: unknown, retried 
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>("GET", path),
+  get: <T>(path: string, init?: RequestInit) => request<T>("GET", path, undefined, false, init),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
   delete: <T>(path: string) => request<T>("DELETE", path),
