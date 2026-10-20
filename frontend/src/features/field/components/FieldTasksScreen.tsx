@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ChevronDown, CloudOff, MapPinOff } from "lucide-react";
+import { CheckCheck, ChevronDown, ClipboardList, CloudOff, MapPinOff } from "lucide-react";
 import { EmptyCard } from "@/components/shared/EmptyCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { SectionHeader } from "@/components/shared/SectionHeader";
@@ -105,8 +105,11 @@ function BoothSection({ booth }: { booth: FieldBoardBooth }) {
       </ul>
 
       {open.length === 0 && (
-        <EmptyCard>
-          {done.length === 0 ? `No tasks assigned for Booth ${booth.number}.` : `All tasks done for Booth ${booth.number}.`}
+        <EmptyCard
+          icon={done.length === 0 ? ClipboardList : CheckCheck}
+          title={done.length === 0 ? `No tasks assigned for Booth ${booth.number}` : `All tasks done for Booth ${booth.number}`}
+        >
+          New work will show up here.
         </EmptyCard>
       )}
 

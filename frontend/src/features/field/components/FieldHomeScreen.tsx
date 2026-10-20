@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { CloudOff, Flag, Loader2, MapPinOff, Megaphone, PenLine } from "lucide-react";
+import { CheckCheck, CloudOff, Flag, Loader2, MapPinOff, Megaphone, PenLine } from "lucide-react";
 import { EmptyCard } from "@/components/shared/EmptyCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { SectionHeader } from "@/components/shared/SectionHeader";
@@ -102,7 +102,7 @@ export function FieldHomeScreen() {
               action={<Link href="/user/tasks" className={cn(LINK, "text-sm")}>See all my tasks</Link>}
             />
             {h.upNext.length === 0 ? (
-              <EmptyCard>Nothing needs you right now. New work will show up here.</EmptyCard>
+              <EmptyCard icon={CheckCheck} title="Nothing needs you right now">New work will show up here.</EmptyCard>
             ) : (
               <ul className="flex flex-col gap-2">
                 {h.upNext.map((t) => (
