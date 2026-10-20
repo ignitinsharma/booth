@@ -9,10 +9,13 @@ type Props = {
   error: string;
   onRetry: () => void;
   onOpen: (id: number) => void;
+  /** "cards" matches the task list: white card, primary left bar, gap-2. */
+  variant?: "plain" | "cards";
 };
 
 /** Conversation list: booth teams and direct threads, newest first. */
-export function ThreadList({ threads, loading, error, onRetry, onOpen }: Props) {
+export function ThreadList({ threads, loading, error, onRetry, onOpen, variant = "plain" }: Props) {
+  const cards = variant === "cards";
   if (loading) {
     return (
       <div aria-busy aria-label="Loading conversations" className="flex flex-col gap-2 p-2">
@@ -31,7 +34,7 @@ export function ThreadList({ threads, loading, error, onRetry, onOpen }: Props) 
   if (threads.length === 0) return <p className="p-4 text-sm text-text-subtle">No conversations yet.</p>;
 
   return (
-    <ul className="flex flex-col p-2">
+    <ul className={cards ? "flex flex-col gap-2" : "flex flex-col p-2"}>
       {threads.map((t) => {
         const Icon = t.kind === "booth" ? Users : MessageSquare;
         return (
@@ -40,7 +43,10 @@ export function ThreadList({ threads, loading, error, onRetry, onOpen }: Props) 
               onClick={() => onOpen(t.id)}
               aria-current={t.selected ? "true" : undefined}
               className={cn(
-                "flex w-full items-start gap-3 rounded-md px-3 py-3 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus",
+                "flex w-full items-start gap-3 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus",
+                cards
+                  ? "rounded-lg border border-border border-l-2 border-l-primary bg-surface px-4 py-3"
+                  : "rounded-md px-3 py-3",
                 t.selected && "bg-neutral-subtle"
               )}
             >

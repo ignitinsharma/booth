@@ -27,13 +27,13 @@ export function FieldMessagesScreen() {
       {loaded && unread.length > 0 && (
         <section aria-labelledby="messages-unread" className="flex flex-col gap-2">
           <SectionHeader id="messages-unread" title="Unread" count={unread.length} />
-          <ThreadList threads={unread} loading={false} error="" onRetry={m.retry} onOpen={m.open} />
+          <ThreadList threads={unread} loading={false} error="" onRetry={m.retry} onOpen={m.open} variant="cards" />
         </section>
       )}
 
       <section aria-labelledby="messages-all" className="flex flex-col gap-2">
         <SectionHeader id="messages-all" title="All conversations" count={m.threads.length} />
-        <ThreadList threads={m.threads} loading={m.loading} error={m.error} onRetry={m.retry} onOpen={m.open} />
+        <ThreadList threads={m.threads} loading={m.loading} error={m.error} onRetry={m.retry} onOpen={m.open} variant="cards" />
       </section>
     </div>
   );
