@@ -27,13 +27,13 @@ export function FieldBoothsScreen() {
       {b.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load your booths" message={b.error} action={<Button variant="outline" onClick={b.retry}>Try again</Button>} />
       ) : b.isLoading ? (
-        <div aria-busy aria-label="Loading booths" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div aria-busy aria-label="Loading booths" className="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-lg" />)}
         </div>
       ) : b.noBooth ? (
         <EmptyState icon={MapPinOff} title="No booth assigned yet" message="Your leader will add you to a booth. It will appear here automatically." />
       ) : (
-        <motion.ul variants={stagger} initial="hidden" animate="show" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <motion.ul variants={stagger} initial="hidden" animate="show" className="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {b.booths.map((x) => (
             <motion.li key={x.id} variants={fadeUp}>
               <Card className="h-full gap-3 px-5">
