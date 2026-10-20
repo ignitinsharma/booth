@@ -38,14 +38,16 @@ frontend `features/field/uploads.ts` · `upload_id` attach fields · offline-que
 
 ### 0.3 Current client flow (what ships today)
 
-Both field actions send multipart through the Next.js proxy to FastAPI; the server relays the bytes:
+Field actions upload media **when the file is picked**, so submitting only attaches an id:
 
 ```
-useFieldTask  → fieldActions.taskUpdate → FormData{note, photo:File}
-              → POST /api/v1/m/tasks/{id}/update → uploads.save() → S3|disk
-useReportIssue→ fieldActions.report     → FormData{…, photo:File, voice:File}
-              → POST /api/v1/m/issues            → uploads.save() ×2 → S3|disk
+pick photo/stop recording → uploadFile(purpose, file, ctx)  (ticket → S3 → complete)
+Send                      → FormData{note, upload_id}       → task update / issue create
 ```
+
+Replacing a file while its upload is in flight cancels the stale upload (`DELETE /uploads/{id}` on arrival),
+and leaving the page does the same. A submit re-uploads only if the file is missing, failed, or was recorded
+for a different booth.
 
 The offline queue is text-only: `toBody()` throws `NeedsSignalError` when a form value is a `File`
 (`frontend/src/features/field/offline/queue.ts`). Media therefore requires signal today — unchanged in v1.
@@ -444,16 +446,19 @@ async function uploadFile(purpose, file, ctx) {
 
 ### 9.2 Task update (`useFieldTask.ts`, `api.ts`)
 
-- If a photo is selected: `uploadFile("task_photo", photo, {task_id})`, then send `FormData`
-  `{note, upload_id}` with no file.
-- If no photo: unchanged.
+- Picking a photo starts `uploadFile("task_photo", photo, {task_id})` immediately; the screen shows
+  "Uploading photo…" and Send stays disabled until it is confirmed.
+- Send posts `FormData {note, upload_id}` with no file.
+- If the upload failed, Send stays disabled until the photo is removed or picked again.
 - On `complete` 410/expired: request a new ticket and retry **once**.
 - On attach failure after a confirmed upload: keep `upload_id` and offer retry; never re-upload.
 
 ### 9.3 Issue report (`useReportIssue.ts`, `api.ts`)
 
-- Upload the photo (`issue_photo`) and voice (`issue_voice`) first, both bound to `booth_id`.
-- Submit `FormData` with `photo_upload_id` / `voice_upload_id` (no files).
+- Picking a photo or stopping a recording starts `uploadFile("issue_photo" | "issue_voice", …, {booth_id})`
+  immediately; there is a status line per file and Submit stays disabled while either is in flight.
+- Submit uses `FormData` with `photo_upload_id` / `voice_upload_id` (no files).
+- If the booth changes after an upload was confirmed, that file is re-uploaded for the new booth on submit.
 - If voice succeeds but photo fails, do **not** create the issue; say which file failed. The voice upload
   expires and is cleaned by lifecycle.
 - The offline behavior is unchanged: media actions still require signal in v1.

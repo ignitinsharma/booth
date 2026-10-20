@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { api } from "@/lib/api";
 import { useLocation } from "@/hooks/useLocation";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { fieldActions, fieldApi } from "../api";
@@ -34,7 +35,36 @@ export function useReportIssue() {
     if (preview) URL.revokeObjectURL(preview);
   }, [preview]);
 
+  // uploads start on pick / when a recording stops; submitting only attaches their ids
+  type Up = { state: "uploading" | "done" | "error"; id?: number; booth?: number; error?: string };
+  const [photoUpload, setPhotoUpload] = useState<Up | null>(null);
+  const [voiceUpload, setVoiceUpload] = useState<Up | null>(null);
+  const photoSeq = useRef(0);
+  const voiceSeq = useRef(0);
+  const lastVoice = useRef<File | null>(null);
+  const boothRef = useRef<number | null>(null);
+
+  const runUpload = (purpose: "issue_photo" | "issue_voice", file: File, booth: number,
+                     seq: React.RefObject<number>, set: (u: Up | null) => void) => {
+    const mine = ++seq.current;
+    set({ state: "uploading" });
+    uploadFile(purpose, file, { booth_id: booth })
+      .then((up) => {
+        if (mine !== seq.current) {
+          void api.delete(`/uploads/${up.id}`).catch(() => {}); // replaced or left: don't orphan it
+          return;
+        }
+        set({ state: "done", id: up.id, booth });
+      })
+      .catch((e) => {
+        if (mine === seq.current) set({ state: "error", error: (e as Error).message });
+      });
+  };
+
   const boothId = booth ?? o?.booth?.id ?? o?.booths[0]?.id ?? null;
+  useEffect(() => {
+    boothRef.current = boothId;
+  }, [boothId]);
   const kindValue = kind ?? (o?.blocking ? "task_problem" : "problem");
 
   // Next keeps visited pages alive (Activity): after a report is sent, leaving the page clears it,
@@ -45,22 +75,58 @@ export function useReportIssue() {
     resetOnLeave.current = null;
   }, []);
 
+  const setPhotoAndUpload = (f: File | null) => {
+    touched();
+    photoSeq.current += 1;
+    setPhoto(f);
+    setPhotoUpload(null);
+    if (!f) return;
+    if (!boothId) return setPhotoUpload({ state: "error", error: "Choose a booth first." });
+    runUpload("issue_photo", f, boothId, photoSeq, setPhotoUpload);
+  };
+
+  // the recorder hands over a file when it stops; upload it right away
+  useEffect(() => {
+    if (voice.file === lastVoice.current) return;
+    lastVoice.current = voice.file;
+    voiceSeq.current += 1;
+    setVoiceUpload(null);
+    if (!voice.file) return;
+    const b = boothRef.current;
+    if (!b) return setVoiceUpload({ state: "error", error: "Choose a booth first." });
+    runUpload("issue_voice", voice.file, b, voiceSeq, setVoiceUpload);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new recording should start an upload
+  }, [voice.file]);
+
+  // leaving the page cancels whatever is still uploading
+  useEffect(() => () => {
+    photoSeq.current += 1;
+    voiceSeq.current += 1;
+  }, []);
+
   const send = useMutation({
     mutationFn: async () => {
-      // upload first, then create the issue with ids only — a failed file must not leave a half-report
+      // normally the file is already in storage; re-upload only if it is missing or bound to another booth
       const uploaded: { photo?: number; voice?: number } = {};
+      const ready = (u: Up | null) => u?.state === "done" && u.id && u.booth === boothId;
       if (photo) {
-        try {
-          uploaded.photo = (await uploadFile("issue_photo", photo, { booth_id: boothId! })).id;
-        } catch (e) {
-          throw new Error(`The photo could not be uploaded. ${(e as Error).message}`);
+        if (ready(photoUpload)) uploaded.photo = photoUpload!.id;
+        else {
+          try {
+            uploaded.photo = (await uploadFile("issue_photo", photo, { booth_id: boothId! })).id;
+          } catch (e) {
+            throw new Error(`The photo could not be uploaded. ${(e as Error).message}`);
+          }
         }
       }
       if (voice.file) {
-        try {
-          uploaded.voice = (await uploadFile("issue_voice", voice.file, { booth_id: boothId! })).id;
-        } catch (e) {
-          throw new Error(`The voice note could not be uploaded. ${(e as Error).message}`);
+        if (ready(voiceUpload)) uploaded.voice = voiceUpload!.id;
+        else {
+          try {
+            uploaded.voice = (await uploadFile("issue_voice", voice.file, { booth_id: boothId! })).id;
+          } catch (e) {
+            throw new Error(`The voice note could not be uploaded. ${(e as Error).message}`);
+          }
         }
       }
       return q.sendOrQueue<{ id: number }>(fieldActions.report({
@@ -83,6 +149,11 @@ export function useReportIssue() {
   const touched = () => send.isError && send.reset();
   function reset() {
     send.reset();
+    photoSeq.current += 1;
+    voiceSeq.current += 1;
+    lastVoice.current = null;
+    setPhotoUpload(null);
+    setVoiceUpload(null);
     setText("");
     setPhoto(null);
     voice.clear();
@@ -116,15 +187,18 @@ export function useReportIssue() {
     },
 
     photoPreview: preview,
-    setPhoto: (f: File | null) => {
-      touched();
-      setPhoto(f);
-    },
+    setPhoto: setPhotoAndUpload,
+    photoUploading: photoUpload?.state === "uploading",
+    photoUploadError: photoUpload?.state === "error" ? photoUpload.error ?? "The photo could not be uploaded." : "",
+    voiceUploading: voiceUpload?.state === "uploading",
+    voiceUploadError: voiceUpload?.state === "error" ? voiceUpload.error ?? "The voice note could not be uploaded." : "",
     voice,
     location,
     locationLabel: location.coords ? `Location added (±${location.coords.accuracy} m)` : "",
 
-    canSend: !!boothId && (text.trim() !== "" || !!photo || !!voice.file) && !voice.isRecording && !send.isPending,
+    canSend: !!boothId && (!photo || photoUpload?.state === "done") && (!voice.file || voiceUpload?.state === "done")
+      && photoUpload?.state !== "uploading" && voiceUpload?.state !== "uploading"
+      && (text.trim() !== "" || !!photo || !!voice.file) && !voice.isRecording && !send.isPending,
     isSending: send.isPending,
     sendError: send.error?.message ?? "",
     submit: (event: React.FormEvent) => {

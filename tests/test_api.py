@@ -1057,3 +1057,11 @@ def test_field_me_api(field, leader, db):
     assert "Daily update submitted for Booth 14" in [t["action"] for t in m["today"]]
     assert all(t["time"].endswith(("AM", "PM")) for t in m["today"])
     assert leader.get("/api/v1/m/me").status_code == 403
+
+
+def test_migration_mismatch_is_reported():
+    from app.main import migration_warning
+
+    assert migration_warning("8f3c1a2b7d64", "8f3c1a2b7d64") is None
+    assert "init-db" in migration_warning("d6ed3dfc4c91", "8f3c1a2b7d64")
+    assert "init-db" in migration_warning(None, "8f3c1a2b7d64")

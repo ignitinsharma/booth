@@ -90,6 +90,8 @@ export function ReportIssueForm({ r }: Props) {
             </div>
           )}
 
+          {r.photoUploading && <p role="status" className="text-xs text-text-subtle">Uploading photo…</p>}
+          {r.photoUploadError && <p role="alert" className="text-sm text-danger">{r.photoUploadError}</p>}
           {v.isRecording && (
             <div role="status" className="flex items-center gap-3 rounded-md bg-warning-subtle/60 px-4 py-2.5 text-sm text-text">
               <span className="size-2.5 animate-pulse rounded-full bg-danger" aria-hidden />
@@ -104,6 +106,8 @@ export function ReportIssueForm({ r }: Props) {
               <audio controls src={v.url} className="h-9 min-w-0 flex-1" aria-label="Your voice note" />
             </Removable>
           )}
+          {r.voiceUploading && <p role="status" className="text-xs text-text-subtle">Uploading voice note…</p>}
+          {r.voiceUploadError && <p role="alert" className="text-sm text-danger">{r.voiceUploadError}</p>}
           {r.locationLabel && (
             <Removable label="Remove location" onRemove={r.location.clear}>
               <MapPin size={16} strokeWidth={1.75} className="text-success" /> {r.locationLabel}

@@ -1,11 +1,50 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from .config import settings
+from .config import BASE_DIR, settings
 from .routers import api, media, uploads
 from .security import NotAuthenticated, csrf_protect
+
+
+log = logging.getLogger("boothops")
+
+
+def migration_warning(current: str | None, head: str | None) -> str | None:
+    """None when the schema is current, else a line telling the operator what to run."""
+    if current == head:
+        return None
+    return f"Database is at migration {current or 'none'} but the code expects {head}. Run: python -m app.cli init-db"
+
+
+def check_migrations() -> None:
+    """Warn at startup instead of surfacing a missing table as a 500 on first request."""
+    try:
+        from alembic.config import Config
+        from alembic.script import ScriptDirectory
+        from sqlalchemy import text
+
+        from .db import engine
+
+        cfg = Config(str(BASE_DIR / "alembic.ini"))
+        cfg.set_main_option("script_location", str(BASE_DIR / "alembic"))
+        head = ScriptDirectory.from_config(cfg).get_current_head()
+        with engine.connect() as conn:
+            current = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
+        if warning := migration_warning(current, head):
+            log.warning(warning)
+    except Exception as e:  # a check must never stop the app from booting
+        log.warning("Could not check database migrations: %s", e)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    check_migrations()
+    yield
 
 
 def create_app() -> FastAPI:
@@ -13,6 +52,7 @@ def create_app() -> FastAPI:
     settings.validate()
     app = FastAPI(
         title="BoothOps",
+        lifespan=lifespan,
         dependencies=[Depends(csrf_protect)],
         docs_url="/api/docs" if settings.debug else None,
         redoc_url=None,
