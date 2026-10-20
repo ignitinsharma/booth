@@ -9,10 +9,12 @@ import { useFieldShell } from "../hooks/useFieldShell";
 import { useAutoFlush } from "../offline/useOfflineQueue";
 import { useServiceWorker } from "../offline/useServiceWorker";
 import { FieldTopbar } from "./FieldTopbar";
+import { MessagesPanel } from "./MessagesPanel";
 
 /** The field app frame (DESIGN.md §7): labeled sidebar on desktop, four tabs + "More" on phones. */
 export function FieldShell({ children }: { children: React.ReactNode }) {
-  const s = useFieldShell();
+  const [messagesAnchor, setMessagesAnchor] = useState<HTMLElement | null>(null);
+  const s = useFieldShell(setMessagesAnchor);
   const [navOpen, setNavOpen] = useState(false);
   const closeNav = () => setNavOpen(false);
   useServiceWorker();
@@ -35,23 +37,27 @@ export function FieldShell({ children }: { children: React.ReactNode }) {
   ) : null;
 
   return (
-    <AppShell
-      topbar={<FieldTopbar user={s.user} covers={s.covers} ready={s.ready} unreadMessages={s.unreadMessages} onLogout={s.logout} onToggleNav={toggleNav} />}
-      sidebar={<Sidebar campaign={s.user?.campaign} items={s.railItems} adminItems={[]} expanded={s.sidebarExpanded} onToggle={s.toggleSidebar} />}
-      bottomNav={<BottomNav items={s.bottomItems} moreItems={s.bottomMoreItems} />}
-      mobileNav={
-        <Sheet open={navOpen} onOpenChange={setNavOpen}>
-          <SheetContent side="left" className="gap-0 p-0">
-            <SheetTitle className="sr-only">Navigation</SheetTitle>
-            <Sidebar campaign={s.user?.campaign} items={s.railItems} adminItems={[]} expanded onNavigate={closeNav} className="w-full" />
-          </SheetContent>
-        </Sheet>
-      }
-      banner={banner}
-    >
-      {/* Always render the page: pages show their own skeletons, and a client gate returning null
-          makes Next drop the segment from prerendering (instant-navigation validation). */}
-      {children}
-    </AppShell>
+    <>
+      <AppShell
+        topbar={<FieldTopbar user={s.user} covers={s.covers} ready={s.ready} unreadMessages={s.unreadMessages} onMessages={setMessagesAnchor} onLogout={s.logout} onToggleNav={toggleNav} />}
+        sidebar={<Sidebar campaign={s.user?.campaign} items={s.railItems} adminItems={[]} expanded={s.sidebarExpanded} onToggle={s.toggleSidebar} />}
+        bottomNav={<BottomNav items={s.bottomItems} moreItems={s.bottomMoreItems} />}
+        mobileNav={
+          <Sheet open={navOpen} onOpenChange={setNavOpen}>
+            <SheetContent side="left" className="gap-0 p-0">
+              <SheetTitle className="sr-only">Navigation</SheetTitle>
+              {/* no panel triggers in the drawer: the bottom bar's Messages tab is one tap away and stays put */}
+              <Sidebar campaign={s.user?.campaign} items={s.railItems.filter((item) => !item.onSelect)} adminItems={[]} expanded onNavigate={closeNav} className="w-full" />
+            </SheetContent>
+          </Sheet>
+        }
+        banner={banner}
+      >
+        {/* Always render the page: pages show their own skeletons, and a client gate returning null
+            makes Next drop the segment from prerendering (instant-navigation validation). */}
+        {children}
+      </AppShell>
+      <MessagesPanel anchor={messagesAnchor} open={!!messagesAnchor} onOpenChange={(open) => !open && setMessagesAnchor(null)} unread={s.unreadCount} />
+    </>
   );
 }

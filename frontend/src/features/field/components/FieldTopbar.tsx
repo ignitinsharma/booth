@@ -17,13 +17,15 @@ type Props = {
   covers: string;
   ready: boolean;
   unreadMessages: boolean;
+  /** Opens the messages panel beside the clicked icon. */
+  onMessages: (el: HTMLElement) => void;
   onLogout: () => void;
   /** Toggles the sidebar (collapse/expand on desktop, opens the drawer on phones). */
   onToggleNav?: () => void;
 };
 
 /** White 56px top bar for the field app (DESIGN.md §7): same frame as the staff one, no Create/search. */
-export function FieldTopbar({ user, covers, ready, unreadMessages, onLogout, onToggleNav }: Props) {
+export function FieldTopbar({ user, covers, ready, unreadMessages, onMessages, onLogout, onToggleNav }: Props) {
   return (
     <header className="flex h-14 items-center gap-2 border-b border-border bg-surface px-3 md:px-4">
       <IconButton icon={PanelLeft} label="Toggle sidebar" onClick={onToggleNav} />
@@ -34,7 +36,7 @@ export function FieldTopbar({ user, covers, ready, unreadMessages, onLogout, onT
 
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1">
         <span className="mr-1 min-w-0 truncate text-xs text-text-subtle">{ready ? covers : <Skeleton className="h-3 w-24" />}</span>
-        <IconButton href="/user/messages" icon={Mail} label="Messages" dot={unreadMessages} />
+        <IconButton icon={Mail} label="Messages" dot={unreadMessages} aria-haspopup="dialog" onClick={(e) => onMessages(e.currentTarget)} />
         {!user ? (
           <Skeleton className="size-8 rounded-full" />
         ) : (

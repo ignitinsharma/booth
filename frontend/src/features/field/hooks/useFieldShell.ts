@@ -1,18 +1,20 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useLogout, useMe, ROLE_LABEL } from "@/features/auth";
+import { messagesApi } from "@/features/messages";
 import { fieldNav, type NavLink } from "@/config/nav";
 import { useStoredFlag } from "@/hooks/useStoredFlag";
 import { fieldApi } from "../api";
 
 /** The field app frame: who is signed in, the nav (sidebar + bottom bar) and its unread badge. Staff are sent to their dashboard. */
-export function useFieldShell() {
+export function useFieldShell(onMessages?: (el: HTMLElement) => void) {
   const { me } = useMe();
   const router = useRouter();
   const pathname = usePathname();
   const logout = useLogout();
+  const queryClient = useQueryClient();
   const isField = me?.role === "field";
   const [sidebarExpanded, toggleSidebar] = useStoredFlag("boothops:sidebar-expanded");
   const { data } = useQuery({ queryKey: ["field-badges"], queryFn: fieldApi.badges, enabled: isField, refetchInterval: 60_000 });
@@ -21,8 +23,14 @@ export function useFieldShell() {
     if (me && !isField) router.replace("/dashboard");
   }, [me, isField, router]);
 
+  // the Messages panel has no page to load behind it: warm its list once, so opening it is instant
+  useEffect(() => {
+    if (isField) void queryClient.prefetchQuery({ queryKey: ["message-threads"], queryFn: messagesApi.threads });
+  }, [isField, queryClient]);
+
   const items: NavLink[] = fieldNav.map((item) => ({
     ...item,
+    onSelect: item.href === "/user/messages" ? onMessages : undefined,
     active: item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`) || !!item.also?.includes(pathname),
     count: item.badge ? (data?.unread ?? 0) : 0,
   }));
@@ -44,6 +52,7 @@ export function useFieldShell() {
     bottomItems: bottom,
     bottomMoreItems: items.filter((item) => !item.bottom),
     unreadMessages: (data?.unread ?? 0) > 0,
+    unreadCount: data?.unread ?? 0,
     sidebarExpanded,
     toggleSidebar,
     logout,
