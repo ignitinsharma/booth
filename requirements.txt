@@ -7,3 +7,4 @@ python-multipart>=0.0.9
 itsdangerous>=2.2
 # PostgreSQL driver for production (DATABASE_URL=postgresql+psycopg://...)
 psycopg[binary]>=3.2
+boto3>=1.35

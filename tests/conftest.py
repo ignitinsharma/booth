@@ -9,6 +9,7 @@ if _test_url and not _test_url.rsplit("/", 1)[-1].split("?")[0].endswith("_test"
     raise SystemExit("TEST_DATABASE_URL must name a database ending in '_test'")
 os.environ["DATABASE_URL"] = _test_url or f"sqlite:///{_tmp}/test.db"
 os.environ["MEDIA_DIR"] = f"{_tmp}/media"
+os.environ["S3_BUCKET"] = ""  # tests upload to the temp MEDIA_DIR, never a real bucket
 os.environ["PASSWORD_ITERATIONS"] = "1000"
 os.environ["DEBUG"] = "1"
 

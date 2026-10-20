@@ -41,7 +41,7 @@ def test_task_lifecycle(leader, field, db):
     assert field.get(f"/api/v1/m/tasks/{task.id}").status_code == 200
     field.post_json(f"/api/v1/m/tasks/{task.id}/start")
     field.post_form(f"/api/v1/m/tasks/{task.id}/update", {"note": "4 of 9 done"},
-                    files={"photo": ("p.jpg", io.BytesIO(b"\xff\xd8fakejpeg"), "image/jpeg")})
+                    files={"photo": ("p.jpg", io.BytesIO(b"\xff\xd8\xfffakejpeg"), "image/jpeg")})
     db.expire_all()
     assert task.status == TaskStatus.progress
     photo = next(e.attachment for e in task.events if e.attachment)

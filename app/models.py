@@ -6,7 +6,7 @@ Booth number is unique within a constituency and is the identifier used everywhe
 import enum
 from datetime import date, datetime
 
-from sqlalchemy import (Boolean, Column, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Table,
+from sqlalchemy import (Boolean, Column, Date, DateTime, Enum, Float, ForeignKey, Index, Integer, String, Table,
                         Text, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -310,6 +310,30 @@ class DailyUpdate(Base):
 
     booth: Mapped[Booth] = relationship()
     user: Mapped[User] = relationship()
+
+
+class Upload(Base):
+    """A photo/voice object moving pending → confirmed → attached (see AWS.md).
+
+    `name` is the stored filename and is also what TaskEvent.attachment / Issue.attachment / Issue.voice hold.
+    """
+    __tablename__ = "uploads"
+    __table_args__ = (Index("ix_uploads_user_created", "uploaded_by_id", "created_at"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    purpose: Mapped[str] = mapped_column(String(20))  # task_photo, issue_photo, issue_voice
+    content_type: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)  # pending, confirming, confirmed, attached, expired
+    uploaded_by_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    booth_id: Mapped[int | None] = mapped_column(ForeignKey("booths.id", ondelete="SET NULL"))
+    task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id", ondelete="SET NULL"))
+    task_event_id: Mapped[int | None] = mapped_column(ForeignKey("task_events.id", ondelete="SET NULL"))
+    issue_id: Mapped[int | None] = mapped_column(ForeignKey("issues.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    attached_at: Mapped[datetime | None] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 class AuditLog(Base):

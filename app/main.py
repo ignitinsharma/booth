@@ -4,7 +4,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from .config import settings
-from .routers import api, media
+from .routers import api, media, uploads
 from .security import NotAuthenticated, csrf_protect
 
 
@@ -21,7 +21,7 @@ def create_app() -> FastAPI:
     app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_cookie="boothops",
                        max_age=60 * 60 * 24 * 30, same_site="lax", https_only=not settings.debug)
 
-    for module in (media, api):
+    for module in (media, uploads, api):
         app.include_router(module.router)
 
     @app.get("/healthz", include_in_schema=False)

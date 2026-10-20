@@ -8,14 +8,16 @@ import argparse
 import getpass
 import random
 import sys
+import time
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 
-from .config import BASE_DIR
+from .config import BASE_DIR, settings
 from .db import SessionLocal
 from .models import (Assignment, AuditLog, Booth, Constituency, DailyUpdate, Issue, IssueKind, IssueStatus,
-                     Organisation, Priority, Role, Task, TaskEvent, TaskStatus, User)
+                     Organisation, Priority, Role, Task, TaskEvent, TaskStatus, Upload, User)
 from .services.auth import normalise_phone
+from .timeutil import timedelta, utcnow
 from .security import hash_password
 from .services import messaging
 from .timeutil import local_today, timedelta, utcnow
@@ -143,6 +145,76 @@ def seed_demo() -> None:
     print("  Field        9800000000  (Harpreet Singh — Booths 14 & 15)")
 
 
+def check_s3() -> None:
+    """Prove the bucket credentials and permissions with a tiny round trip."""
+    from botocore.exceptions import ClientError
+
+    from .services import uploads
+
+    if not settings.s3_enabled:
+        print("S3 is not configured: set S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY.")
+        return
+    client, name = uploads.s3_client(), uploads.new_name(".png")
+    probe = uploads.key(name, "pending")
+    try:
+        client.head_bucket(Bucket=settings.s3_bucket)
+        print(f"bucket       {settings.s3_bucket} ({settings.s3_region}) ok")
+        client.put_object(Bucket=settings.s3_bucket, Key=probe, Body=b"\x89PNG\r\n\x1a\nprobe",
+                          ContentType="image/png")
+        print("put          ok")
+        size = client.head_object(Bucket=settings.s3_bucket, Key=probe)["ContentLength"]
+        print(f"head         ok ({size} bytes)")
+        client.delete_object(Bucket=settings.s3_bucket, Key=probe)
+        print("delete       ok")
+    except ClientError as err:
+        raise SystemExit(f"S3 check failed: {err.response.get('Error', {}).get('Code', err)}")
+
+
+def cleanup_uploads() -> None:
+    """Reset abandoned tickets, expire stale ones and delete unreferenced media (AWS.md §8.5)."""
+    from .services import uploads
+
+    db = SessionLocal()
+    try:
+        stale = db.execute(update(Upload).where(
+            Upload.status == "confirming", Upload.created_at < utcnow() - timedelta(minutes=15)
+        ).values(status="pending"))
+        expired = db.execute(update(Upload).where(
+            Upload.status.in_(("pending", "confirming")), Upload.expires_at < utcnow()
+        ).values(status="expired"))
+        db.commit()
+        print(f"tickets       {stale.rowcount} back to pending, {expired.rowcount} expired")
+
+        # ponytail: every referenced name in memory; fine for campaign-scale media, switch to
+        # a per-candidate query if this ever grows past a few hundred thousand rows.
+        referenced = set()
+        for column in (TaskEvent.attachment, Issue.attachment, Issue.voice):
+            referenced |= set(db.scalars(select(column).where(column.is_not(None))))
+        cutoff = time.time() - uploads.OBJECT_TTL_DAYS * 86400
+        removed = 0
+        if settings.s3_enabled:
+            paginator = uploads.s3_client().get_paginator("list_objects_v2")
+            for page in paginator.paginate(Bucket=settings.s3_bucket, Prefix=settings.s3_prefix + "media/"):
+                for obj in page.get("Contents", []):
+                    name = obj["Key"].rsplit("/", 1)[-1]
+                    if obj["LastModified"].timestamp() < cutoff and name not in referenced \
+                            and uploads.NAME_RE.match(name):
+                        uploads.s3_client().delete_object(Bucket=settings.s3_bucket, Key=obj["Key"])
+                        removed += 1
+        if settings.media_dir.is_dir():
+            for path in settings.media_dir.iterdir():
+                if path.is_file() and path.stat().st_mtime < cutoff and path.name not in referenced:
+                    path.unlink()
+                    removed += 1
+        old = db.execute(delete(Upload).where(
+            Upload.status == "expired", Upload.expires_at < utcnow() - timedelta(days=30)))
+        db.commit()
+        print(f"files         {removed} unreferenced removed")
+        print(f"rows          {old.rowcount} expired rows deleted")
+    finally:
+        db.close()
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -151,6 +223,8 @@ def main(argv: list[str] | None = None) -> None:
     ca.add_argument("--name")
     ca.add_argument("--phone")
     sub.add_parser("seed-demo")
+    sub.add_parser("check-s3")
+    sub.add_parser("cleanup-uploads")
     args = parser.parse_args(argv)
     if args.cmd == "init-db":
         init_db()
@@ -158,6 +232,10 @@ def main(argv: list[str] | None = None) -> None:
         create_admin(args.name, args.phone)
     elif args.cmd == "seed-demo":
         seed_demo()
+    elif args.cmd == "check-s3":
+        check_s3()
+    elif args.cmd == "cleanup-uploads":
+        cleanup_uploads()
 
 
 if __name__ == "__main__":

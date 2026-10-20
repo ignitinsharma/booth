@@ -1539,12 +1539,20 @@ def field_task_start(task_id: int, user: User = Depends(field_required), db: Ses
 
 @router.post("/m/tasks/{task_id}/update", status_code=204)
 async def field_task_update(task_id: int, note: str = Form(""), photo: UploadFile | None = File(None),
-                            user: User = Depends(field_required), db: Session = Depends(get_db)):
+                            upload_id: int | None = Form(None), user: User = Depends(field_required),
+                            db: Session = Depends(get_db)):
     task = field_service.my_task(db, user, task_id)
-    if not note.strip() and (photo is None or not photo.filename):
+    if upload_id is not None and photo is not None and photo.filename:
+        raise HTTPException(400, "Send one photo, not both a file and an upload id")
+    claimed = uploads.claim(db, user, upload_id, "task_photo", task=task) if upload_id is not None else None
+    name = claimed.name if claimed else await uploads.save(photo, "image")
+    if not note.strip() and not name:
         raise HTTPException(400, "Add a note or a photo")
-    if not field_service.send_update(db, user, task, note, await uploads.save(photo, "image")):
+    if not field_service.send_update(db, user, task, note, name):
         raise HTTPException(400, "Add a note or a photo")  # e.g. an empty photo file
+    if claimed:
+        db.flush()
+        uploads.mark_attached(db, claimed, task_event_id=task.events[-1].id)
     db.commit()
     return Response(status_code=204)
 
@@ -1572,20 +1580,40 @@ def field_report_options(request: Request, task: int | None = None, user: User =
 async def field_report(booth_id: int = Form(...), kind: str = Form("problem"), text: str = Form(""),
                        priority: str = Form("normal"), task_id: int | None = Form(None), latitude: str = Form(""),
                        longitude: str = Form(""), photo: UploadFile | None = File(None),
-                       voice: UploadFile | None = File(None), user: User = Depends(field_required),
+                       voice: UploadFile | None = File(None), photo_upload_id: int | None = Form(None),
+                       voice_upload_id: int | None = Form(None), user: User = Depends(field_required),
                        db: Session = Depends(get_db)):
     field_service.own_booth(user, booth_id)  # before any file is saved
     if task_id:
         field_service.my_task(db, user, task_id)
-    if not text.strip() and not (photo and photo.filename) and not (voice and voice.filename):
+    if (photo is not None and photo.filename and photo_upload_id is not None) or \
+            (voice is not None and voice.filename and voice_upload_id is not None):
+        raise HTTPException(400, "Send one file per attachment, not both a file and an upload id")
+    claimed = []
+    photo_name = None
+    if photo_upload_id is not None:
+        row = uploads.claim(db, user, photo_upload_id, "issue_photo", booth_id=booth_id)
+        claimed.append(row)
+        photo_name = row.name
+    else:
+        photo_name = await uploads.save(photo, "image")
+    voice_name = None
+    if voice_upload_id is not None:
+        row = uploads.claim(db, user, voice_upload_id, "issue_voice", booth_id=booth_id)
+        claimed.append(row)
+        voice_name = row.name
+    else:
+        voice_name = await uploads.save(voice, "audio")
+    if not text.strip() and not photo_name and not voice_name:
         raise HTTPException(400, "Tell us what happened — type, add a photo or record a voice note")
     try:
         issue = field_service.report_issue(
             db, user, booth_id=booth_id, kind=kind, text=text, priority=priority, task_id=task_id,
-            latitude=latitude, longitude=longitude, photo=await uploads.save(photo, "image"),
-            voice=await uploads.save(voice, "audio"))
+            latitude=latitude, longitude=longitude, photo=photo_name, voice=voice_name)
     except field_service.ReportError as e:
         raise HTTPException(400, str(e))
+    for row in claimed:
+        uploads.mark_attached(db, row, issue_id=issue.id)
     db.commit()
     return CreatedOut(id=issue.id)
 

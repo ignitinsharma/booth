@@ -30,6 +30,14 @@ def _resolve_sqlite(url: str) -> str:
     return url
 
 
+def _normalize_prefix(raw: str) -> str:
+    """One clean prefix with a trailing slash: 'uploads/' → 'uploads/'."""
+    parts = raw.strip().strip("/").split("/")
+    if not parts or not parts[0] or any(p in ("", ".", "..") for p in parts):
+        raise RuntimeError("S3_PREFIX must be a plain prefix such as 'uploads/'")
+    return "/".join(parts) + "/"
+
+
 class Settings:
     def __init__(self) -> None:
         env = os.environ.get
@@ -40,6 +48,19 @@ class Settings:
         media = Path(env("MEDIA_DIR", "./media"))
         self.media_dir = media if media.is_absolute() else (BASE_DIR / media).resolve()
         self.max_upload_mb = int(env("MAX_UPLOAD_MB", "10"))
+        self.s3_bucket = env("S3_BUCKET", "")
+        self.s3_region = env("S3_REGION", env("AWS_REGION", "ap-south-1"))
+        self.s3_access_key_id = env("S3_ACCESS_KEY_ID", env("AWS_ACCESS_KEY_ID", ""))
+        self.s3_secret_access_key = env("S3_SECRET_ACCESS_KEY", env("AWS_SECRET_ACCESS_KEY", ""))
+        self.s3_prefix = _normalize_prefix(env("S3_PREFIX", "uploads/"))
+        self.upload_mode = env("UPLOAD_MODE", "auto").strip().lower()
+        if self.upload_mode not in ("auto", "direct", "server"):
+            raise RuntimeError("UPLOAD_MODE must be auto, direct or server")
+        self.s3_put_expiry_seconds = int(env("S3_PUT_EXPIRY_SECONDS", "900"))
+        self.s3_get_expiry_seconds = int(env("S3_GET_EXPIRY_SECONDS", "300"))
+        self.upload_daily_count = int(env("UPLOAD_DAILY_COUNT", "100"))
+        self.upload_daily_mb = int(env("UPLOAD_DAILY_MB", "500"))
+        self.upload_max_pending_per_hour = int(env("UPLOAD_MAX_PENDING_PER_HOUR", "20"))
         self.password_iterations = int(env("PASSWORD_ITERATIONS", "390000"))
         # Booth health score weights (must sum to 1.0) — configurable per campaign
         self.score_weights = {
@@ -53,6 +74,10 @@ class Settings:
     def validate(self) -> None:
         if not self.debug and self.secret_key == DEFAULT_SECRET:
             raise RuntimeError("SECRET_KEY must be set when DEBUG=0")
+
+    @property
+    def s3_enabled(self) -> bool:
+        return bool(self.s3_bucket and self.s3_access_key_id and self.s3_secret_access_key)
 
 
 settings = Settings()
