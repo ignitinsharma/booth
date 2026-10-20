@@ -12,7 +12,16 @@ export function BottomNav({ items, moreItems }: Props) {
   return (
     <TabBar label="Main">
       {items.map((item) => (
-        <TabBarItem key={item.href} href={item.href} label={item.label} icon={item.icon} active={item.active} count={item.count} />
+        <TabBarItem
+          key={item.href}
+          href={item.onSelect ? undefined : item.href}
+          onClick={item.onSelect ? (e) => item.onSelect!(e.currentTarget) : undefined}
+          aria-haspopup={item.onSelect ? "dialog" : undefined}
+          label={item.label}
+          icon={item.icon}
+          active={item.active}
+          count={item.count}
+        />
       ))}
       {moreItems.length > 0 && (
         <Sheet>

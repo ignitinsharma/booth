@@ -18,6 +18,8 @@ export type NavItem = {
   exact?: boolean;
   /** Also counts as active on these extra paths (e.g. Me stays lit on /password). */
   also?: string[];
+  /** Opens a panel instead of navigating; receives the clicked element so the panel can anchor to it. */
+  onSelect?: (el: HTMLElement) => void;
   /** Shows in the phone bottom bar; the rest go behind "More". */
   bottom?: boolean;
 };

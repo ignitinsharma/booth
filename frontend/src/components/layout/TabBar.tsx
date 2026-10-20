@@ -21,7 +21,7 @@ type ItemProps = {
   active: boolean;
   count?: number;
   /** A button instead of a link (e.g. "More"). */
-  onClick?: () => void;
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
 } & Omit<React.ComponentProps<"button">, "onClick">;
 
 /** One tab: icon over a short label; the active tab is blue with a 2px top bar. */
