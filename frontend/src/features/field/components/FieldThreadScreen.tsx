@@ -15,9 +15,9 @@ export function FieldThreadScreen() {
   if (t.notFound) {
     return (
       <div className="flex flex-col gap-4">
-        <Link href="/user/messages" className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
-          <ArrowLeft size={16} strokeWidth={1.75} /> Messages
-        </Link>
+        <button type="button" onClick={t.back} className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
+          <ArrowLeft size={16} strokeWidth={1.75} /> Back
+        </button>
         <EmptyState icon={SearchX} title="Conversation not found" message="It may belong to a booth you no longer cover." />
       </div>
     );

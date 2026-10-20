@@ -118,7 +118,7 @@ For field workers. Only their own booths, tasks and messages appear.
 | `/user/report` | Report issue | Report a problem: text, photo, voice note and GPS location. |
 | `/user/booths` | My booths | The booths you are assigned to. |
 | `/user/daily` | Daily update | Log today's visit: summary, households visited, whether there was a problem. |
-| `/user/messages` | Messages | Your threads (booth and direct), with unread counts. |
+| — | Messages | A popover from the sidebar item, the top-bar icon or the phone tab: every thread (booth and direct), unread first. No page of its own. |
 | `/user/messages/{id}` | Thread | Read and reply to one conversation. |
 | `/user/me` | Me | Your profile: name, role, assigned booths, recent activity. |
 | `/user/offline` | Offline | Shown when the network is down; text forms queue and send when you reconnect. |

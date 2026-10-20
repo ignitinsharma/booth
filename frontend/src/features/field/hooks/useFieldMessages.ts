@@ -32,5 +32,5 @@ export function useFieldThread() {
   useEffect(() => {
     if (!waitingHere) dropQueued();
   }, [waitingHere, dropQueued]);
-  return { ...c, notFound: !Number.isInteger(id) || c.notFound, back: () => router.push("/user/messages") };
+  return { ...c, notFound: !Number.isInteger(id) || c.notFound, back: () => router.back() };
 }
