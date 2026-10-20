@@ -10,7 +10,7 @@ export function TaskDetailDialog() {
   const d = useTaskDetail();
   return (
     <Dialog open onOpenChange={(open) => !open && router.back()}>
-      <DialogContent size="xl">
+      <DialogContent size="xl" className="pt-12">
         <DialogTitle className="sr-only">Task detail</DialogTitle>
         <DialogDescription className="sr-only">Details, history and actions for this task</DialogDescription>
         <TaskDetailContent d={d} />

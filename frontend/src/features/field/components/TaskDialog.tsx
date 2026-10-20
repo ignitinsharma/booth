@@ -11,7 +11,7 @@ export function TaskDialog() {
   return (
     // closing = going back to the page underneath
     <Dialog open onOpenChange={(open) => !open && router.back()}>
-      <DialogContent size="xl">
+      <DialogContent size="xl" className="pt-12">
         <DialogTitle className="sr-only">Task detail</DialogTitle>
         <DialogDescription className="sr-only">Details and actions for this task</DialogDescription>
         <FieldTaskContent f={f} />
