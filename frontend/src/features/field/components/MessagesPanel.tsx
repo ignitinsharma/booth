@@ -8,21 +8,30 @@ type Props = {
   /** The nav item that was clicked; the panel opens beside it. */
   anchor: HTMLElement | null;
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onOpenChange: (open: boolean, details?: { event: Event }) => void;
   /** Unread messages, from the same badge the nav shows. */
   unread: number;
 };
 
+/** A sidebar item opens to its right, the top-bar icon below, the phone tab above. */
+function placement(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  if (r.bottom > window.innerHeight * 0.7) return { side: "top" as const, align: "center" as const };
+  if (r.left < window.innerWidth * 0.3) return { side: "right" as const, align: "start" as const };
+  return { side: "bottom" as const, align: "end" as const };
+}
+
 /** Conversations in a popover: the field app has no inbox page, so this is the whole list. */
 export function MessagesPanel({ anchor, open, onOpenChange, unread }: Props) {
   const router = useRouter();
+  const place = anchor ? placement(anchor) : { side: "bottom" as const, align: "end" as const };
   const openThread = (id: number) => {
     onOpenChange(false);
     router.push(`/user/messages/${id}`);
   };
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverContent anchor={anchor} className="w-[min(20rem,calc(100vw-1rem))] p-0">
+      <PopoverContent anchor={anchor} side={place.side} align={place.align} className="w-[min(20rem,calc(100vw-1rem))] p-0">
         <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
           <PopoverTitle className="text-sm font-semibold text-text">Messages</PopoverTitle>
           {unread > 0 && (

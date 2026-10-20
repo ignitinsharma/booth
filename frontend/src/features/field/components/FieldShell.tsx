@@ -14,7 +14,9 @@ import { MessagesPanel } from "./MessagesPanel";
 /** The field app frame (DESIGN.md §7): labeled sidebar on desktop, four tabs + "More" on phones. */
 export function FieldShell({ children }: { children: React.ReactNode }) {
   const [messagesAnchor, setMessagesAnchor] = useState<HTMLElement | null>(null);
-  const s = useFieldShell(setMessagesAnchor);
+  // clicking the open trigger again closes the panel; every other click just re-anchors it
+  const onMessages = (el: HTMLElement) => setMessagesAnchor((current) => (current === el ? null : el));
+  const s = useFieldShell(onMessages);
   const [navOpen, setNavOpen] = useState(false);
   const closeNav = () => setNavOpen(false);
   useServiceWorker();
@@ -57,7 +59,17 @@ export function FieldShell({ children }: { children: React.ReactNode }) {
             makes Next drop the segment from prerendering (instant-navigation validation). */}
         {children}
       </AppShell>
-      <MessagesPanel anchor={messagesAnchor} open={!!messagesAnchor} onOpenChange={(open) => !open && setMessagesAnchor(null)} unread={s.unreadCount} />
+      <MessagesPanel
+        anchor={messagesAnchor}
+        open={!!messagesAnchor}
+        onOpenChange={(open, details) => {
+          if (open) return;
+          // base-ui closes on any outside press; a press on a trigger is handled by its own click (toggle)
+          if ((details?.event.target as Element | null)?.closest?.('[aria-haspopup="dialog"]')) return;
+          setMessagesAnchor(null);
+        }}
+        unread={s.unreadCount}
+      />
     </>
   );
 }
