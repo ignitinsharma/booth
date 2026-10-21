@@ -60,6 +60,10 @@ export function LoginScreen({ variant }: Props) {
               aria-describedby={form.error ? "login-error" : undefined}
               required
             />
+            <Link href={isAdmin ? "/forgot-password?from=admin" : "/forgot-password?from=staff"}
+              className="self-end text-sm text-primary hover:underline">
+              Forgot password?
+            </Link>
           </div>
 
           <p id="login-error" role="alert" aria-live="polite" className="min-h-5 text-sm text-danger">

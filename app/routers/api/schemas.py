@@ -458,6 +458,12 @@ class PasswordIn(BaseModel):
     confirm: str
 
 
+class ResetPasswordIn(BaseModel):
+    phone: str
+    new: str
+    confirm: str
+
+
 class LoginIn(BaseModel):
     password: str
     identifier: str | None = None  # email or phone

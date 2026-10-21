@@ -108,3 +108,27 @@ def change_password(request: Request, db: Session, user: User, current: str, new
     db.commit()
     login_user(request, user)  # refresh session fingerprint
     return ""
+
+
+def reset_password(request: Request, db: Session, phone: str, new: str, confirm: str) -> tuple[str, int]:
+    """Reset an active account by phone. Return a safe error and status, or ('', 200)."""
+    phone = normalise_phone(phone)
+    if len(phone) != 10:
+        return "Enter a 10-digit phone number.", 400
+    if len(new) < 8:
+        return "New password must be at least 8 characters.", 400
+    if new != confirm:
+        return "The two new passwords do not match.", 400
+
+    # Count every valid attempt, including unknown numbers and successful resets.
+    key = f"reset:{request.client.host if request.client else '-'}:{phone}"
+    if login_blocked(key):
+        return "Too many attempts. Try again in 15 minutes.", 429
+    record_failed_login(key)
+
+    user = db.scalar(select(User).where(User.phone == phone, User.is_active.is_(True)))
+    if user:
+        user.password_hash = hash_password(new)
+        audit.log(db, user, "Reset password with recovery phone", kind=AUDIT_ADMIN)
+        db.commit()
+    return "", 200
