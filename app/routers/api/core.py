@@ -43,7 +43,7 @@ def csrf(request: Request):
 
 @router.post("/auth/login", response_model=MeOut)
 def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
-    user, error, status = attempt_login(request, db, body.phone, body.password)
+    user, error, status = attempt_login(request, db, body.identifier or body.phone or "", body.password)
     if not user:
         raise HTTPException(status, error)
     return _me(user)

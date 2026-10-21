@@ -5,7 +5,7 @@ export const meKey = ["me"] as const;
 
 export const authApi = {
   me: () => api.get<Me>("/me"),
-  login: (phone: string, password: string) => api.post<Me>("/auth/login", { phone, password }),
+  login: (identifier: string, password: string) => api.post<Me>("/auth/login", { identifier, password }),
   signup: (body: { name: string; email: string; password: string; constituency: string }) =>
     api.post<Me>("/auth/signup", body),
   logout: () => api.post<void>("/auth/logout"),

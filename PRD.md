@@ -29,8 +29,10 @@ is being covered, combining recent activity, tasks, issues and daily updates.
 | **Leader** | Constituency in-charge | The booths in the constituencies an admin gives them, and the field people working there |
 | **Field** | Volunteer / field worker | Only the booths they are personally assigned to, on a phone |
 
-An admin is a leader with extra powers; a leader is a field person who can also plan. Everyone logs in with
-a **phone number and password**. Admins and leaders hand out temporary passwords to new field people.
+An admin is a leader with extra powers; a leader is a field person who can also plan. Admins sign in at
+`/admin/login` with an **email and password** (the email is matched case-insensitively). Staff — leaders and
+field workers, plus legacy admin accounts — sign in at `/login` with a **phone number and password**. Admins
+and leaders hand out temporary passwords to new field people.
 
 All "who can see what" rules pass through one place in the code, so the documentation and the live app
 cannot drift apart.
@@ -61,7 +63,8 @@ Fourteen things are stored. In order of how they fit together:
 - **Constituency** — an election area. Holds booths.
 - **Booth** — one polling booth. Has a number (unique within its constituency), a village, a polling
   location and an elector count. Booth number is the identifier used everywhere.
-- **User** — a person: admin, leader or field. Has a phone (login), a password, and an active flag.
+- **User** — a person: admin, leader or field. Has an email (admin login), an optional phone (staff login), a
+  password, and an active flag. One email owns one account.
 
 **Links**
 - **Assignment** — joins a person to a booth. One person can cover many booths; one booth can have many
@@ -112,7 +115,9 @@ thing as a full page.
 
 | Route | Page | What it shows |
 |---|---|---|
-| `/login` | Login | Phone number + password. Throttled after repeated failures. |
+| `/login` | Staff login | Phone number + password for leaders and field workers. Throttled after repeated failures. |
+| `/admin/login` | Admin login | Email + password, matched case-insensitively. Lands on the dashboard. |
+| `/admin/signup` | Admin signup | Name, email, password and constituency; creates the workspace and its first admin. |
 | `/account/password` | Change password (staff) | Change your own password. |
 | `/user/password` | Change password (field) | Same, on the phone. |
 
@@ -247,7 +252,7 @@ Bands: **75+ Good**, **50–74 Attention**, **below 50 Critical**. The weights a
 
 - **Audit log page** — dropped from the UI on purpose. The data is still recorded and used by the
   dashboard's activity feed and the field app's profile page.
-- **SMS / WhatsApp OTP login** — login is phone + password today.
+- **SMS / WhatsApp OTP login** — admins use email + password and staff use phone + password today.
 - **Push notifications** — none.
 - **Offline photos and voice notes** — only text forms queue offline.
 - **Punjabi / Hindi interface text** — English only.

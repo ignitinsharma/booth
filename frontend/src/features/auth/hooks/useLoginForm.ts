@@ -8,7 +8,8 @@ import { clearOfflineData } from "@/lib/offline-cache";
 
 /** Only same-site paths, so ?next= can't send people to another website. */
 function safeNext(next: string | null) {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : null;
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login")
+    && !next.startsWith("/admin/login") ? next : null;
 }
 
 /** Where to go after signing in: ?next= if given, else the field app for field people and the dashboard for staff. */
@@ -18,7 +19,7 @@ export function useLoginForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const next = safeNext(useSearchParams().get("next"));
-  const [phone, setPhone] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
 
   // already signed in: go straight on
@@ -28,7 +29,7 @@ export function useLoginForm() {
   }, [me, next, router]);
 
   const login = useMutation({
-    mutationFn: () => authApi.login(phone, password),
+    mutationFn: () => authApi.login(identifier, password),
     onSuccess: (user) => {
       clearOfflineData(); // a different person may be signing in on this phone
       queryClient.setQueryData(meKey, user); // the shell renders without another request
@@ -37,9 +38,9 @@ export function useLoginForm() {
   });
 
   return {
-    phone,
+    identifier,
     password,
-    setPhone,
+    setIdentifier,
     setPassword,
     submit: (event: React.FormEvent) => {
       event.preventDefault();

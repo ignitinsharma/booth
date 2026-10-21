@@ -1,7 +1,8 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { authApi } from "../api";
+import { authApi, meKey } from "../api";
+import type { Me } from "../types";
 import { clearOfflineData } from "@/lib/offline-cache";
 
 export function useLogout() {
@@ -10,9 +11,10 @@ export function useLogout() {
   const { mutate } = useMutation({
     mutationFn: authApi.logout,
     onSuccess: () => {
+      const me = queryClient.getQueryData<Me>(meKey);
       queryClient.clear(); // drop the previous user's data
       clearOfflineData();
-      router.replace("/login");
+      router.replace(me?.role === "admin" ? "/admin/login" : "/login");
     },
   });
   return () => mutate();

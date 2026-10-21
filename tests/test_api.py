@@ -35,7 +35,7 @@ def test_login_requires_csrf():
 def test_wrong_password_and_inactive_user(db):
     c = json_client()
     r = api_login(c, LEADER, "nope")
-    assert r.status_code == 400 and r.json()["detail"] == "Phone number or password is wrong."
+    assert r.status_code == 400 and r.json()["detail"] == "Email/phone or password is wrong."
 
     user = db.scalar(select(User).where(User.phone == FIELD2))
     user.is_active = False

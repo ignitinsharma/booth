@@ -21,16 +21,22 @@ def normalise_email(email: str) -> str:
     return email.strip().lower()
 
 
-def attempt_login(request: Request, db: Session, phone: str, password: str) -> tuple[User | None, str, int]:
-    """Check credentials (with throttling) and start the session. Returns (user, "", 200) or (None, error, status)."""
-    phone = normalise_phone(phone)
-    key = f"{request.client.host if request.client else '-'}:{phone}"
+def attempt_login(request: Request, db: Session, identifier: str, password: str) -> tuple[User | None, str, int]:
+    """Check credentials (with throttling) and start the session. Returns (user, "", 200) or (None, error, status).
+
+    `identifier` is an email or a phone number: email is tried first, then the phone fallback.
+    """
+    identifier = (identifier or "").strip()
+    email, phone = normalise_email(identifier), normalise_phone(identifier)
+    key = f"{request.client.host if request.client else '-'}:{email if '@' in email else phone}"
     if login_blocked(key):
         return None, "Too many attempts. Try again in 15 minutes.", 429
-    user = db.scalar(select(User).where(User.phone == phone))
+    user = db.scalar(select(User).where(User.email == email)) if "@" in email else None
+    if not user and phone:
+        user = db.scalar(select(User).where(User.phone == phone))
     if not user or not user.is_active or not verify_password(password, user.password_hash):
         record_failed_login(key)
-        return None, "Phone number or password is wrong.", 400
+        return None, "Email/phone or password is wrong.", 400
     clear_failed_logins(key)
     login_user(request, user)
     return user, "", 200
