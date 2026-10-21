@@ -61,6 +61,8 @@ export function ImportCard({ kind, title, constituencyLabel, sample, note, const
                   onChange={(e) => i.setFile(e.target.files?.[0] ?? null)}
                 />
               </div>
+              <p className="text-xs text-text-subtle">Supported file types: .csv and .xlsx</p>
+              {i.fileError && <p role="alert" className="text-sm text-danger">{i.fileError}</p>}
             </div>
 
             {kind === "booths" && (

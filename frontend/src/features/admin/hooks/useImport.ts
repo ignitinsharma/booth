@@ -32,6 +32,7 @@ export function useImport(kind: ImportKind, constituencies: { id: number; name: 
   const copy = useCopyText();
   const [constituencyId, setConstituencyId] = useState<number | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState("");
   const [update, setUpdate] = useState<"no" | "yes">("no");
   const chosen = constituencyId ?? constituencies[0]?.id ?? null;
 
@@ -51,9 +52,12 @@ export function useImport(kind: ImportKind, constituencies: { id: number; name: 
     constituency: chosen === null ? null : String(chosen),
     setConstituency: (v: string | null) => v && setConstituencyId(Number(v)),
     fileName: file?.name ?? "",
+    fileError,
     setFile: (f: File | null) => {
       run.reset();
-      setFile(f);
+      const supported = !f || /\.(csv|xlsx)$/i.test(f.name);
+      setFileError(supported ? "" : "Unsupported file type. Choose a .csv or .xlsx file.");
+      setFile(supported ? f : null);
     },
     update,
     setUpdate,

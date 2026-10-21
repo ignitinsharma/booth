@@ -114,10 +114,21 @@ async def read_table(upload: UploadFile) -> list[dict[str, str]]:
     raw = await upload.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise CsvError("File is larger than 5 MB")
+    name = (upload.filename or "").lower()
     try:
-        return _table(_read_xlsx(raw) if raw.startswith(b"PK\x03\x04") else _read_csv(raw))
+        if raw.startswith(b"PK\x03\x04"):
+            rows = _read_xlsx(raw)
+        elif name.endswith(".csv"):
+            rows = _read_csv(raw)
+        elif name.endswith(".xls"):
+            raise CsvError("Old .xls files are not supported. Save the sheet as .xlsx or .csv and upload again.")
+        elif name.endswith(".xlsx"):
+            raise CsvError("That .xlsx file is damaged or empty. Re-save it and try again.")
+        else:
+            raise CsvError("Unsupported file type. Upload a .csv or .xlsx file.")
     except (UnicodeDecodeError, csv.Error) as e:
         raise CsvError("Could not read the file. Upload a .csv or .xlsx file.") from e
+    return _table(rows)
 
 
 def _result(filename: str | None, rows: list, errors: list) -> dict:

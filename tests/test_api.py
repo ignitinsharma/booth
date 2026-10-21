@@ -735,6 +735,11 @@ def test_admin_import_xlsx_and_header_aliases(admin, db):
         [(1, "No booth number column. ")]
     assert len(db.scalars(select(Booth).where(Booth.constituency_id == const.id)).all()) == count
 
+    assert upload(b"%PDF-1.4", "booths.pdf", "application/pdf").json()["detail"] == \
+        "Unsupported file type. Upload a .csv or .xlsx file."
+    assert upload(b"\xd0\xcf\x11\xe0", "booths.xls", "application/vnd.ms-excel").json()["detail"].startswith(
+        "Old .xls files are not supported")
+
     booth_ids = [b.id for b in db.scalars(select(Booth).where(Booth.constituency_id == const.id))]
     for a in db.scalars(select(Assignment).where(Assignment.booth_id.in_(booth_ids))):
         db.delete(a)
