@@ -39,14 +39,14 @@ export function ImportBody() {
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <ImportCard
         kind="booths"
-        title="Booths CSV"
+        title="Booths file"
         constituencyLabel="Constituency"
         sample={["booth_number,village,polling_location,electors", "14,Rampura,Govt Primary School,1240"]}
         constituencies={p.constituencies}
       />
       <ImportCard
         kind="people"
-        title="People CSV"
+        title="People file"
         constituencyLabel="Constituency (for booth numbers)"
         sample={["name,phone,booth_numbers", 'Harpreet Singh,9814000001,"14,15"']}
         note="A comma-separated booth list in one column creates every assignment at once. Existing phone numbers get the booths added."

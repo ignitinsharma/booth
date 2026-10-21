@@ -1,6 +1,9 @@
-"""CSV import of booths and field people; all or nothing with per-line errors."""
+"""CSV/Excel import of booths and field people; all or nothing with per-line errors."""
 import csv
 import io
+import re
+import zipfile
+import xml.etree.ElementTree as ET
 
 from fastapi import UploadFile
 from sqlalchemy import select
@@ -21,39 +24,159 @@ def to_int(value, default: int | None = None) -> int | None:
         return default
 
 MAX_BYTES = 5 * 1024 * 1024
+MAX_UNPACKED = 20 * 1024 * 1024
+XLSX_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
 
 class CsvError(ValueError):
-    """The file can't be read at all (too large)."""
+    """The file can't be read at all (too large, corrupt or not a spreadsheet)."""
 
 
-async def read_csv(upload: UploadFile) -> list[dict[str, str]]:
-    """Rows as dicts with snake_case lower-case headers and trimmed values."""
-    raw = await upload.read(MAX_BYTES + 1)
-    if len(raw) > MAX_BYTES:
-        raise CsvError("CSV is larger than 5 MB")
+def _header(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", (value or "").lower()).strip("_")
+
+
+def _table(rows: list[list[str]]) -> list[dict[str, str]]:
+    """First row is the header; blank and duplicate header names are dropped."""
+    if not rows:
+        return []
+    names = [_header(v) for v in rows[0]]
+    return [{k: (row[i] or "").strip() for i, k in enumerate(names) if k and i < len(row)}
+            for row in rows[1:]]
+
+
+def _read_csv(raw: bytes) -> list[list[str]]:
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = raw.decode("cp1252")
-    reader = csv.DictReader(io.StringIO(text))
-    reader.fieldnames = [(f or "").strip().lower().replace(" ", "_") for f in (reader.fieldnames or [])]
-    return [{k: (v or "").strip() for k, v in row.items() if k} for row in reader]
+    return list(csv.reader(io.StringIO(text)))
+
+
+def _column(ref: str | None) -> int:
+    letters = re.match(r"[A-Z]+", ref or "")
+    index = 0
+    for ch in letters.group() if letters else "":
+        index = index * 26 + ord(ch) - 64
+    return index - 1
+
+
+def _xlsx_cell(cell: ET.Element, shared: list[str]) -> str:
+    kind = cell.get("t")
+    if kind == "inlineStr":
+        return "".join(t.text or "" for t in cell.iter(f"{XLSX_NS}t"))
+    value = cell.find(f"{XLSX_NS}v")
+    raw = value.text if value is not None and value.text else ""
+    if kind == "s":
+        try:
+            return shared[int(raw)]
+        except (ValueError, IndexError):
+            return ""
+    if kind in ("str", "e"):
+        return raw
+    try:
+        number = float(raw)
+    except ValueError:
+        return raw
+    return str(int(number)) if number.is_integer() else str(number)
+
+
+def _read_xlsx(raw: bytes) -> list[list[str]]:
+    """A plain first-sheet reader: shared/inline strings, numbers and cached formula values.
+
+    ponytail: no styles, dates or multiple-sheet picking. Add openpyxl when a real workbook needs them.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as book:
+            if sum(i.file_size for i in book.infolist()) > MAX_UNPACKED:
+                raise CsvError("Spreadsheet is too large")
+            names = book.namelist()
+            sheet_name = next((n for n in names if n.startswith("xl/worksheets/") and n.endswith(".xml")), None)
+            if not sheet_name:
+                raise CsvError("The spreadsheet has no worksheet")
+            shared = []
+            if "xl/sharedStrings.xml" in names:
+                root = ET.fromstring(book.read("xl/sharedStrings.xml"))
+                shared = ["".join(t.text or "" for t in si.iter(f"{XLSX_NS}t"))
+                          for si in root.findall(f"{XLSX_NS}si")]
+            sheet = ET.fromstring(book.read(sheet_name))
+    except (zipfile.BadZipFile, ET.ParseError, RuntimeError) as e:
+        raise CsvError("Could not read the spreadsheet. Save it as .xlsx or .csv and try again.") from e
+    rows = []
+    for row in sheet.iter(f"{XLSX_NS}row"):
+        values = {_column(c.get("r")): _xlsx_cell(c, shared) for c in row.findall(f"{XLSX_NS}c")}
+        rows.append([values.get(i, "") for i in range(max(values) + 1)] if values else [])
+    return rows
+
+
+async def read_table(upload: UploadFile) -> list[dict[str, str]]:
+    """CSV or .xlsx rows as dicts with normalised headers and trimmed values."""
+    raw = await upload.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise CsvError("File is larger than 5 MB")
+    try:
+        return _table(_read_xlsx(raw) if raw.startswith(b"PK\x03\x04") else _read_csv(raw))
+    except (UnicodeDecodeError, csv.Error) as e:
+        raise CsvError("Could not read the file. Upload a .csv or .xlsx file.") from e
 
 
 def _result(filename: str | None, rows: list, errors: list) -> dict:
-    return {"kind": "", "file": filename or "file.csv", "read": len(rows), "errors": errors,
+    return {"kind": "", "file": filename or "file", "read": len(rows), "errors": errors,
             "created": 0, "updated": 0, "credentials": []}
+
+
+BOOTH_NUMBER_COLUMNS = ("booth_number", "booth", "number", "booth_no", "no", "sr_no", "serial_no")
+ELECTORS_COLUMNS = ("electors", "voters", "population", "total_population")
+
+
+def _pick(row: dict[str, str], keys: tuple[str, ...]) -> str | None:
+    for key in keys:
+        if key in row:
+            return row[key]
+    return None
+
+
+def _booth_number(row: dict[str, str]) -> int | None:
+    value = _pick(row, BOOTH_NUMBER_COLUMNS)
+    if value is None:
+        name = _pick(row, ("booth_name", "name")) or ""
+        match = re.match(r"\s*(\d+)", name)
+        value = match.group(1) if match else ""
+    return to_int(value)
+
+
+def _village(row: dict[str, str]) -> str:
+    value = _pick(row, ("village", "village_name"))
+    if value is None:
+        value = re.sub(r"^\s*\d+\s*[-–—.]\s*", "", _pick(row, ("booth_name", "name")) or "")
+    return value.strip()
+
+
+def _header_errors(rows: list[dict[str, str]]) -> list:
+    """One clear error beats one wrong error per data row."""
+    if not rows:
+        return []
+    keys = rows[0]
+    found = ", ".join(list(keys)[:8]) + ("…" if len(keys) > 8 else "")
+    if _pick(keys, BOOTH_NUMBER_COLUMNS) is None and _pick(keys, ("booth_name", "name")) is None:
+        return [(1, f"No booth number column. Add booth_number, No or Booth NAME. Columns found: {found}")]
+    if _pick(keys, ELECTORS_COLUMNS) is None:
+        return [(1, f"No electors column. Add electors or Population. Columns found: {found}")]
+    return []
 
 
 def import_booths(db: Session, user: User, const: Constituency, rows: list[dict[str, str]], filename: str | None,
                   update_existing: bool) -> dict:
     existing = {b.number: b for b in db.scalars(select(Booth).where(Booth.constituency_id == const.id))}
-    errors, seen, creates, updates = [], set(), [], []
+    errors = _header_errors(rows)
+    if errors:
+        return {**_result(filename, rows, errors), "kind": "booths"}
+    seen, creates, updates = set(), [], []
     for line, row in enumerate(rows, start=2):
-        number = to_int(row.get("booth_number") or row.get("booth") or row.get("number"))
-        village = row.get("village", "")
-        electors = to_int(row.get("electors") or "0")
+        number = _booth_number(row)
+        village = _village(row)
+        electors = _pick(row, ELECTORS_COLUMNS)
+        electors = 0 if electors == "" else to_int(electors)
         if number is None:
             errors.append((line, "booth_number is missing or not a number"))
             continue
