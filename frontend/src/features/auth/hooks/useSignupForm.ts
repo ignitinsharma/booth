@@ -47,7 +47,9 @@ export function useSignupForm() {
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) {
-        document.getElementById(/phone/i.test(error.message) ? "phone" : "email")?.focus();
+        const field = error.message === "An account with this phone number already exists." ? "phone"
+          : error.message === "An account with this email already exists." ? "email" : null;
+        if (field) document.getElementById(field)?.focus();
       }
     },
   });
@@ -59,13 +61,15 @@ export function useSignupForm() {
   };
 
   const conflict = signup.error instanceof ApiError && signup.error.status === 409 ? signup.error : null;
-  const conflictField: SignupField = conflict && /phone/i.test(conflict.message) ? "phone" : "email";
-  const formError = signup.error && !conflict ? "Something went wrong. Please try again." : "";
+  const conflictField: SignupField | null = conflict?.message === "An account with this phone number already exists." ? "phone"
+    : conflict?.message === "An account with this email already exists." ? "email" : null;
+  const formError = conflict && !conflictField ? conflict.message
+    : signup.error && !conflict ? "Something went wrong. Please try again." : "";
 
   return {
     values,
     setField,
-    errors: conflict ? { ...errors, [conflictField]: conflict.message } : errors,
+    errors: conflict && conflictField ? { ...errors, [conflictField]: conflict.message } : errors,
     formError,
     submit: (event: React.FormEvent) => {
       event.preventDefault();
