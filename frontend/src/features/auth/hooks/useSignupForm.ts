@@ -9,6 +9,7 @@ import { authApi, meKey } from "../api";
 const EMPTY = { name: "", email: "", password: "", confirm: "", constituency: "" };
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export type SignupField = keyof typeof EMPTY;
+const FOCUS_ORDER: SignupField[] = ["name", "email", "constituency", "password", "confirm"];
 
 function validate(values: typeof EMPTY) {
   const errors: Partial<Record<SignupField, string>> = {};
@@ -41,6 +42,9 @@ export function useSignupForm() {
       queryClient.setQueryData(meKey, user);
       router.replace("/dashboard");
     },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) document.getElementById("email")?.focus();
+    },
   });
 
   const setField = (field: SignupField, value: string) => {
@@ -61,7 +65,9 @@ export function useSignupForm() {
       event.preventDefault();
       const next = validate(values);
       setErrors(next);
-      if (Object.keys(next).length === 0) signup.mutate();
+      const firstInvalid = FOCUS_ORDER.find((field) => next[field]);
+      if (firstInvalid) document.getElementById(firstInvalid)?.focus();
+      else signup.mutate();
     },
     isSubmitting: signup.isPending || signup.isSuccess,
   };

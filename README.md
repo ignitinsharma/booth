@@ -20,13 +20,14 @@ createdb booth_db                    # if the database does not exist yet
 
 Open http://localhost:8000. Demo accounts (password `demo1234`):
 
-| Role | Phone | Sees |
+| Role | Sign in | Sees |
 |---|---|---|
-| Super admin | 9000000001 | everything + admin panel |
-| Leader | 9000000002 | all 24 booths in Ludhiana |
-| Field person | 9800000000 | Harpreet Singh, Booths 14 & 15 (open on a phone, or narrow your browser) |
+| Super admin | `admin@boothops.demo` at `/admin/login` (phone `9000000001` is the legacy fallback) | everything + admin panel |
+| Leader | `9000000002` at `/login` | all 24 booths in Ludhiana |
+| Field person | `9800000000` at `/login` | Harpreet Singh, Booths 14 & 15 (open on a phone, or narrow your browser) |
 
-For a real deployment, skip `seed-demo` and run `python -m app.cli create-admin` instead.
+For a real deployment, skip `seed-demo` and run `python -m app.cli create-admin --email <admin@example.com>` instead.
+The email is the admin-door sign-in; the phone stays available as the legacy fallback.
 
 ## Database settings
 
@@ -78,7 +79,7 @@ more is *Good*, 50–74 is *Attention*, and below 50 is *Critical*.
 
 ## Not built yet
 
-- SMS or WhatsApp OTP login. Today it's phone + password, and leaders hand out temporary passwords.
+- SMS or WhatsApp OTP login. Today admins use email + password and staff use phone + password; leaders hand out temporary passwords.
 - Push notifications.
 - Offline queuing for photos and voice notes. Text forms already queue.
 - Punjabi and Hindi interface text.
