@@ -109,7 +109,7 @@ async def _import_input(db: Session, constituency_id: int, file: UploadFile) -> 
     if not const:
         raise HTTPException(404, "Constituency not found")
     try:
-        return const, await import_service.read_csv(file)
+        return const, await import_service.read_table(file)
     except import_service.CsvError as e:
         raise HTTPException(400, str(e))
 

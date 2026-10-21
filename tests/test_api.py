@@ -666,7 +666,7 @@ def test_admin_import_api(admin, leader, db):
 
     assert upload("booths", head, cid=999999).status_code == 404
     big = upload("booths", "x" * (5 * 1024 * 1024 + 10))
-    assert big.status_code == 400 and big.json()["detail"] == "CSV is larger than 5 MB"
+    assert big.status_code == 400 and big.json()["detail"] == "File is larger than 5 MB"
     lc = leader.get("/api/v1/csrf").json()["token"]
     assert leader.post("/api/v1/admin/import/booths", headers={"X-CSRF-Token": lc}, data={"constituency_id": str(const.id)},
                        files={"file": ("b.csv", b"x", "text/csv")}).status_code == 403
@@ -681,6 +681,72 @@ def test_admin_import_api(admin, leader, db):
     db.delete(const)
     db.commit()
     assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action.like("%Import Test%"))) == 2
+
+
+def test_admin_import_xlsx_and_header_aliases(admin, db):
+    import io
+    import zipfile
+
+    from app.models import Assignment, Constituency
+
+    csrf = admin.get("/api/v1/csrf").json()["token"]
+    const = Constituency(organisation_id=1, name="Excel Import Test")
+    db.add(const)
+    db.commit()
+
+    def upload(data, name, mime):
+        return admin.post("/api/v1/admin/import/booths", headers={"X-CSRF-Token": csrf},
+                          data={"constituency_id": str(const.id)}, files={"file": (name, data, mime)})
+
+    def xlsx(sheet_rows):
+        def cell(ref, value):
+            return f'<c r="{ref}" t="inlineStr"><is><t>{value}</t></is></c>'
+
+        body = "".join(f'<row r="{i}">' + "".join(cell(f"{chr(65 + j)}{i}", v)
+                                                   for j, v in enumerate(row) if v) + "</row>"
+                       for i, row in enumerate(sheet_rows, 1))
+        xml = ('<?xml version="1.0" encoding="UTF-8"?>'
+               '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+               f"<sheetData>{body}</sheetData></worksheet>")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("xl/worksheets/sheet1.xml", xml)
+        return buf.getvalue()
+
+    # the real-world header: No / Booth NAME / blank village / Population
+    header = ["No", "Booth NAME", "", "sarpanch name, number", "Population"]
+    data = [["1", "1 - BHANGAL", "BHANGAL", "", "1015"], ["2", "2 - MAHINDPUR", "MAHINDPUR", "", "887"]]
+    r = upload(xlsx([header, *data]), "booths.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").json()
+    assert (r["read"], r["created"], r["errors"]) == (2, 2, [])
+    db.expire_all()
+    b1 = db.scalar(select(Booth).where(Booth.constituency_id == const.id, Booth.number == 1))
+    assert (b1.village, b1.electors) == ("BHANGAL", 1015)
+
+    csv_text = ('No,Booth NAME,,"sarpanch name, number",Population\n'
+                "3,3 - KHERA KALMOT,KHERA KALMOT,,636\n")
+    r = upload(csv_text.encode(), "booths.csv", "text/csv").json()
+    assert (r["created"], r["errors"]) == (1, [])
+    db.expire_all()
+    assert db.scalar(select(Booth).where(Booth.constituency_id == const.id, Booth.number == 3)).electors == 636
+
+    count = len(db.scalars(select(Booth).where(Booth.constituency_id == const.id)).all())
+    bad = upload(b"a,b\n1,2\n", "bad.csv", "text/csv").json()
+    assert bad["read"] == 1 and [(e["line"], e["message"][:24]) for e in bad["errors"]] == \
+        [(1, "No booth number column. ")]
+    assert len(db.scalars(select(Booth).where(Booth.constituency_id == const.id)).all()) == count
+
+    assert upload(b"%PDF-1.4", "booths.pdf", "application/pdf").json()["detail"] == \
+        "Unsupported file type. Upload a .csv or .xlsx file."
+    assert upload(b"\xd0\xcf\x11\xe0", "booths.xls", "application/vnd.ms-excel").json()["detail"].startswith(
+        "Old .xls files are not supported")
+
+    booth_ids = [b.id for b in db.scalars(select(Booth).where(Booth.constituency_id == const.id))]
+    for a in db.scalars(select(Assignment).where(Assignment.booth_id.in_(booth_ids))):
+        db.delete(a)
+    for b in db.scalars(select(Booth).where(Booth.id.in_(booth_ids))):
+        db.delete(b)
+    db.delete(const)
+    db.commit()
 
 
 def test_admin_permissions_api(admin, leader, field):
