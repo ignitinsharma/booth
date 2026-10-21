@@ -48,7 +48,7 @@ export function OrgStructureCard({ mode, o }: Props) {
               {o.constituencies.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-4 py-2.5 text-sm">
                   <span className="truncate text-text">{c.name}</span>
-                  <span className="shrink-0 rounded-sm bg-neutral-subtle px-1.5 py-0.5 text-xs font-medium tabular-nums text-text-subtle">
+                  <span className="shrink-0 rounded-full bg-neutral-subtle px-1.5 py-0.5 text-xs font-medium tabular-nums text-text-subtle">
                     {c.booths === 1 ? "1 booth" : `${c.booths} booths`}
                   </span>
                 </li>

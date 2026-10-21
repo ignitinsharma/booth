@@ -18,7 +18,7 @@ type Props = {
   scope: string;
   lastSeen: string;
   isMe: boolean;
-  isLeader: boolean;
+  canEditConstituencies: boolean;
   busy: boolean;
   /** Field people open their detail page; staff accounts have none. */
   href?: string;
@@ -56,7 +56,7 @@ export function AccountRow(p: Props) {
           <Ellipsis />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          {p.isLeader && (
+          {p.canEditConstituencies && (
             <DropdownMenuItem onClick={p.onEditConstituencies}>
               <MapPinned /> Edit constituencies
             </DropdownMenuItem>

@@ -84,6 +84,8 @@ def test_validation_failures_write_nothing(db):
     for body in (
         {"name": ""},
         {"email": "   "},
+        {"email": "abc"},
+        {"email": "not-an-email"},
         {"password": ""},
         {"password": "short"},
         {"constituency": "  "},

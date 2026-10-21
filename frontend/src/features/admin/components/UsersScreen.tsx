@@ -92,7 +92,7 @@ export function UsersScreen() {
                       scope={a.scope}
                       lastSeen={a.last_seen}
                       isMe={a.isMe}
-                      isLeader={a.role === "leader"}
+                      canEditConstituencies={a.role === "leader" && !u.isTenant}
                       busy={a.busy}
                       href={a.role === "field" ? `/people/${a.id}` : undefined}
                       onReset={() => u.askReset(a)}

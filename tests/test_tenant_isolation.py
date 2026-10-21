@@ -2,9 +2,9 @@
 import uuid
 
 import pytest
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 
-from app.models import Assignment, AuditLog, Booth, Constituency, Organisation, Role, Task, User
+from app.models import Assignment, AuditLog, Booth, Constituency, Message, Organisation, Role, Task, User
 from app.security import hash_password
 from tests.conftest import ADMIN, FIELD, LEADER, Client, app, make_client, unique_phone
 
@@ -77,6 +77,23 @@ def test_cross_tenant_reads_and_writes_return_404(admin, other_tenant, db):
     assert all(e["action"] != tenant["audit_marker"] for e in demo_feed)
     tenant_feed = tenant_client.get("/api/v1/dashboard").json()["feed"]
     assert any(e["action"] == tenant["audit_marker"] for e in tenant_feed)
+
+
+def test_messages_reject_foreign_booths_and_write_nothing(admin, other_tenant, db):
+    tenant = other_tenant
+    tenant_client = make_client(tenant["admin"].phone)
+    db.rollback()
+    demo_booth = db.scalar(select(Booth).where(Booth.number == 14))
+    before = db.scalar(select(func.count()).select_from(Message))
+
+    for client, booth_id in ((admin, tenant["booth"].id), (tenant_client, demo_booth.id)):
+        r = client.post_json("/api/v1/messages", {"to": "several", "body": "Cross tenant",
+                                                  "booth_ids": [booth_id]})
+        assert r.status_code == 404
+        assert r.json()["detail"] == "Booth not found"
+
+    db.rollback()
+    assert db.scalar(select(func.count()).select_from(Message)) == before
 
 
 def test_org_lookup_is_the_callers_organisation(admin, other_tenant):

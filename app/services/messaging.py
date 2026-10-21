@@ -157,7 +157,10 @@ def send_new(db: Session, user: User, to: str, body: str, person_id: int | None,
     if to == "everyone":
         targets = list(allowed.values())
     else:
-        targets = [allowed[i] for i in dict.fromkeys(booth_ids) if i in allowed]
+        requested = list(dict.fromkeys(booth_ids))
+        if any(i not in allowed for i in requested):
+            raise HTTPException(404, "Booth not found")
+        targets = [allowed[i] for i in requested]
         if to == "booth":
             targets = targets[:1]
     if not targets:

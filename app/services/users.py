@@ -1,4 +1,5 @@
 """Accounts for the admin People and roles page."""
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -32,8 +33,12 @@ def listing(db: Session, user: User, role: str = "") -> dict:
 
 
 def _constituencies(db: Session, actor: User, ids: list[int]) -> list[Constituency]:
-    return list(db.scalars(select(Constituency).where(
+    ids = list(dict.fromkeys(ids))
+    rows = list(db.scalars(select(Constituency).where(
         Constituency.id.in_(ids), scope.org_filter(Constituency, actor)))) if ids else []
+    if len(rows) != len(ids):
+        raise HTTPException(404, "Constituency not found")
+    return rows
 
 
 def create(db: Session, actor: User, *, name: str, phone: str, role: str,
@@ -63,7 +68,10 @@ def create(db: Session, actor: User, *, name: str, phone: str, role: str,
 def set_constituencies(db: Session, actor: User, target: User, constituency_ids: list[int]) -> None:
     if target.role != Role.leader:
         raise UserError("Only leaders have constituencies")
-    target.constituencies = _constituencies(db, actor, constituency_ids)
+    provided = _constituencies(db, actor, constituency_ids)
+    target.constituencies = (list(db.scalars(select(Constituency).where(
+        scope.org_filter(Constituency, actor))))
+        if actor.organisation is not None and actor.organisation.is_tenant else provided)
     audit.log(db, actor, f"{target.name}'s constituencies set to "
               + (", ".join(c.name for c in target.constituencies) or "none"), kind=AUDIT_ADMIN)
 

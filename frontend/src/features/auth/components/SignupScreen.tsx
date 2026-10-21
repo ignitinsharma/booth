@@ -17,9 +17,9 @@ export function SignupScreen() {
     <main className="bg-page bg-grid-pattern flex min-h-dvh items-center justify-center p-4">
       <Card className="w-full max-w-md gap-6 px-6 py-8">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Image src="/icon.svg" alt="" width={56} height={56} className="rounded-md" loading="eager" />
+          <Image src="/icon.svg" alt="" width={56} height={56} className="rounded-xl" loading="eager" />
           <div>
-            <h1 className="text-2xl font-medium tracking-tight text-text">Create your workspace</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-text">Create your workspace</h1>
             <p className="text-sm text-text-subtle">Your constituency becomes your workspace boundary</p>
           </div>
         </div>

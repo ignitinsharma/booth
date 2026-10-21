@@ -1,4 +1,6 @@
 """Login and password logic shared by the JSON API and the CLI."""
+import re
+
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,6 +23,9 @@ def normalise_email(email: str) -> str:
     return email.strip().lower()
 
 
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
 class RegisterError(ValueError):
     """A safe, user-facing signup error."""
 
@@ -35,6 +40,8 @@ def register_admin(db: Session, *, name: str, email: str, password: str, constit
     email = normalise_email(email)
     if not name or not email or not password or not constituency:
         raise RegisterError("All fields are required.")
+    if not _EMAIL_RE.fullmatch(email):
+        raise RegisterError("Enter a valid email address.")
     if len(password) < 8:
         raise RegisterError("Password must be at least 8 characters.")
     if db.scalar(select(User).where(User.email == email)):

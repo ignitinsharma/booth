@@ -453,7 +453,8 @@ def test_new_message_api(leader, field, db):
 
     assert send({"to": "person", "body": " "}).json()["detail"] == "Write a message first"
     assert send({"to": "person", "body": "hi"}).json()["detail"] == "Choose who to send to"
-    assert send({"to": "several", "body": "hi", "booth_ids": [999999]}).json()["detail"] == "Choose at least one booth"
+    r = send({"to": "several", "body": "hi", "booth_ids": [999999]})
+    assert r.status_code == 404 and r.json()["detail"] == "Booth not found"
 
     r = send({"to": "person", "body": "Hello Harpreet", "person_id": harpreet.id}).json()
     assert r["label"] == harpreet.name and r["thread_id"]

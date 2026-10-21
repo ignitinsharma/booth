@@ -63,6 +63,40 @@ def test_tenant_supervisor_is_auto_bound_to_the_single_constituency(tenant, db):
     assert [c.id for c in created.constituencies] == [tenant["const"].id]
 
 
+def test_tenant_supervisor_cannot_be_unbound(tenant, db):
+    db.rollback()
+    phone = unique_phone()
+    created = _create(tenant["client"], name="Bound Supervisor", phone=phone, role="leader")
+    assert created.status_code == 200, created.text
+    user_id = created.json()["id"]
+    db.rollback()
+
+    assert tenant["client"].post_json(f"/api/v1/admin/users/{user_id}/constituencies",
+                                      {"constituency_ids": []}).status_code == 204
+    db.rollback()
+    assert [c.id for c in db.get(User, user_id).constituencies] == [tenant["const"].id]
+
+    foreign = db.scalar(select(Constituency).where(Constituency.organisation_id != tenant["org"].id))
+    r = tenant["client"].post_json(f"/api/v1/admin/users/{user_id}/constituencies",
+                                   {"constituency_ids": [foreign.id]})
+    assert r.status_code == 404
+    assert r.json()["detail"] == "Constituency not found"
+    db.rollback()
+    assert [c.id for c in db.get(User, user_id).constituencies] == [tenant["const"].id]
+
+
+def test_legacy_supervisor_cannot_be_bound_to_another_tenants_constituency(admin, tenant, db):
+    db.rollback()
+    phone = unique_phone()
+    r = _create(admin, name="Cross Supervisor", phone=phone, role="leader",
+                constituency_ids=[tenant["const"].id])
+
+    assert r.status_code == 404
+    assert r.json()["detail"] == "Constituency not found"
+    db.rollback()
+    assert db.scalar(select(User).where(User.phone == phone)) is None
+
+
 def test_legacy_organisation_still_allows_multiple_constituencies(admin, db):
     db.rollback()
     ids = [c.id for c in db.scalars(select(Constituency).where(Constituency.name.in_(("Ludhiana", "Jagraon"))))]
