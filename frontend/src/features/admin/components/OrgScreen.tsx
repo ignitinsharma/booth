@@ -53,22 +53,31 @@ export function OrgScreen() {
                 <CardTitle>Structure</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-5">
-                <form onSubmit={o.submitRename} noValidate className="flex flex-col gap-2">
-                  <Label htmlFor="org-name">Organisation name</Label>
-                  <div className="flex items-center gap-2">
-                    <Input id="org-name" maxLength={200} value={o.name} onChange={(e) => o.setName(e.target.value)} disabled={o.isRenaming} />
-                    <Button type="submit" variant="outline" disabled={!o.canRename}>
-                      {o.isRenaming && <Loader2 className="animate-spin" />}
-                      {o.isRenaming ? "Saving…" : "Save"}
-                    </Button>
+                {o.isTenant ? (
+                  <div className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-text">Organisation name</span>
+                    <p className="text-sm text-text">{o.name}</p>
                   </div>
-                  {o.renameError && <p role="alert" className="text-sm text-danger">{o.renameError}</p>}
-                </form>
+                ) : (
+                  <form onSubmit={o.submitRename} noValidate className="flex flex-col gap-2">
+                    <Label htmlFor="org-name">Organisation name</Label>
+                    <div className="flex items-center gap-2">
+                      <Input id="org-name" maxLength={200} value={o.name} onChange={(e) => o.setName(e.target.value)} disabled={o.isRenaming} />
+                      <Button type="submit" variant="outline" disabled={!o.canRename}>
+                        {o.isRenaming && <Loader2 className="animate-spin" />}
+                        {o.isRenaming ? "Saving…" : "Save"}
+                      </Button>
+                    </div>
+                    {o.renameError && <p role="alert" className="text-sm text-danger">{o.renameError}</p>}
+                  </form>
+                )}
 
                 <div className="flex flex-col gap-2">
-                  <span className="text-sm font-medium text-text">Constituencies</span>
+                  <span className="text-sm font-medium text-text">{o.isTenant ? "Constituency" : "Constituencies"}</span>
                   {o.constituencies.length === 0 ? (
-                    <EmptyCard icon={MapPinOff}>No constituencies yet. Add one to start importing booths.</EmptyCard>
+                    <EmptyCard icon={MapPinOff}>
+                      {o.isTenant ? "No constituency is linked to this workspace." : "No constituencies yet. Add one to start importing booths."}
+                    </EmptyCard>
                   ) : (
                     <ul className="divide-y divide-border/60">
                       {o.constituencies.map((c) => (
@@ -83,24 +92,28 @@ export function OrgScreen() {
                   )}
                 </div>
 
-                <form onSubmit={o.submitAdd} noValidate className="flex flex-col gap-2">
-                  <Label htmlFor="new-constituency">Add constituency</Label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id="new-constituency"
-                      maxLength={200}
-                      value={o.newName}
-                      onChange={(e) => o.setNewName(e.target.value)}
-                      placeholder="New constituency name"
-                      disabled={o.isAdding}
-                    />
-                    <Button type="submit" disabled={!o.canAdd}>
-                      {o.isAdding ? <Loader2 className="animate-spin" /> : <Plus />}
-                      {o.isAdding ? "Adding…" : "Add"}
-                    </Button>
-                  </div>
-                  {o.addError && <p role="alert" className="text-sm text-danger">{o.addError}</p>}
-                </form>
+                {o.isTenant ? (
+                  <p className="text-xs text-text-subtle">This workspace is limited to its single constituency. More cannot be added.</p>
+                ) : (
+                  <form onSubmit={o.submitAdd} noValidate className="flex flex-col gap-2">
+                    <Label htmlFor="new-constituency">Add constituency</Label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id="new-constituency"
+                        maxLength={200}
+                        value={o.newName}
+                        onChange={(e) => o.setNewName(e.target.value)}
+                        placeholder="New constituency name"
+                        disabled={o.isAdding}
+                      />
+                      <Button type="submit" disabled={!o.canAdd}>
+                        {o.isAdding ? <Loader2 className="animate-spin" /> : <Plus />}
+                        {o.isAdding ? "Adding…" : "Add"}
+                      </Button>
+                    </div>
+                    {o.addError && <p role="alert" className="text-sm text-danger">{o.addError}</p>}
+                  </form>
+                )}
               </CardContent>
             </Card>
 
