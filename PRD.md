@@ -25,12 +25,15 @@ is being covered, combining recent activity, tasks, issues and daily updates.
 
 | Role | Who they are | What they see |
 |---|---|---|
-| **Admin** | Super admin / campaign office | Everything, plus the admin panel: organisation, accounts, CSV import, permissions |
-| **Leader** | Constituency in-charge | The booths in the constituencies an admin gives them, and the field people working there |
-| **Field** | Volunteer / field worker | Only the booths they are personally assigned to, on a phone |
+| **Admin** | Super admin / campaign office | Everything in their own organisation, plus the admin panel: organisation, accounts, CSV import, permissions. Created by signup or the CLI, not from the People page |
+| **Leader** (supervisor) | Constituency in-charge | The booths in the constituencies an admin gives them, and the field people working there. In a tenant workspace they are automatically bound to its single constituency |
+| **Field** | Volunteer / field worker | Only the booths they are personally assigned to, on a phone. A booth always belongs to their own organisation |
 
-An admin is a leader with extra powers; a leader is a field person who can also plan. Everyone logs in with
-a **phone number and password**. Admins and leaders hand out temporary passwords to new field people.
+An admin is a leader with extra powers; a leader is a field person who can also plan. Admins sign in with
+**email and password** (legacy accounts can still use their phone); supervisors and field workers sign in
+with **phone number and password**. A tenant admin can create only supervisors and field workers, and every
+new account stays in the caller's organisation. Admins and leaders hand out temporary passwords to new
+field people.
 
 All "who can see what" rules pass through one place in the code, so the documentation and the live app
 cannot drift apart.

@@ -42,13 +42,18 @@ def create(db: Session, actor: User, *, name: str, phone: str, role: str,
     phone = normalise_phone(phone)
     if role not in Role.__members__ or not name.strip() or len(phone) < 10:
         raise UserError("Name, a 10-digit phone and a role are required")
+    tenant = actor.organisation is not None and actor.organisation.is_tenant
+    if tenant and role == Role.admin.value:
+        raise UserError("Only supervisors and field workers can be created here")
     if db.scalar(select(User).where(User.phone == phone)):
         raise UserError(f"Phone {phone} is already registered")
     password = temp_password()
     new = User(name=name.strip()[:120], phone=phone, role=Role(role), password_hash=hash_password(password),
                organisation=actor.organisation)
     if new.role == Role.leader:
-        new.constituencies = _constituencies(db, actor, constituency_ids)
+        new.constituencies = (list(db.scalars(select(Constituency).where(
+            Constituency.organisation_id == actor.organisation_id))) if tenant
+            else _constituencies(db, actor, constituency_ids))
     db.add(new)
     audit.log(db, actor, f"Account created for {new.name} ({role})", kind=AUDIT_ADMIN)
     db.flush()

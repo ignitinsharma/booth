@@ -133,7 +133,7 @@ export function UsersScreen() {
         onClose={u.closeEdit}
       />
 
-      {u.creating && <CreateUserDialog constituencies={u.constituencies} onCreated={u.onCreated} onClose={u.closeCreate} />}
+      {u.creating && <CreateUserDialog isTenant={u.isTenant} constituencies={u.constituencies} onCreated={u.onCreated} onClose={u.closeCreate} />}
 
       <TempPasswordDialog
         personName={u.shown?.name ?? ""}
