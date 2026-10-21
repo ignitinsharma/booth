@@ -25,7 +25,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
   // The frame and page always render (pages show their own loading states), so navigation stays instant.
   if (shell.me && !shell.isStaff) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-page p-4">
+      <div className="bg-page bg-grid-pattern flex min-h-dvh items-center justify-center p-4">
         <EmptyState
           className="w-full max-w-md"
           icon={Smartphone}
