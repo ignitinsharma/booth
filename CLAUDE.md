@@ -54,7 +54,8 @@ cd frontend && npm run lint && npx tsc --noEmit && npm run build
 cd frontend && npx shadcn@latest add <component>
 ```
 
-No linter is configured. Demo logins: admin `9000000001`, leader `9000000002`, field `9800000000`.
+No linter is configured. Demo logins: admin `admin@boothops.demo` (email door; phone `9000000001` remains a
+fallback), leader `9000000002`, field `9800000000` (both at the staff door).
 
 ## Architecture
 
