@@ -1,12 +1,12 @@
-"""Ticket #6: every resource is scoped to the caller's organisation; cross-tenant IDs are 404."""
+"""Tickets #6 and #11: resources and imports are scoped to the caller's organisation."""
 import uuid
 
 import pytest
 from sqlalchemy import delete, or_, select
 
-from app.models import Assignment, AuditLog, Booth, Constituency, Organisation, Task, User
+from app.models import Assignment, AuditLog, Booth, Constituency, Organisation, Role, Task, User
 from app.security import hash_password
-from tests.conftest import ADMIN, FIELD, make_client
+from tests.conftest import ADMIN, FIELD, LEADER, Client, app, make_client
 
 
 @pytest.fixture
@@ -96,3 +96,81 @@ def test_org_lookup_is_the_callers_organisation(admin, other_tenant):
     assert tenant_client.post_json("/api/v1/admin/constituencies", {"name": name}).status_code == 200
     assert name in [c["name"] for c in tenant_client.get("/api/v1/admin/org").json()["constituencies"]]
     assert name not in [c["name"] for c in admin.get("/api/v1/admin/org").json()["constituencies"]]
+
+
+def _import(client, kind, constituency_id, text):
+    return client.post(f"/api/v1/admin/import/{kind}", headers={"X-CSRF-Token": client.csrf},
+                       data={"constituency_id": str(constituency_id)},
+                       files={"file": (f"{kind}.csv", text.encode(), "text/csv")})
+
+
+def _phone():
+    return f"9{uuid.uuid4().int % 10**9:09d}"
+
+
+def test_import_people_creates_users_in_the_callers_organisation(other_tenant, db):
+    tenant = other_tenant
+    client = make_client(tenant["admin"].phone)
+    suffix, phone = uuid.uuid4().hex[:8], _phone()
+
+    r = _import(client, "people", tenant["const"].id,
+                f"name,phone,booth_numbers\nImported {suffix},{phone},1\n")
+    body = r.json()
+    assert r.status_code == 200
+    assert (body["created"], body["updated"], body["errors"]) == (1, 0, [])
+
+    db.expire_all()
+    imported = db.scalar(select(User).where(User.phone == phone))
+    assert imported.organisation_id == tenant["org"].id
+    assert imported.role == Role.field and imported.booth_numbers == [1]
+    assert client.get(f"/api/v1/people/{imported.id}").status_code == 200
+
+    login = Client(app)
+    assert login.login(phone, body["credentials"][0]["password"]).status_code == 200
+
+
+def test_import_people_rejects_other_organisations_users_and_writes_nothing(other_tenant, db):
+    tenant = other_tenant
+    client = make_client(tenant["admin"].phone)
+    demo_field = db.scalar(select(User).where(User.phone == FIELD))
+    demo_leader = db.scalar(select(User).where(User.phone == LEADER))
+    assert demo_field.organisation_id != tenant["org"].id
+    phone = _phone()
+
+    r = _import(client, "people", tenant["const"].id,
+                "name,phone,booth_numbers\n"
+                f"Valid {uuid.uuid4().hex[:8]},{phone},1\n"
+                f"Foreign Field,{demo_field.phone},1\n"
+                f"Foreign Leader,{demo_leader.phone},1\n")
+    body = r.json()
+    assert r.status_code == 200
+    assert (body["created"], body["updated"]) == (0, 0)
+    assert len(body["errors"]) == 2
+    assert all("another organisation" in e["message"] for e in body["errors"])
+
+    db.expire_all()
+    assert db.scalar(select(User).where(User.phone == phone)) is None
+    assert demo_field.organisation_id == demo_leader.organisation_id != tenant["org"].id
+    assert not db.scalars(select(Assignment).where(
+        Assignment.user_id.in_((demo_field.id, demo_leader.id)),
+        Assignment.booth_id == tenant["booth"].id)).all()
+
+
+def test_import_rejects_other_organisations_constituency(admin, other_tenant, db):
+    tenant = other_tenant
+    tenant_client = make_client(tenant["admin"].phone)
+    demo_admin = db.scalar(select(User).where(User.phone == ADMIN))
+    demo_const = db.scalar(select(Constituency).where(Constituency.organisation_id == demo_admin.organisation_id))
+    phone = _phone()
+
+    for client, cid, kind, text in (
+            (tenant_client, demo_const.id, "booths", "booth_number,village,electors\n777,Cross,10\n"),
+            (tenant_client, demo_const.id, "people", f"name,phone,booth_numbers\nCross Person,{phone},14\n"),
+            (admin, tenant["const"].id, "booths", "booth_number,village,electors\n778,Cross,10\n")):
+        r = _import(client, kind, cid, text)
+        assert r.status_code == 404 and r.json()["detail"] == "Constituency not found"
+
+    db.expire_all()
+    assert db.scalar(select(Booth).where(Booth.constituency_id == demo_const.id, Booth.number == 777)) is None
+    assert db.scalar(select(User).where(User.phone == phone)) is None
+    assert tenant["booth"].number == 1
