@@ -1,6 +1,6 @@
 import Image from "next/image";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Lozenge } from "@/components/ui/lozenge";
 import { ProgressBar } from "@/components/ui/progress-bar";
 
 /** The left half of the auth split screen. Static product illustration, no live data. */
@@ -25,13 +25,15 @@ export function AuthHero() {
         </p>
 
         <div aria-hidden className="pt-2">
-          <Card className="max-w-sm gap-4 p-5">
+          <Card className="max-w-sm gap-4 p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-text">Booth 14 · Rampura</p>
                 <p className="text-xs text-text-subtlest">Ludhiana · 1,240 electors</p>
               </div>
-              <Lozenge tone="success">Good</Lozenge>
+              <Badge variant="outline" className="rounded-full border-transparent bg-success-subtle text-success-subtle-text">
+                Good
+              </Badge>
             </div>
 
             <div className="flex flex-col gap-1.5">
