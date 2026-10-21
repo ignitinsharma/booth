@@ -459,8 +459,9 @@ class PasswordIn(BaseModel):
 
 
 class LoginIn(BaseModel):
-    phone: str
     password: str
+    identifier: str | None = None  # email or phone
+    phone: str | None = None       # kept for older clients
 
 
 class SignupIn(BaseModel):
