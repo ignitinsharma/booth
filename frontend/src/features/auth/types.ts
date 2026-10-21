@@ -5,12 +5,16 @@ export type Permission =
 
 export type Role = "admin" | "leader" | "field";
 
+export type OrganisationSummary = { id: number; name: string; is_tenant: boolean };
+
 /** GET /api/v1/me (MeOut in app/routers/api.py) */
 export type Me = {
   id: number;
   name: string;
-  phone: string;
+  phone: string | null;
+  email: string | null;
   role: Role;
+  organisation: OrganisationSummary | null;
   booths: number[];
   permissions: Permission[];
   campaign: string;
