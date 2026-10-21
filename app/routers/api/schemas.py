@@ -463,6 +463,13 @@ class LoginIn(BaseModel):
     password: str
 
 
+class SignupIn(BaseModel):
+    name: str
+    email: str
+    password: str
+    constituency: str
+
+
 class BoothOut(BaseModel):
     id: int
     number: int
