@@ -107,8 +107,9 @@ def admin_reset_password(user_id: int, user: User = Depends(admin_required), db:
     return TempPasswordOut(password=password)
 
 
-async def _import_input(db: Session, constituency_id: int, file: UploadFile) -> tuple[Constituency, list]:
-    const = db.get(Constituency, constituency_id)
+async def _import_input(db: Session, user: User, constituency_id: int, file: UploadFile) -> tuple[Constituency, list]:
+    const = db.scalar(select(Constituency).where(Constituency.id == constituency_id,
+                                                 Constituency.organisation_id == user.organisation_id))
     if not const:
         raise HTTPException(404, "Constituency not found")
     try:
@@ -127,7 +128,7 @@ def _import_out(r: dict) -> ImportOut:
 async def admin_import_booths(constituency_id: int = Form(...), file: UploadFile = File(...),
                               update_existing: bool = Form(False), user: User = Depends(admin_required),
                               db: Session = Depends(get_db)):
-    const, rows = await _import_input(db, constituency_id, file)
+    const, rows = await _import_input(db, user, constituency_id, file)
     result = import_service.import_booths(db, user, const, rows, file.filename, update_existing)
     db.commit()
     return _import_out(result)
@@ -136,7 +137,7 @@ async def admin_import_booths(constituency_id: int = Form(...), file: UploadFile
 @router.post("/admin/import/people", response_model=ImportOut)
 async def admin_import_people(constituency_id: int = Form(...), file: UploadFile = File(...),
                               user: User = Depends(admin_required), db: Session = Depends(get_db)):
-    const, rows = await _import_input(db, constituency_id, file)
+    const, rows = await _import_input(db, user, constituency_id, file)
     result = import_service.import_people(db, user, const, rows, file.filename)
     db.commit()
     return _import_out(result)

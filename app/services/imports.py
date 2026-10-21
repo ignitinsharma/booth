@@ -245,6 +245,9 @@ def import_people(db: Session, user: User, const: Constituency, rows: list[dict[
             errors.append((line, f"{name}: booth(s) {', '.join(map(str, missing))} do not exist in {const.name}"))
             continue
         existing = db.scalar(select(User).where(User.phone == phone))
+        if existing and existing.organisation_id != user.organisation_id:
+            errors.append((line, f"{phone} belongs to another organisation"))
+            continue
         if existing and existing.role != Role.field:
             errors.append((line, f"{phone} belongs to a {existing.role.value} account"))
             continue
@@ -255,7 +258,7 @@ def import_people(db: Session, user: User, const: Constituency, rows: list[dict[
             if person is None:
                 password = temp_password()
                 person = User(name=name, phone=phone, role=Role.field, password_hash=hash_password(password),
-                              organisation=const.organisation)
+                              organisation=user.organisation)
                 db.add(person)
                 result["created"] += 1
                 result["credentials"].append((name, phone, password))
