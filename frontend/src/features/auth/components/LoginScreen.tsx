@@ -10,7 +10,7 @@ export function LoginScreen() {
   const form = useLoginForm();
 
   return (
-    <main className="bg-page flex min-h-dvh items-center justify-center p-4">
+    <main className="bg-page bg-grid-pattern flex min-h-dvh items-center justify-center p-4">
       <Card className="w-full max-w-sm gap-6 px-6 py-8">
         <div className="flex flex-col items-center gap-3 text-center">
           <Image src="/icon.svg" alt="" width={56} height={56} className="rounded-md" loading="eager" />
