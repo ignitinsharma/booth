@@ -16,6 +16,11 @@ def normalise_phone(phone: str) -> str:
     return digits[-10:] if len(digits) > 10 else digits
 
 
+def normalise_email(email: str) -> str:
+    """Store emails trimmed and lowercase; email accounts are matched case-insensitively."""
+    return email.strip().lower()
+
+
 def attempt_login(request: Request, db: Session, phone: str, password: str) -> tuple[User | None, str, int]:
     """Check credentials (with throttling) and start the session. Returns (user, "", 200) or (None, error, status)."""
     phone = normalise_phone(phone)

@@ -99,7 +99,8 @@ def assign(db: Session, actor: User, person_id: int | None, new_name: str, new_p
         if db.scalar(select(User).where(User.phone == phone)):
             raise AssignError(f"Someone with phone {phone} already exists — pick them from the list")
         password = temp_password()
-        person = User(name=name, phone=phone, role=Role.field, password_hash=hash_password(password))
+        person = User(name=name, phone=phone, role=Role.field, password_hash=hash_password(password),
+                      organisation=actor.organisation)
         db.add(person)
         db.flush()
         audit.log(db, actor, f"Added {name} as a field person", kind=AUDIT_ASSIGN)

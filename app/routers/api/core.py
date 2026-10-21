@@ -16,8 +16,8 @@ from ...services.auth import attempt_login, change_password
 from ...services.nav import nav_counts
 from .schemas import (
     AttentionOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPersonOut, BoothTaskOut, DashboardOut, FeedOut,
-    LoginIn, MeOut, NavCountsOut, PasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut, SearchOut,
-    SearchPersonOut, SearchTaskOut,
+    LoginIn, MeOut, NavCountsOut, OrganisationSummaryOut, PasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut,
+    SearchOut, SearchPersonOut, SearchTaskOut,
 )
 
 
@@ -25,7 +25,10 @@ router = APIRouter()
 
 
 def _me(user: User) -> MeOut:
-    return MeOut(id=user.id, name=user.name, phone=user.phone, role=user.role.value, booths=user.booth_numbers,
+    org = user.organisation
+    return MeOut(id=user.id, name=user.name, phone=user.phone, email=user.email, role=user.role.value,
+                 organisation=OrganisationSummaryOut(id=org.id, name=org.name, is_tenant=org.is_tenant) if org else None,
+                 booths=user.booth_numbers,
                  permissions=[key for key, _label, _grants in PERMISSIONS if can(user, key)],
                  campaign=settings.campaign_name)
 

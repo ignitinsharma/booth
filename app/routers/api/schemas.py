@@ -4,11 +4,19 @@ from datetime import datetime
 from pydantic import BaseModel
 
 
+class OrganisationSummaryOut(BaseModel):
+    id: int
+    name: str
+    is_tenant: bool
+
+
 class MeOut(BaseModel):
     id: int
     name: str
-    phone: str
+    phone: str | None
+    email: str | None
     role: str
+    organisation: OrganisationSummaryOut | None
     booths: list[int]
     permissions: list[str]
     campaign: str
@@ -559,6 +567,7 @@ class OrgTotalsOut(BaseModel):
 
 class OrgOut(BaseModel):
     name: str
+    is_tenant: bool
     constituencies: list[ConstituencyOut]  # name order
     totals: OrgTotalsOut
 
@@ -566,7 +575,8 @@ class OrgOut(BaseModel):
 class AccountOut(BaseModel):
     id: int
     name: str
-    phone: str
+    phone: str | None
+    email: str | None
     role: str                     # admin | leader | field
     is_active: bool
     booths: list[int]             # field people
@@ -583,6 +593,7 @@ class AccountsOut(BaseModel):
     users: list[AccountOut]       # role then name
     counts: dict[str, int]        # per role
     constituencies: list[ConstituencyOptionOut]
+    is_tenant: bool
 
 
 class AccountIn(BaseModel):
@@ -595,7 +606,7 @@ class AccountIn(BaseModel):
 class AccountCreatedOut(BaseModel):
     id: int
     name: str
-    phone: str
+    phone: str | None
     password: str
 
 
