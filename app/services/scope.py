@@ -3,17 +3,25 @@ from fastapi import HTTPException
 from sqlalchemy import Select, exists, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..models import Assignment, Booth, Role, User, leader_constituencies
+from ..models import Assignment, Booth, Constituency, Role, User, leader_constituencies
+
+
+def _org_constituencies(user: User) -> Select:
+    """A SELECT of the constituency ids inside the user's organisation."""
+    return select(Constituency.id).where(Constituency.organisation_id == user.organisation_id)
 
 
 def booth_ids(user: User) -> Select:
     """A SELECT of the booth ids this user may see — use with .in_()."""
     if user.role == Role.admin:
-        return select(Booth.id)
-    if user.role == Role.leader:
-        return select(Booth.id).where(Booth.constituency_id.in_(
+        q = select(Booth.id)
+    elif user.role == Role.leader:
+        q = select(Booth.id).where(Booth.constituency_id.in_(
             select(leader_constituencies.c.constituency_id).where(leader_constituencies.c.user_id == user.id)))
-    return select(Assignment.booth_id).where(Assignment.user_id == user.id)
+    else:
+        q = select(Booth.id).where(Booth.id.in_(
+            select(Assignment.booth_id).where(Assignment.user_id == user.id)))
+    return q.where(Booth.constituency_id.in_(_org_constituencies(user)))
 
 
 def booths(db: Session, user: User) -> list[Booth]:
@@ -31,7 +39,7 @@ def get_booth(db: Session, user: User, booth_id: int) -> Booth:
 
 def people_query(user: User) -> Select:
     """Field people visible to a leader: anyone assigned inside their scope, plus anyone not yet assigned."""
-    q = select(User).where(User.role == Role.field)
+    q = select(User).where(User.role == Role.field, User.organisation_id == user.organisation_id)
     if user.role == Role.admin:
         return q
     assigned_in_scope = exists().where(Assignment.user_id == User.id, Assignment.booth_id.in_(booth_ids(user)))

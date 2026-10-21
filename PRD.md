@@ -91,6 +91,16 @@ Fourteen things are stored. In order of how they fit together:
 - **AuditLog** — every meaningful action, kept for the record. Doubles as the live activity feed on the
   dashboard and the activity shown on a field person's own page.
 
+### Tenancy
+
+The **organisation** is the tenant boundary. Every user belongs to exactly one organisation, and every
+constituency belongs to one organisation. An organisation with `is_tenant = true` is a customer workspace;
+the seeded demo organisation keeps `is_tenant = false` and its multi-constituency behaviour.
+
+Admins see only their own organisation. Booth, person, constituency, task, audit and account queries
+compose the caller's organisation with the existing role scope. A cross-tenant ID returns **404**, never
+403, so another workspace's records cannot even be probed for existence.
+
 ---
 
 ## 5. Pages

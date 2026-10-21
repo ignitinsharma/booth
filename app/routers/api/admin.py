@@ -1,5 +1,6 @@
 """JSON API admin routes."""
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ...db import get_db
 from ...models import Constituency, Role, User
@@ -22,7 +23,7 @@ router = APIRouter()
 
 @router.get("/admin/org", response_model=OrgOut)
 def admin_org(user: User = Depends(admin_required), db: Session = Depends(get_db)):
-    o = org_service.overview(db)
+    o = org_service.overview(db, user)
     db.commit()  # get_org creates the organisation on first use
     return OrgOut(name=o["org"].name, is_tenant=o["org"].is_tenant, totals=OrgTotalsOut(**o["totals"]),
                   constituencies=[ConstituencyOut(id=c.id, name=c.name, booths=n) for c, n in o["rows"]])
@@ -48,8 +49,8 @@ def admin_add_constituency(body: NameIn, user: User = Depends(admin_required), d
     return CreatedOut(id=c.id)
 
 
-def _account(db: Session, user_id: int) -> User:
-    target = db.get(User, user_id)
+def _account(db: Session, user: User, user_id: int) -> User:
+    target = db.scalar(select(User).where(User.id == user_id, User.organisation_id == user.organisation_id))
     if not target:
         raise HTTPException(404, "Account not found")
     return target
@@ -57,7 +58,7 @@ def _account(db: Session, user_id: int) -> User:
 
 @router.get("/admin/users", response_model=AccountsOut)
 def admin_users(user: User = Depends(admin_required), db: Session = Depends(get_db)):
-    o = user_service.listing(db)
+    o = user_service.listing(db, user)
     counts = {r.value: o["counts"].get(r.value, 0) for r in Role}
     return AccountsOut(
         users=[AccountOut(id=u.id, name=u.name, phone=u.phone, email=u.email, role=u.role.value,
@@ -82,7 +83,7 @@ def admin_create_user(body: AccountIn, user: User = Depends(admin_required), db:
 def admin_set_constituencies(user_id: int, body: ConstituencyIdsIn, user: User = Depends(admin_required),
                              db: Session = Depends(get_db)):
     try:
-        user_service.set_constituencies(db, user, _account(db, user_id), body.constituency_ids)
+        user_service.set_constituencies(db, user, _account(db, user, user_id), body.constituency_ids)
     except user_service.UserError as e:
         raise HTTPException(400, str(e))
     db.commit()
@@ -92,7 +93,7 @@ def admin_set_constituencies(user_id: int, body: ConstituencyIdsIn, user: User =
 @router.post("/admin/users/{user_id}/active", status_code=204)
 def admin_toggle_user(user_id: int, user: User = Depends(admin_required), db: Session = Depends(get_db)):
     try:
-        user_service.toggle_active(db, user, _account(db, user_id))
+        user_service.toggle_active(db, user, _account(db, user, user_id))
     except user_service.UserError as e:
         raise HTTPException(400, str(e))
     db.commit()
@@ -101,7 +102,7 @@ def admin_toggle_user(user_id: int, user: User = Depends(admin_required), db: Se
 
 @router.post("/admin/users/{user_id}/reset-password", response_model=TempPasswordOut)
 def admin_reset_password(user_id: int, user: User = Depends(admin_required), db: Session = Depends(get_db)):
-    password = people_service.reset_password(db, user, _account(db, user_id))
+    password = people_service.reset_password(db, user, _account(db, user, user_id))
     db.commit()
     return TempPasswordOut(password=password)
 
