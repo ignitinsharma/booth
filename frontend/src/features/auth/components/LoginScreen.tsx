@@ -7,6 +7,7 @@ import { useLoginForm } from "../hooks/useLoginForm";
 import { AuthFormHeader } from "./AuthFormHeader";
 import { AuthShell } from "./AuthShell";
 import { AuthSwitch } from "./AuthSwitch";
+import { FieldError } from "./FieldError";
 import { PasswordInput } from "./PasswordInput";
 
 type Props = { variant: "admin" | "staff" };
@@ -41,12 +42,13 @@ export function LoginScreen({ variant }: Props) {
               placeholder={isAdmin ? "you@example.com" : "98140 12345"}
               value={form.identifier}
               onChange={(e) => form.setIdentifier(e.target.value)}
-              aria-invalid={!!form.error}
-              aria-describedby={form.error ? "login-error" : undefined}
+              aria-invalid={!!form.errors.identifier}
+              aria-describedby={form.errors.identifier ? "identifier-error" : undefined}
               className="text-base md:text-sm"
               required
               autoFocus
             />
+            <FieldError id="identifier-error" message={form.errors.identifier} />
           </div>
 
           <div className="flex flex-col gap-2">
@@ -56,17 +58,18 @@ export function LoginScreen({ variant }: Props) {
               autoComplete="current-password"
               value={form.password}
               onChange={(e) => form.setPassword(e.target.value)}
-              aria-invalid={!!form.error}
-              aria-describedby={form.error ? "login-error" : undefined}
+              aria-invalid={!!form.errors.password}
+              aria-describedby={form.errors.password ? "password-error" : undefined}
               required
             />
+            <FieldError id="password-error" message={form.errors.password} />
           </div>
 
           <p id="login-error" role="alert" aria-live="polite" className="min-h-5 text-sm text-danger">
             {form.error}
           </p>
 
-          <Button type="submit" size="lg" disabled={form.isSubmitting || !form.identifier || !form.password}>
+          <Button type="submit" size="lg" disabled={form.isSubmitting}>
             {form.isSubmitting ? "Signing in…" : "Sign in"}
           </Button>
         </form>
