@@ -1,20 +1,20 @@
 """JSON API core routes."""
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 from ...config import settings
 from ...constants import SYSTEM_ACTOR, THIS_BOOTH_ONLY, UNKNOWN_REPORTER
 from ...db import get_db
-from ...models import AuditLog, Constituency, Issue, Organisation, Role, Task, User
-from ...security import (PERMISSIONS, can, csrf_token, hash_password, login_required, login_user, logout_user,
+from ...models import AuditLog, Issue, Task, User
+from ...security import (PERMISSIONS, can, csrf_token, login_required, login_user, logout_user,
                          staff_required)
 from ...labels import ISSUE_KIND, booth_label
 from ...services import dashboard as dashboard_service
 from ...services import search as search_service
 from ...services import scope, stats
 from ...timeutil import ago, greeting, long_date, when
-from ...services.auth import attempt_login, change_password, normalise_email
+from ...services.auth import (DuplicateEmail, RegisterError, attempt_login, change_password, register_admin)
 from ...services.nav import nav_counts
 from .schemas import (
     AttentionOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPersonOut, BoothTaskOut, DashboardOut, FeedOut,
@@ -52,28 +52,20 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
 @router.post("/auth/signup", response_model=MeOut)
 def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)):
     """Create a workspace and its first admin, then log them in."""
-    name, constituency_name = body.name.strip(), body.constituency.strip()
-    email = normalise_email(body.email)
-    if not name or not email or not body.password or not constituency_name:
-        raise HTTPException(400, "All fields are required.")
-    if len(body.password) < 8:
-        raise HTTPException(400, "Password must be at least 8 characters.")
-    if db.scalar(select(User).where(User.email == email)):
-        raise HTTPException(409, "An account with this email already exists.")
-
     try:
-        org = Organisation(name=constituency_name, is_tenant=True)
-        db.add(org)
-        db.flush()
-        db.add(Constituency(organisation_id=org.id, name=constituency_name))
-        user = User(name=name[:120], email=email, password_hash=hash_password(body.password),
-                    role=Role.admin, organisation=org)
-        db.add(user)
+        user = register_admin(db, name=body.name, email=body.email, password=body.password,
+                              constituency=body.constituency)
         db.commit()
+    except DuplicateEmail as e:
+        db.rollback()
+        raise HTTPException(409, str(e))
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, "An account with this email already exists.")
-    except Exception:
+    except RegisterError as e:
+        db.rollback()
+        raise HTTPException(400, str(e))
+    except SQLAlchemyError:
         db.rollback()
         raise HTTPException(500, "Something went wrong. Please try again.")
 

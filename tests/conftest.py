@@ -1,5 +1,6 @@
 import os
 import tempfile
+import uuid
 
 # configure before the app is imported
 _tmp = tempfile.mkdtemp()
@@ -15,10 +16,12 @@ os.environ["DEBUG"] = "1"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import delete, select  # noqa: E402
 
 from app import cli  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import Organisation  # noqa: E402
 
 ADMIN, LEADER, FIELD, FIELD2 = "9000000001", "9000000002", "9800000000", "9800000003"
 
@@ -83,3 +86,24 @@ def leader():
 @pytest.fixture
 def field():
     return make_client(FIELD)
+
+
+def json_client():
+    """An anonymous JSON client that already holds a CSRF token."""
+    c = Client(app)
+    c.csrf = c.get("/api/v1/csrf").json()["token"]
+    return c
+
+
+def unique_phone() -> str:
+    """A phone that cannot collide with the demo seed or another test."""
+    return f"9{uuid.uuid4().int % 10**9:09d}"
+
+
+def remove_created_tenants(db) -> None:
+    """The suite shares one database; leave only the demo organisation behind."""
+    db.rollback()
+    demo = db.scalar(select(Organisation).where(Organisation.is_tenant.is_(False)))
+    if demo:
+        db.execute(delete(Organisation).where(Organisation.id != demo.id))
+        db.commit()

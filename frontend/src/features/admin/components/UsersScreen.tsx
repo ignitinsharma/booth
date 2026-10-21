@@ -86,6 +86,7 @@ export function UsersScreen() {
                       key={a.id}
                       name={a.name}
                       phone={a.phone}
+                      email={a.email}
                       roleLabel={a.roleLabel}
                       isActive={a.is_active}
                       scope={a.scope}

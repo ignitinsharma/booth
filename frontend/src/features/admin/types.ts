@@ -12,7 +12,8 @@ export type Org = {
 export type Account = {
   id: number;
   name: string;
-  phone: string;
+  phone: string | null;
+  email: string | null;
   role: Role;
   is_active: boolean;
   booths: number[];
@@ -26,7 +27,7 @@ export type Accounts = {
   is_tenant: boolean;
 };
 export type AccountInput = { name: string; phone: string; role: Role; constituency_ids: number[] };
-export type AccountCreated = { id: number; name: string; phone: string; password: string };
+export type AccountCreated = { id: number; name: string; phone: string | null; password: string };
 
 export type ImportKind = "booths" | "people";
 

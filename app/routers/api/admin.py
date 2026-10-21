@@ -9,6 +9,7 @@ from ...labels import ROLE
 from ...services import people as people_service
 from ...services import imports as import_service
 from ...services import org as org_service
+from ...services import scope
 from ...services import users as user_service
 from ...timeutil import ago
 from .schemas import (
@@ -50,7 +51,7 @@ def admin_add_constituency(body: NameIn, user: User = Depends(admin_required), d
 
 
 def _account(db: Session, user: User, user_id: int) -> User:
-    target = db.scalar(select(User).where(User.id == user_id, User.organisation_id == user.organisation_id))
+    target = db.scalar(select(User).where(User.id == user_id, scope.org_filter(User, user)))
     if not target:
         raise HTTPException(404, "Account not found")
     return target
@@ -109,7 +110,7 @@ def admin_reset_password(user_id: int, user: User = Depends(admin_required), db:
 
 async def _import_input(db: Session, user: User, constituency_id: int, file: UploadFile) -> tuple[Constituency, list]:
     const = db.scalar(select(Constituency).where(Constituency.id == constituency_id,
-                                                 Constituency.organisation_id == user.organisation_id))
+                                                 scope.org_filter(Constituency, user)))
     if not const:
         raise HTTPException(404, "Constituency not found")
     try:

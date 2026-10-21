@@ -6,7 +6,7 @@ from sqlalchemy import delete, or_, select
 
 from app.models import Assignment, AuditLog, Booth, Constituency, Organisation, Role, Task, User
 from app.security import hash_password
-from tests.conftest import ADMIN, FIELD, LEADER, Client, app, make_client
+from tests.conftest import ADMIN, FIELD, LEADER, Client, app, make_client, unique_phone
 
 
 @pytest.fixture
@@ -93,9 +93,12 @@ def test_org_lookup_is_the_callers_organisation(admin, other_tenant):
     assert all(c["id"] != tenant["const"].id for c in demo["constituencies"])
 
     name = f"Added {uuid.uuid4().hex[:8]}"
-    assert tenant_client.post_json("/api/v1/admin/constituencies", {"name": name}).status_code == 200
-    assert name in [c["name"] for c in tenant_client.get("/api/v1/admin/org").json()["constituencies"]]
-    assert name not in [c["name"] for c in admin.get("/api/v1/admin/org").json()["constituencies"]]
+    assert tenant_client.post_json("/api/v1/admin/constituencies", {"name": name}).status_code == 400
+    assert name not in [c["name"] for c in tenant_client.get("/api/v1/admin/org").json()["constituencies"]]
+
+    rename = tenant_client.post_json("/api/v1/admin/org", {"name": f"Renamed {uuid.uuid4().hex[:8]}"})
+    assert rename.status_code == 400
+    assert tenant_client.get("/api/v1/admin/org").json()["name"] == tenant["org"].name
 
 
 def _import(client, kind, constituency_id, text):
@@ -104,14 +107,10 @@ def _import(client, kind, constituency_id, text):
                        files={"file": (f"{kind}.csv", text.encode(), "text/csv")})
 
 
-def _phone():
-    return f"9{uuid.uuid4().int % 10**9:09d}"
-
-
 def test_import_people_creates_users_in_the_callers_organisation(other_tenant, db):
     tenant = other_tenant
     client = make_client(tenant["admin"].phone)
-    suffix, phone = uuid.uuid4().hex[:8], _phone()
+    suffix, phone = uuid.uuid4().hex[:8], unique_phone()
 
     r = _import(client, "people", tenant["const"].id,
                 f"name,phone,booth_numbers\nImported {suffix},{phone},1\n")
@@ -135,7 +134,7 @@ def test_import_people_rejects_other_organisations_users_and_writes_nothing(othe
     demo_field = db.scalar(select(User).where(User.phone == FIELD))
     demo_leader = db.scalar(select(User).where(User.phone == LEADER))
     assert demo_field.organisation_id != tenant["org"].id
-    phone = _phone()
+    phone = unique_phone()
 
     r = _import(client, "people", tenant["const"].id,
                 "name,phone,booth_numbers\n"
@@ -161,7 +160,7 @@ def test_import_rejects_other_organisations_constituency(admin, other_tenant, db
     tenant_client = make_client(tenant["admin"].phone)
     demo_admin = db.scalar(select(User).where(User.phone == ADMIN))
     demo_const = db.scalar(select(Constituency).where(Constituency.organisation_id == demo_admin.organisation_id))
-    phone = _phone()
+    phone = unique_phone()
 
     for client, cid, kind, text in (
             (tenant_client, demo_const.id, "booths", "booth_number,village,electors\n777,Cross,10\n"),

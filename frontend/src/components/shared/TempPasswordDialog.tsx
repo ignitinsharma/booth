@@ -12,7 +12,7 @@ type Props = {
   onCopy: () => void;
   onClose: () => void;
   /** Set for a brand-new person: the dialog then reads as their login details. */
-  phone?: string;
+  phone?: string | null;
 };
 
 /** Shows a freshly generated temporary password once. */
