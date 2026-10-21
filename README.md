@@ -30,6 +30,12 @@ For a real deployment, skip `seed-demo` and run `python -m app.cli create-admin 
 The email is the admin-door sign-in; the phone stays available as the legacy fallback. Self-serve signup at
 `/admin/signup` requires a recovery phone; it is stored as its last 10 digits, masked on the admin's own
 account and omitted from the People list and search.
+If you forget your password, use **Forgot password?** from either sign-in page. Enter the account's phone number
+and a new password at `/forgot-password`; the form gives the same response for registered and unregistered numbers.
+Admins return to the email sign-in, while staff return to the phone sign-in. A successful reset ends existing
+sessions. Phone-only recovery means someone who knows a registered number can change its password; the reset
+endpoint limits repeated attempts and records successful resets in the audit log. Add OTP before treating the
+phone number as proof of ownership.
 
 ## Database settings
 

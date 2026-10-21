@@ -15,11 +15,11 @@ from ...services import search as search_service
 from ...services import scope, stats
 from ...timeutil import ago, greeting, long_date, when
 from ...services.auth import (DuplicateEmail, DuplicatePhone, RegisterError, attempt_login, change_password,
-                              mask_phone, register_admin)
+                              mask_phone, register_admin, reset_password)
 from ...services.nav import nav_counts
 from .schemas import (
     AttentionOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPersonOut, BoothTaskOut, DashboardOut, FeedOut,
-    LoginIn, MeOut, NavCountsOut, OrganisationSummaryOut, PasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut,
+    LoginIn, MeOut, NavCountsOut, OrganisationSummaryOut, PasswordIn, ResetPasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut,
     SearchOut, SearchPersonOut, SearchTaskOut, SignupIn,
 )
 
@@ -79,6 +79,14 @@ def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)):
 def logout(request: Request):
     logout_user(request)
     return Response(status_code=204)
+
+
+@router.post("/auth/reset-password")
+def public_reset_password(body: ResetPasswordIn, request: Request, db: Session = Depends(get_db)):
+    error, status = reset_password(request, db, body.phone, body.new, body.confirm)
+    if error:
+        raise HTTPException(status, error)
+    return {"message": "If this phone number is registered, your password has been reset."}
 
 
 @router.post("/account/password", status_code=204)
