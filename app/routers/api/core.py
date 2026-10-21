@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, selectinload
 from ...config import settings
 from ...constants import SYSTEM_ACTOR, THIS_BOOTH_ONLY, UNKNOWN_REPORTER
 from ...db import get_db
-from ...models import AuditLog, Issue, Task, User
+from ...models import AuditLog, Issue, Role, Task, User
 from ...security import (PERMISSIONS, can, csrf_token, login_required, login_user, logout_user,
                          staff_required)
 from ...labels import ISSUE_KIND, booth_label
@@ -14,7 +14,8 @@ from ...services import dashboard as dashboard_service
 from ...services import search as search_service
 from ...services import scope, stats
 from ...timeutil import ago, greeting, long_date, when
-from ...services.auth import (DuplicateEmail, RegisterError, attempt_login, change_password, register_admin)
+from ...services.auth import (DuplicateEmail, DuplicatePhone, RegisterError, attempt_login, change_password,
+                              mask_phone, register_admin)
 from ...services.nav import nav_counts
 from .schemas import (
     AttentionOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPersonOut, BoothTaskOut, DashboardOut, FeedOut,
@@ -28,7 +29,8 @@ router = APIRouter()
 
 def _me(user: User) -> MeOut:
     org = user.organisation
-    return MeOut(id=user.id, name=user.name, phone=user.phone, email=user.email, role=user.role.value,
+    phone = mask_phone(user.phone) if user.role == Role.admin else user.phone
+    return MeOut(id=user.id, name=user.name, phone=phone, email=user.email, role=user.role.value,
                  organisation=OrganisationSummaryOut(id=org.id, name=org.name, is_tenant=org.is_tenant) if org else None,
                  booths=user.booth_numbers,
                  permissions=[key for key, _label, _grants in PERMISSIONS if can(user, key)],
@@ -53,15 +55,15 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
 def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)):
     """Create a workspace and its first admin, then log them in."""
     try:
-        user = register_admin(db, name=body.name, email=body.email, password=body.password,
+        user = register_admin(db, name=body.name, email=body.email, phone=body.phone, password=body.password,
                               constituency=body.constituency)
         db.commit()
-    except DuplicateEmail as e:
+    except (DuplicateEmail, DuplicatePhone) as e:
         db.rollback()
         raise HTTPException(409, str(e))
     except IntegrityError:
         db.rollback()
-        raise HTTPException(409, "An account with this email already exists.")
+        raise HTTPException(409, "An account with this email or phone number already exists.")
     except RegisterError as e:
         db.rollback()
         raise HTTPException(400, str(e))

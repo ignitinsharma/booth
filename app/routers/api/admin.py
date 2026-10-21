@@ -62,7 +62,8 @@ def admin_users(user: User = Depends(admin_required), db: Session = Depends(get_
     o = user_service.listing(db, user)
     counts = {r.value: o["counts"].get(r.value, 0) for r in Role}
     return AccountsOut(
-        users=[AccountOut(id=u.id, name=u.name, phone=u.phone, email=u.email, role=u.role.value,
+        users=[AccountOut(id=u.id, name=u.name, phone=None if u.role == Role.admin else u.phone, email=u.email,
+                          role=u.role.value,
                           is_active=u.is_active, booths=u.booth_numbers,
                           constituency_ids=[c.id for c in u.constituencies],
                           last_seen=ago(u.last_seen_at)) for u in o["users"]],

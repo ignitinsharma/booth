@@ -36,6 +36,10 @@ with a **phone number and password**. Passwords must be at least 8 characters. A
 every new account stays in the caller's organisation. Admins and leaders hand out temporary passwords to
 new field people.
 
+Every new admin also supplies a **recovery phone** at signup. It is stored as its last 10 digits and is
+used only to recover a forgotten password. Only the last two digits are shown on the admin's own account;
+it is omitted from the People page and search. Staff accounts keep their full phone for sign-in.
+
 All "who can see what" rules pass through one place in the code, so the documentation and the live app
 cannot drift apart.
 
@@ -65,8 +69,8 @@ Fourteen things are stored. In order of how they fit together:
 - **Constituency** — an election area. Holds booths.
 - **Booth** — one polling booth. Has a number (unique within its constituency), a village, a polling
   location and an elector count. Booth number is the identifier used everywhere.
-- **User** — a person: admin, leader or field. Has an email (admin login), an optional phone (staff login), a
-  password, and an active flag. One email owns one account.
+- **User** — a person: admin, leader or field. Has an email (admin login), an optional phone (staff login, or
+  the admin's recovery phone), a password, and an active flag. One email owns one account.
 
 **Links**
 - **Assignment** — joins a person to a booth. One person can cover many booths; one booth can have many
@@ -119,7 +123,7 @@ thing as a full page.
 |---|---|---|
 | `/login` | Staff login | Phone number + password for leaders and field workers. Throttled after repeated failures. |
 | `/admin/login` | Admin login | Email + password, matched case-insensitively. Lands on the dashboard. |
-| `/admin/signup` | Admin signup | Name, email, password (at least 8 characters) and constituency; creates the workspace and its first admin. |
+| `/admin/signup` | Admin signup | Name, recovery phone, email, password (at least 8 characters) and constituency; creates the workspace and its first admin. |
 | `/account/password` | Change password (staff) | Change your own password. |
 | `/user/password` | Change password (field) | Same, on the phone. |
 
@@ -162,7 +166,7 @@ Staff pages are gated by permission, so a leader sees fewer items than an admin.
 | `/announcements` | Announcements | Past announcements and their acknowledgement status; create new ones. |
 | `/announcements/new` | New announcement | Compose an announcement. Opens as a modal. |
 | `/reports` | Reports | Analytics across scope, with CSV export for booths and people. |
-| `/account` | My account | Your name, phone, role, campaign, assigned booths, and a link to change password. |
+| `/account` | My account | Your name, phone (masked to the last two digits for admins), role, campaign, assigned booths, and a link to change password. |
 | `/account/password` | Change password | Change your own password. |
 
 ### 5.4 Staff app — admin only

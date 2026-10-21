@@ -6,14 +6,16 @@ import { ApiError } from "@/lib/api";
 import { clearOfflineData } from "@/lib/offline-cache";
 import { authApi, meKey } from "../api";
 
-const EMPTY = { name: "", email: "", password: "", confirm: "", constituency: "" };
+const EMPTY = { name: "", phone: "", email: "", password: "", confirm: "", constituency: "" };
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export type SignupField = keyof typeof EMPTY;
-const FOCUS_ORDER: SignupField[] = ["name", "email", "constituency", "password", "confirm"];
+const FOCUS_ORDER: SignupField[] = ["name", "phone", "email", "constituency", "password", "confirm"];
 
 function validate(values: typeof EMPTY) {
   const errors: Partial<Record<SignupField, string>> = {};
   if (!values.name.trim()) errors.name = "Name is required.";
+  if (!values.phone.replace(/\D/g, "")) errors.phone = "Phone number is required.";
+  else if (values.phone.replace(/\D/g, "").length < 10) errors.phone = "Enter a 10-digit phone number.";
   if (!values.email.trim()) errors.email = "Email is required.";
   else if (!EMAIL_RE.test(values.email.trim())) errors.email = "Enter a valid email address.";
   if (!values.password) errors.password = "Password is required.";
@@ -33,6 +35,7 @@ export function useSignupForm() {
     mutationFn: () =>
       authApi.signup({
         name: values.name.trim(),
+        phone: values.phone.trim(),
         email: values.email.trim(),
         password: values.password,
         constituency: values.constituency.trim(),
@@ -43,7 +46,9 @@ export function useSignupForm() {
       router.replace("/dashboard");
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.status === 409) document.getElementById("email")?.focus();
+      if (error instanceof ApiError && error.status === 409) {
+        document.getElementById(/phone/i.test(error.message) ? "phone" : "email")?.focus();
+      }
     },
   });
 
@@ -54,12 +59,13 @@ export function useSignupForm() {
   };
 
   const conflict = signup.error instanceof ApiError && signup.error.status === 409 ? signup.error : null;
+  const conflictField: SignupField = conflict && /phone/i.test(conflict.message) ? "phone" : "email";
   const formError = signup.error && !conflict ? "Something went wrong. Please try again." : "";
 
   return {
     values,
     setField,
-    errors: conflict ? { ...errors, email: conflict.message } : errors,
+    errors: conflict ? { ...errors, [conflictField]: conflict.message } : errors,
     formError,
     submit: (event: React.FormEvent) => {
       event.preventDefault();
