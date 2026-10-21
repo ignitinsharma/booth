@@ -45,10 +45,6 @@ cp .env.example .env                       # set SECRET_KEY and AP_DB_* (Postgre
 .venv/bin/python -m app.cli create-admin   # real deployments instead of seed-demo
 .venv/bin/uvicorn app.main:app --reload
 
-.venv/bin/pytest -q                                              # all tests (throwaway SQLite)
-.venv/bin/pytest tests/test_workflows.py::test_task_lifecycle -q # single test
-TEST_DATABASE_URL=postgresql+psycopg://user:pw@localhost/booth_db_test .venv/bin/pytest -q
-
 alembic revision --autogenerate -m "..."   # after changing models, then: python -m app.cli init-db
 docker compose up --build                  # app + Postgres 16
 
@@ -131,14 +127,6 @@ per constituency and is the identifier shown in the UI. Leaders get constituenci
 
 **Config** (`app/config.py`): a minimal .env loader where real env vars win. DB connection comes from `AP_DB_*`,
 and `DATABASE_URL` overrides it. `settings.validate()` refuses to start with the default SECRET_KEY when `DEBUG=0`.
-
-## Tests
-
-`tests/conftest.py` sets env vars *before* importing the app (SQLite temp DB, `PASSWORD_ITERATIONS=1000`), then
-`drop_all`/`create_all` and `seed_demo()` once per session. So tests depend on the demo seed data (booth numbers,
-phones), and the DB is shared across tests rather than reset per test. `TEST_DATABASE_URL` must name a database
-ending in `_test`. Fixtures `anon`/`admin`/`leader`/`field` are logged-in `TestClient`s; use `client.form(url, data)`
-for POSTs because it adds the CSRF token.
 
 ## Not built yet (README roadmap)
 

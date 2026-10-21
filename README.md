@@ -28,10 +28,6 @@ Open http://localhost:8000. Demo accounts (password `demo1234`):
 
 For a real deployment, skip `seed-demo` and run `python -m app.cli create-admin` instead.
 
-Run the tests: `.venv/bin/pytest -q`. They use a throwaway SQLite file by default. To run them against
-PostgreSQL, point `TEST_DATABASE_URL` at an **empty, disposable** database, for example
-`TEST_DATABASE_URL=postgresql+psycopg://ritu:...@localhost/booth_db_test .venv/bin/pytest -q`.
-
 ## Database settings
 
 The app connects to PostgreSQL using `AP_DB_HOST`, `AP_DB_PORT`, `AP_DB_NAME`, `AP_DB_USER` and
@@ -61,7 +57,6 @@ app/
   static/            app.css, app.js (offline queue), sw.js (service worker), manifest.json
 alembic/             migrations: after changing models run
                      `alembic revision --autogenerate -m "..."` then `python -m app.cli init-db`
-tests/               79 tests: every page per role, security rules, and the main workflows
 ```
 
 ## Booth health score
