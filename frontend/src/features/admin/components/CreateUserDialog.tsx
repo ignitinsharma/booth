@@ -10,15 +10,17 @@ import type { AccountCreated } from "../types";
 import { ConstituencyPicker } from "./ConstituencyPicker";
 
 type Props = {
+  isTenant: boolean;
   constituencies: { id: number; name: string }[];
   onCreated: (created: AccountCreated) => void;
   onClose: () => void;
 };
 
 /** Rendered only while open, so every opening starts with an empty form. */
-export function CreateUserDialog({ constituencies, onCreated, onClose }: Props) {
+export function CreateUserDialog({ isTenant, constituencies, onCreated, onClose }: Props) {
   const c = useCreateUser(onCreated);
   const f = c.fields;
+  const roles = isTenant ? NEW_ROLES.filter((r) => r.value !== "admin") : NEW_ROLES;
   return (
     <Dialog open onOpenChange={(open) => !open && !c.isSaving && onClose()}>
       <DialogContent>
@@ -41,10 +43,10 @@ export function CreateUserDialog({ constituencies, onCreated, onClose }: Props) 
 
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-text">Role</span>
-              <ChoiceGroup label="Role" items={NEW_ROLES} value={f.role} onChange={c.setRole} />
+              <ChoiceGroup label="Role" items={roles} value={f.role} onChange={c.setRole} />
             </div>
 
-            {c.isLeader && (
+            {!isTenant && c.isLeader && (
               <div className="flex flex-col gap-2">
                 <span className="text-sm font-medium text-text">Constituencies</span>
                 <ConstituencyPicker constituencies={constituencies} selected={f.constituency_ids} onToggle={c.toggleConstituency} />

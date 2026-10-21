@@ -23,6 +23,7 @@ export type Accounts = {
   users: Account[];
   counts: Record<Role, number>;
   constituencies: { id: number; name: string }[];
+  is_tenant: boolean;
 };
 export type AccountInput = { name: string; phone: string; role: Role; constituency_ids: number[] };
 export type AccountCreated = { id: number; name: string; phone: string; password: string };

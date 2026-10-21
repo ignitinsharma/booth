@@ -96,6 +96,7 @@ export function useUsers() {
     })),
     actionError: action.error?.message ?? "",
     constituencies: data?.constituencies ?? [],
+    isTenant: data?.is_tenant ?? false,
 
     // ⋯ menu → confirm dialog
     confirm,
