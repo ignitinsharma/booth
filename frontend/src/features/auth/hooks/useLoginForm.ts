@@ -21,6 +21,7 @@ export function useLoginForm() {
   const next = safeNext(useSearchParams().get("next"));
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<{ identifier?: string; password?: string }>({});
 
   // already signed in: go straight on
   const { data: me } = useQuery({ queryKey: meKey, queryFn: authApi.me, retry: false });
@@ -40,10 +41,28 @@ export function useLoginForm() {
   return {
     identifier,
     password,
-    setIdentifier,
-    setPassword,
+    setIdentifier: (value: string) => {
+      setIdentifier(value);
+      setErrors((current) => ({ ...current, identifier: undefined }));
+      if (login.isError) login.reset();
+    },
+    setPassword: (value: string) => {
+      setPassword(value);
+      setErrors((current) => ({ ...current, password: undefined }));
+      if (login.isError) login.reset();
+    },
+    errors,
     submit: (event: React.FormEvent) => {
       event.preventDefault();
+      const next = {
+        identifier: identifier.trim() ? undefined : "This field is required.",
+        password: password ? undefined : "Password is required.",
+      };
+      setErrors(next);
+      if (next.identifier || next.password) {
+        document.getElementById(next.identifier ? "identifier" : "password")?.focus();
+        return;
+      }
       login.mutate();
     },
     isSubmitting: login.isPending || login.isSuccess,

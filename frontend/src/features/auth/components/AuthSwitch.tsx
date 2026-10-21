@@ -23,7 +23,7 @@ export function AuthSwitch({ active }: Props) {
             href={item.href}
             aria-current={selected ? "page" : undefined}
             className={cn(
-              "flex h-10 items-center justify-center rounded-md border px-3 text-sm font-medium transition-colors",
+              "flex h-10 items-center justify-center rounded-lg border px-3 text-sm font-medium transition-colors",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
               selected
                 ? "border-border bg-surface text-text"
