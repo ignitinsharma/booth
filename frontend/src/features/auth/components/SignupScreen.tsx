@@ -44,6 +44,27 @@ export function SignupScreen() {
           </div>
 
           <div className="flex flex-col gap-2">
+            <Label htmlFor="phone">Recovery phone</Label>
+            <Input
+              id="phone"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel"
+              maxLength={20}
+              placeholder="98140 12345"
+              value={v.phone}
+              onChange={(e) => form.setField("phone", e.target.value)}
+              aria-invalid={!!form.errors.phone}
+              aria-describedby={form.errors.phone ? "phone-error" : "phone-help"}
+              className="text-base md:text-sm"
+            />
+            <p id="phone-help" className="text-xs text-text-subtle">
+              Used only to recover your account. Only the last two digits are ever shown.
+            </p>
+            <FieldError id="phone-error" message={form.errors.phone} />
+          </div>
+
+          <div className="flex flex-col gap-2">
             <Label htmlFor="email">Email</Label>
             <Input
               id="email"

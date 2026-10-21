@@ -18,6 +18,11 @@ def normalise_phone(phone: str) -> str:
     return digits[-10:] if len(digits) > 10 else digits
 
 
+def mask_phone(phone: str | None) -> str | None:
+    """Mask all but the last two digits for display: '9814012345' -> '••••••••45'."""
+    return f"{'•' * max(len(phone) - 2, 0)}{phone[-2:]}" if phone else phone
+
+
 def normalise_email(email: str) -> str:
     """Store emails trimmed and lowercase; email accounts are matched case-insensitively."""
     return email.strip().lower()
@@ -34,24 +39,33 @@ class DuplicateEmail(RegisterError):
     pass
 
 
-def register_admin(db: Session, *, name: str, email: str, password: str, constituency: str) -> User:
+class DuplicatePhone(RegisterError):
+    pass
+
+
+def register_admin(db: Session, *, name: str, email: str, phone: str, password: str,
+                   constituency: str) -> User:
     """Create a tenant organisation, its single constituency and its first admin. The caller commits."""
     name, constituency = name.strip(), constituency.strip()
-    email = normalise_email(email)
-    if not name or not email or not password or not constituency:
+    email, phone = normalise_email(email), normalise_phone(phone)
+    if not name or not email or not phone or not password or not constituency:
         raise RegisterError("All fields are required.")
     if not _EMAIL_RE.fullmatch(email):
         raise RegisterError("Enter a valid email address.")
+    if len(phone) != 10:
+        raise RegisterError("Enter a 10-digit phone number.")
     if len(password) < 8:
         raise RegisterError("Password must be at least 8 characters.")
     if db.scalar(select(User).where(User.email == email)):
         raise DuplicateEmail("An account with this email already exists.")
+    if db.scalar(select(User).where(User.phone == phone)):
+        raise DuplicatePhone("An account with this phone number already exists.")
 
     org = Organisation(name=constituency, is_tenant=True)
     db.add(org)
     db.flush()
     db.add(Constituency(organisation_id=org.id, name=constituency))
-    user = User(name=name[:120], email=email, password_hash=hash_password(password), role=Role.admin,
+    user = User(name=name[:120], email=email, phone=phone, password_hash=hash_password(password), role=Role.admin,
                 organisation=org)
     db.add(user)
     db.flush()

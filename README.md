@@ -27,7 +27,9 @@ Open http://localhost:8000. Demo accounts (password `demo1234`):
 | Field person | `9800000000` at `/login` | Harpreet Singh, Booths 14 & 15 (open on a phone, or narrow your browser) |
 
 For a real deployment, skip `seed-demo` and run `python -m app.cli create-admin --email <admin@example.com>` instead.
-The email is the admin-door sign-in; the phone stays available as the legacy fallback.
+The email is the admin-door sign-in; the phone stays available as the legacy fallback. Self-serve signup at
+`/admin/signup` requires a recovery phone; it is stored as its last 10 digits, masked on the admin's own
+account and omitted from the People list and search.
 
 ## Database settings
 

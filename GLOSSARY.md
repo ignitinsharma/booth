@@ -12,3 +12,4 @@ The words this product uses for its people, its workspace and its boundary.
 | **Field worker** | The role stored as `field`. Sees only the booths assigned to them and the tasks attached to those booths. |
 | **Legacy / demo organisation** | The pre-tenancy organisation (`is_tenant = false`) that owns all existing demo data. It keeps multiple constituencies and phone-based accounts so the demo keeps working. |
 | **Tenant isolation** | The rule that every admin-scoped query filters by the caller's organisation. Another organisation's ID returns 404, not 403, so IDs do not leak existence. |
+| **Recovery phone** | The phone number an admin supplies at signup and uses to recover a forgotten password. Stored as its last 10 digits; only the last two are shown on the admin's account, and it never appears in the People list or search. Staff accounts keep their full phone. |

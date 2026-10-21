@@ -55,7 +55,9 @@ cd frontend && npx shadcn@latest add <component>
 ```
 
 No linter is configured. Demo logins: admin `admin@boothops.demo` (email door; phone `9000000001` remains a
-fallback), leader `9000000002`, field `9800000000` (both at the staff door).
+fallback), leader `9000000002`, field `9800000000` (both at the staff door). Self-serve admin signup requires
+a recovery phone; admin `/me` returns it masked to the last two digits, and the People payload omits it.
+Staff `/me` keeps the full phone.
 
 ## Architecture
 

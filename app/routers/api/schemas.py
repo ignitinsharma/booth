@@ -467,6 +467,7 @@ class LoginIn(BaseModel):
 class SignupIn(BaseModel):
     name: str
     email: str
+    phone: str
     password: str
     constituency: str
 
