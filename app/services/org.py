@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..constants import AUDIT_ADMIN
 from ..models import Assignment, Booth, Constituency, Organisation, Role, User
-from . import audit
+from . import audit, scope
 
 
 class OrgError(ValueError):
@@ -26,10 +26,10 @@ def get_org(db: Session, user: User | None = None) -> Organisation:
 def overview(db: Session, user: User) -> dict:
     """The caller's organisation, its constituencies (name order) with booth counts, and its totals."""
     org = get_org(db, user)
-    constituency_ids = select(Constituency.id).where(Constituency.organisation_id == org.id)
+    constituency_ids = scope.org_constituency_ids(user)
     booth_ids = select(Booth.id).where(Booth.constituency_id.in_(constituency_ids))
     rows = db.execute(select(Constituency, func.count(Booth.id)).outerjoin(Booth)
-                      .where(Constituency.organisation_id == org.id)
+                      .where(scope.org_filter(Constituency, user))
                       .group_by(Constituency.id).order_by(Constituency.name)).all()
     totals = {
         "constituencies": len(rows),
@@ -37,7 +37,7 @@ def overview(db: Session, user: User) -> dict:
         "assignments": db.scalar(select(func.count()).select_from(Assignment).where(
             Assignment.booth_id.in_(booth_ids))),
         "people": db.scalar(select(func.count()).select_from(User).where(
-            User.role == Role.field, User.organisation_id == org.id)),
+            User.role == Role.field, scope.org_filter(User, user))),
     }
     return {"org": org, "rows": rows, "totals": totals}
 
@@ -47,6 +47,8 @@ def rename(db: Session, user: User, name: str) -> Organisation:
     name = name.strip()[:200]
     if not name:
         raise OrgError("Enter a name for the organisation")
+    if org.is_tenant:
+        raise OrgError("This workspace's name cannot be changed")
     if name != org.name:
         audit.log(db, user, f"Organisation renamed from {org.name} to {name}", kind=AUDIT_ADMIN)
         org.name = name
@@ -55,8 +57,10 @@ def rename(db: Session, user: User, name: str) -> Organisation:
 
 def add_constituency(db: Session, user: User, name: str) -> Constituency:
     org = get_org(db, user)
+    if org.is_tenant:
+        raise OrgError("This workspace is limited to its single constituency")
     name = name.strip()[:200]
-    if not name or db.scalar(select(Constituency).where(Constituency.organisation_id == org.id,
+    if not name or db.scalar(select(Constituency).where(scope.org_filter(Constituency, user),
                                                         Constituency.name == name)):
         raise OrgError("Enter a new, unique constituency name")
     c = Constituency(organisation_id=org.id, name=name)

@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..constants import AUDIT_ADMIN
-from ..models import User
+from ..models import Constituency, Organisation, Role, User
 from ..security import (clear_failed_logins, hash_password, login_blocked, login_user, record_failed_login,
                         verify_password)
 from . import audit
@@ -19,6 +19,38 @@ def normalise_phone(phone: str) -> str:
 def normalise_email(email: str) -> str:
     """Store emails trimmed and lowercase; email accounts are matched case-insensitively."""
     return email.strip().lower()
+
+
+class RegisterError(ValueError):
+    """A safe, user-facing signup error."""
+
+
+class DuplicateEmail(RegisterError):
+    pass
+
+
+def register_admin(db: Session, *, name: str, email: str, password: str, constituency: str) -> User:
+    """Create a tenant organisation, its single constituency and its first admin. The caller commits."""
+    name, constituency = name.strip(), constituency.strip()
+    email = normalise_email(email)
+    if not name or not email or not password or not constituency:
+        raise RegisterError("All fields are required.")
+    if len(password) < 8:
+        raise RegisterError("Password must be at least 8 characters.")
+    if db.scalar(select(User).where(User.email == email)):
+        raise DuplicateEmail("An account with this email already exists.")
+
+    org = Organisation(name=constituency, is_tenant=True)
+    db.add(org)
+    db.flush()
+    db.add(Constituency(organisation_id=org.id, name=constituency))
+    user = User(name=name[:120], email=email, password_hash=hash_password(password), role=Role.admin,
+                organisation=org)
+    db.add(user)
+    db.flush()
+    audit.log(db, user, f"Workspace {org.name} created", kind=AUDIT_ADMIN)
+    audit.log(db, user, f"Account created for {user.name} (admin)", kind=AUDIT_ADMIN)
+    return user
 
 
 def attempt_login(request: Request, db: Session, identifier: str, password: str) -> tuple[User | None, str, int]:

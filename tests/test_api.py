@@ -3,13 +3,7 @@ from sqlalchemy import func, select
 
 from app.models import Booth, Task, User
 from app.security import hash_password, verify_password
-from tests.conftest import ADMIN, FIELD, FIELD2, LEADER, Client, app
-
-
-def json_client():
-    c = Client(app)
-    c.csrf = c.get("/api/v1/csrf").json()["token"]
-    return c
+from tests.conftest import ADMIN, FIELD, FIELD2, LEADER, json_client
 
 
 def api_login(c, phone, password="demo1234"):

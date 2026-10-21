@@ -71,13 +71,13 @@ def test_demo_seed_attaches_every_user_to_the_demo_organisation(db):
     demo = list(db.scalars(select(User).where(User.phone.in_(("9000000001", "9000000002", "9800000000")))))
     assert len(demo) == 3 and all(u.organisation_id == org.id for u in demo)
     admin = db.scalar(select(User).where(User.phone == ADMIN))
-    assert admin.email == "ravi@campaign.local"
+    assert admin.email is None
 
 
 def test_me_exposes_email_and_organisation_and_allows_null_phone(admin, db):
     org = db.scalar(select(Organisation))
     me = admin.get("/api/v1/me").json()
-    assert me["email"] == "ravi@campaign.local"
+    assert me["email"] is None
     assert me["phone"] == ADMIN
     assert me["organisation"] == {"id": org.id, "name": org.name, "is_tenant": False}
 
@@ -89,7 +89,7 @@ def test_me_exposes_email_and_organisation_and_allows_null_phone(admin, db):
         me = admin.get("/api/v1/me").json()
         assert me["phone"] is None and me["email"] == "boss@example.com"
     finally:
-        user.phone, user.email = old_phone, "ravi@campaign.local"
+        user.phone, user.email = old_phone, None
         db.commit()
 
 
@@ -100,7 +100,7 @@ def test_account_and_org_payloads_expose_email_and_tenant_flag(admin, db):
     accounts = admin.get("/api/v1/admin/users").json()
     assert accounts["is_tenant"] is False
     ravi = next(u for u in accounts["users"] if u["phone"] == ADMIN)
-    assert ravi["email"] == "ravi@campaign.local"
+    assert ravi["email"] is None
 
     user = db.scalar(select(User).where(User.phone == FIELD2))
     user.phone = None

@@ -88,7 +88,9 @@ def assign(db: Session, actor: User, person_id: int | None, new_name: str, new_p
            contact: str) -> tuple[User, list[int], str | None]:
     """Set which of the actor's booths a person covers, creating them if needed."""
     allowed = {b.id: b for b in scope.booths(db, actor)}
-    chosen = [allowed[i] for i in dict.fromkeys(booth_ids) if i in allowed]
+    if any(i not in allowed for i in booth_ids):
+        raise HTTPException(404, "Booth not found")
+    chosen = [allowed[i] for i in dict.fromkeys(booth_ids)]
     password = None
     if person_id:
         person = scope.get_person(db, actor, person_id)

@@ -32,7 +32,7 @@ is being covered, combining recent activity, tasks, issues and daily updates.
 An admin is a leader with extra powers; a leader is a field person who can also plan. Admins sign in at
 `/admin/login` with an **email and password** (the email is matched case-insensitively); legacy admin
 accounts can still use their phone at `/login`. Supervisors (leaders) and field workers sign in at `/login`
-with a **phone number and password**. A tenant admin can create only supervisors and field workers, and
+with a **phone number and password**. Passwords must be at least 8 characters. A tenant admin can create only supervisors and field workers, and
 every new account stays in the caller's organisation. Admins and leaders hand out temporary passwords to
 new field people.
 
@@ -119,7 +119,7 @@ thing as a full page.
 |---|---|---|
 | `/login` | Staff login | Phone number + password for leaders and field workers. Throttled after repeated failures. |
 | `/admin/login` | Admin login | Email + password, matched case-insensitively. Lands on the dashboard. |
-| `/admin/signup` | Admin signup | Name, email, password and constituency; creates the workspace and its first admin. |
+| `/admin/signup` | Admin signup | Name, email, password (at least 8 characters) and constituency; creates the workspace and its first admin. |
 | `/account/password` | Change password (staff) | Change your own password. |
 | `/user/password` | Change password (field) | Same, on the phone. |
 

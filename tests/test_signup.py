@@ -1,26 +1,15 @@
 """Ticket #7: self-serve admin signup creates one tenant, one constituency and one admin."""
 import pytest
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 
-from app.models import Constituency, Organisation, Role, User
-from tests.conftest import Client, app
+from app.models import AuditLog, Constituency, Organisation, Role, User
+from tests.conftest import json_client, remove_created_tenants
 
 
 @pytest.fixture(autouse=True)
-def remove_created_tenants(db):
-    """The suite shares one database; leave only the demo organisation behind."""
+def clean_tenants(db):
     yield
-    db.rollback()
-    demo = db.scalar(select(Organisation).where(Organisation.is_tenant.is_(False)))
-    if demo:
-        db.execute(delete(Organisation).where(Organisation.id != demo.id))
-        db.commit()
-
-
-def json_client():
-    c = Client(app)
-    c.csrf = c.get("/api/v1/csrf").json()["token"]
-    return c
+    remove_created_tenants(db)
 
 
 def signup_body(**overrides):
@@ -72,6 +61,9 @@ def test_signup_creates_org_constituency_and_admin_then_logs_in(db):
     assert org.is_tenant is True and org.name == "Green Valley"
     constituency = db.scalar(select(Constituency).where(Constituency.organisation_id == org.id))
     assert constituency is not None and constituency.name == "Green Valley"
+    actions = set(db.scalars(select(AuditLog.action).where(AuditLog.actor_id == user.id)))
+    assert "Workspace Green Valley created" in actions
+    assert "Account created for Asha Verma (admin)" in actions
 
 
 def test_duplicate_email_returns_409_and_writes_nothing(db):

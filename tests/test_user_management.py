@@ -4,9 +4,9 @@ import uuid
 import pytest
 from sqlalchemy import delete, func, select
 
-from app.models import Assignment, AuditLog, Booth, Constituency, Organisation, User
+from app.models import Announcement, Assignment, AuditLog, Booth, Constituency, Organisation, User
 from app.security import hash_password
-from tests.conftest import FIELD, make_client
+from tests.conftest import FIELD, make_client, unique_phone
 
 
 @pytest.fixture
@@ -36,12 +36,8 @@ def tenant(db):
         db.commit()
 
 
-def _phone():
-    return f"9{uuid.uuid4().int % 10**9:09d}"
-
-
 def _create(client, **body):
-    return client.post_json("/api/v1/admin/users", {"name": "New Person", "phone": _phone(), "role": "field", **body})
+    return client.post_json("/api/v1/admin/users", {"name": "New Person", "phone": unique_phone(), "role": "field", **body})
 
 
 def test_tenant_admin_cannot_create_admin(tenant, db):
@@ -57,7 +53,7 @@ def test_tenant_admin_cannot_create_admin(tenant, db):
 def test_tenant_supervisor_is_auto_bound_to_the_single_constituency(tenant, db):
     db.rollback()
     foreign = db.scalar(select(Constituency).where(Constituency.organisation_id != tenant["org"].id))
-    phone = _phone()
+    phone = unique_phone()
     r = _create(tenant["client"], name="Tenant Supervisor", phone=phone, role="leader",
                 constituency_ids=[foreign.id])
 
@@ -71,7 +67,7 @@ def test_legacy_organisation_still_allows_multiple_constituencies(admin, db):
     db.rollback()
     ids = [c.id for c in db.scalars(select(Constituency).where(Constituency.name.in_(("Ludhiana", "Jagraon"))))]
     assert len(ids) == 2
-    phone = _phone()
+    phone = unique_phone()
 
     r = _create(admin, name="Legacy Supervisor", phone=phone, role="leader", constituency_ids=ids)
     assert r.status_code == 200, r.text
@@ -96,7 +92,7 @@ def test_cross_tenant_user_writes_return_404(tenant, db):
 def test_organisation_membership_cannot_be_changed_through_the_api(tenant, db):
     db.rollback()
     demo_org = db.scalar(select(Organisation).where(Organisation.is_tenant.is_(False)))
-    phone = _phone()
+    phone = unique_phone()
 
     r = _create(tenant["client"], name="Stays Here", phone=phone, organisation_id=demo_org.id)
     assert r.status_code == 200, r.text
@@ -107,17 +103,32 @@ def test_organisation_membership_cannot_be_changed_through_the_api(tenant, db):
 
 def test_field_workers_are_assigned_only_to_booths_in_the_callers_organisation(admin, tenant, db):
     db.rollback()
-    phone = _phone()
+    phone = unique_phone()
     created = _create(admin, name="Demo Field", phone=phone, role="field")
     assert created.status_code == 200, created.text
 
     r = admin.post_json("/api/v1/assign", {"person_id": created.json()["id"],
                                            "booth_ids": [tenant["booth"].id], "contact": "none"})
-    assert r.status_code == 200
-    assert r.json()["booths"] == []
+    assert r.status_code == 404
+    assert r.json()["detail"] == "Booth not found"
     db.rollback()
     assert db.scalar(select(Assignment).where(Assignment.user_id == created.json()["id"])) is None
 
     db.execute(delete(AuditLog).where(AuditLog.actor_id == created.json()["id"]))
     db.execute(delete(User).where(User.id == created.json()["id"]))
     db.commit()
+
+
+def test_announcements_reject_foreign_booths_and_write_nothing(admin, tenant, db):
+    db.rollback()
+    demo_booth = db.scalar(select(Booth).where(Booth.number == 14))
+    before = db.scalar(select(func.count()).select_from(Announcement))
+
+    for client, booth_id in ((tenant["client"], demo_booth.id), (admin, tenant["booth"].id)):
+        r = client.post_json("/api/v1/announcements", {"title": "Cross tenant", "body": "Nope",
+                                                       "audience": "selected", "booth_ids": [booth_id]})
+        assert r.status_code == 404
+        assert r.json()["detail"] == "Booth not found"
+
+    db.rollback()
+    assert db.scalar(select(func.count()).select_from(Announcement)) == before

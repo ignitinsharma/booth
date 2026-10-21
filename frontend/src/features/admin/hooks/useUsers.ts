@@ -12,12 +12,12 @@ import type { Account, AccountCreated } from "../types";
 const ROLES: Role[] = ["admin", "leader", "field"];
 type Filter = Role | "all";
 type Confirm = { kind: "reset" | "toggle"; account: Account };
-type Shown = { name: string; password: string; phone?: string };
+type Shown = { name: string; password: string; phone?: string | null };
 
 function matches(a: Account, q: string) {
   const ql = q.trim().toLowerCase();
   const digits = ql.replace(/\D/g, "");
-  return !ql || a.name.toLowerCase().includes(ql) || (digits !== "" && a.phone.includes(digits));
+  return !ql || a.name.toLowerCase().includes(ql) || (digits !== "" && (a.phone ?? "").includes(digits));
 }
 
 export function useUsers() {

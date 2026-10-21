@@ -6,9 +6,24 @@ from sqlalchemy.orm import Session, selectinload
 from ..models import Assignment, Booth, Constituency, Role, User, leader_constituencies
 
 
-def _org_constituencies(user: User) -> Select:
+def org_filter(model, user: User):
+    """The condition that keeps rows of an organisation-owned model inside the caller's organisation."""
+    return model.organisation_id == user.organisation_id
+
+
+def org_constituency_ids(user: User) -> Select:
     """A SELECT of the constituency ids inside the user's organisation."""
-    return select(Constituency.id).where(Constituency.organisation_id == user.organisation_id)
+    return select(Constituency.id).where(org_filter(Constituency, user))
+
+
+def org_user_ids(user: User) -> Select:
+    """A SELECT of the user ids inside the user's organisation."""
+    return select(User.id).where(org_filter(User, user))
+
+
+def org_booth_ids(user: User) -> Select:
+    """A SELECT of the booth ids inside the user's organisation."""
+    return select(Booth.id).where(Booth.constituency_id.in_(org_constituency_ids(user)))
 
 
 def booth_ids(user: User) -> Select:
@@ -21,7 +36,7 @@ def booth_ids(user: User) -> Select:
     else:
         q = select(Booth.id).where(Booth.id.in_(
             select(Assignment.booth_id).where(Assignment.user_id == user.id)))
-    return q.where(Booth.constituency_id.in_(_org_constituencies(user)))
+    return q.where(Booth.constituency_id.in_(org_constituency_ids(user)))
 
 
 def booths(db: Session, user: User) -> list[Booth]:

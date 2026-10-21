@@ -6,7 +6,7 @@ from ..constants import AUDIT_ADMIN
 from ..models import Assignment, Constituency, Role, User
 from .auth import normalise_phone
 from ..security import hash_password, temp_password
-from . import audit
+from . import audit, scope
 
 
 class UserError(ValueError):
@@ -15,7 +15,7 @@ class UserError(ValueError):
 
 def listing(db: Session, user: User, role: str = "") -> dict:
     """The caller's organisation's accounts (role then name, at most 500), counts and constituencies."""
-    q = select(User).where(User.organisation_id == user.organisation_id).options(
+    q = select(User).where(scope.org_filter(User, user)).options(
         selectinload(User.assignments).selectinload(Assignment.booth),
         selectinload(User.constituencies)).order_by(User.role, User.name)
     if role in Role.__members__:
@@ -23,17 +23,17 @@ def listing(db: Session, user: User, role: str = "") -> dict:
     return {
         "users": list(db.scalars(q.limit(500))),
         "counts": {r.value: n for r, n in db.execute(
-            select(User.role, func.count()).where(User.organisation_id == user.organisation_id)
+            select(User.role, func.count()).where(scope.org_filter(User, user))
             .group_by(User.role))},
         "constituencies": list(db.scalars(select(Constituency)
-                                          .where(Constituency.organisation_id == user.organisation_id)
+                                          .where(scope.org_filter(Constituency, user))
                                           .order_by(Constituency.name))),
     }
 
 
 def _constituencies(db: Session, actor: User, ids: list[int]) -> list[Constituency]:
     return list(db.scalars(select(Constituency).where(
-        Constituency.id.in_(ids), Constituency.organisation_id == actor.organisation_id))) if ids else []
+        Constituency.id.in_(ids), scope.org_filter(Constituency, actor)))) if ids else []
 
 
 def create(db: Session, actor: User, *, name: str, phone: str, role: str,
@@ -52,7 +52,7 @@ def create(db: Session, actor: User, *, name: str, phone: str, role: str,
                organisation=actor.organisation)
     if new.role == Role.leader:
         new.constituencies = (list(db.scalars(select(Constituency).where(
-            Constituency.organisation_id == actor.organisation_id))) if tenant
+            scope.org_filter(Constituency, actor)))) if tenant
             else _constituencies(db, actor, constituency_ids))
     db.add(new)
     audit.log(db, actor, f"Account created for {new.name} ({role})", kind=AUDIT_ADMIN)

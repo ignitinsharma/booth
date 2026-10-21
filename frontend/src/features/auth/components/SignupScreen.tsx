@@ -7,10 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSignupForm } from "../hooks/useSignupForm";
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  return message ? <p id={id} role="alert" className="text-xs text-danger">{message}</p> : null;
-}
+import { FieldError } from "./FieldError";
 
 export function SignupScreen() {
   const form = useSignupForm();

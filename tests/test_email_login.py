@@ -1,26 +1,13 @@
 """Ticket #8: admins sign in with email; phone keeps working for staff and legacy admins."""
 import pytest
-from sqlalchemy import delete, select
 
-from app.models import Organisation
-from tests.conftest import ADMIN, Client, app
+from tests.conftest import ADMIN, json_client, remove_created_tenants
 
 
 @pytest.fixture(autouse=True)
-def remove_created_tenants(db):
-    """The suite shares one database; leave only the demo organisation behind."""
+def clean_tenants(db):
     yield
-    db.rollback()
-    demo = db.scalar(select(Organisation).where(Organisation.is_tenant.is_(False)))
-    if demo:
-        db.execute(delete(Organisation).where(Organisation.id != demo.id))
-        db.commit()
-
-
-def json_client():
-    c = Client(app)
-    c.csrf = c.get("/api/v1/csrf").json()["token"]
-    return c
+    remove_created_tenants(db)
 
 
 def signup(c, email="asha.verma@example.com"):

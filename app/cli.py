@@ -84,7 +84,7 @@ def seed_demo() -> None:
                       polling_location=f"Govt School, {v}")
             booths[b.number] = b
             db.add(b)
-        admin = User(name="Ravi Sharma", phone="9000000001", email="ravi@campaign.local", role=Role.admin,
+        admin = User(name="Ravi Sharma", phone="9000000001", role=Role.admin,
                      password_hash=pw, organisation=org)
         leader = User(name="Simran Gill", phone="9000000002", role=Role.leader, password_hash=pw,
                       organisation=org, constituencies=[const])
