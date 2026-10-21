@@ -24,7 +24,7 @@ router = APIRouter()
 def admin_org(user: User = Depends(admin_required), db: Session = Depends(get_db)):
     o = org_service.overview(db)
     db.commit()  # get_org creates the organisation on first use
-    return OrgOut(name=o["org"].name, totals=OrgTotalsOut(**o["totals"]),
+    return OrgOut(name=o["org"].name, is_tenant=o["org"].is_tenant, totals=OrgTotalsOut(**o["totals"]),
                   constituencies=[ConstituencyOut(id=c.id, name=c.name, booths=n) for c, n in o["rows"]])
 
 
@@ -60,10 +60,12 @@ def admin_users(user: User = Depends(admin_required), db: Session = Depends(get_
     o = user_service.listing(db)
     counts = {r.value: o["counts"].get(r.value, 0) for r in Role}
     return AccountsOut(
-        users=[AccountOut(id=u.id, name=u.name, phone=u.phone, role=u.role.value, is_active=u.is_active,
-                          booths=u.booth_numbers, constituency_ids=[c.id for c in u.constituencies],
+        users=[AccountOut(id=u.id, name=u.name, phone=u.phone, email=u.email, role=u.role.value,
+                          is_active=u.is_active, booths=u.booth_numbers,
+                          constituency_ids=[c.id for c in u.constituencies],
                           last_seen=ago(u.last_seen_at)) for u in o["users"]],
-        counts=counts, constituencies=[ConstituencyOptionOut(id=c.id, name=c.name) for c in o["constituencies"]])
+        counts=counts, constituencies=[ConstituencyOptionOut(id=c.id, name=c.name) for c in o["constituencies"]],
+        is_tenant=user.organisation.is_tenant if user.organisation else False)
 
 
 @router.post("/admin/users", response_model=AccountCreatedOut)

@@ -39,7 +39,8 @@ def create(db: Session, actor: User, *, name: str, phone: str, role: str,
     if db.scalar(select(User).where(User.phone == phone)):
         raise UserError(f"Phone {phone} is already registered")
     password = temp_password()
-    new = User(name=name.strip()[:120], phone=phone, role=Role(role), password_hash=hash_password(password))
+    new = User(name=name.strip()[:120], phone=phone, role=Role(role), password_hash=hash_password(password),
+               organisation=actor.organisation)
     if new.role == Role.leader:
         new.constituencies = _constituencies(db, constituency_ids)
     db.add(new)

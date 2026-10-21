@@ -254,7 +254,8 @@ def import_people(db: Session, user: User, const: Constituency, rows: list[dict[
         for name, phone, person, bs in plan:
             if person is None:
                 password = temp_password()
-                person = User(name=name, phone=phone, role=Role.field, password_hash=hash_password(password))
+                person = User(name=name, phone=phone, role=Role.field, password_hash=hash_password(password),
+                              organisation=const.organisation)
                 db.add(person)
                 result["created"] += 1
                 result["credentials"].append((name, phone, password))
