@@ -2,7 +2,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { authApi } from "../api";
-import { toastManager } from "@/components/ui/toast";
+import { toastManager } from "@/components/ui/ToastProvider";
 
 const EMPTY = { current: "", new: "", confirm: "" };
 export type PasswordField = keyof typeof EMPTY;

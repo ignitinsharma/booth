@@ -4,18 +4,7 @@ import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { CircleCheck, X } from "lucide-react";
 import { cn } from "cn";
 
-export const toastManager = ToastPrimitive.createToastManager();
-
-export function ToastProvider({ children }: { children: React.ReactNode }) {
-  return (
-    <ToastPrimitive.Provider toastManager={toastManager} timeout={4000}>
-      {children}
-      <ToastViewport />
-    </ToastPrimitive.Provider>
-  );
-}
-
-function ToastViewport() {
+export function ToastViewport() {
   const { toasts } = ToastPrimitive.useToastManager();
 
   return (
@@ -44,7 +33,7 @@ function ToastViewport() {
               </div>
               <ToastPrimitive.Close
                 aria-label="Dismiss notification"
-                className="-mr-1 -mt-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-text-subtle transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="-mr-1 -mt-1 flex size-10 shrink-0 items-center justify-center rounded-lg text-text-subtle transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 <X size={18} strokeWidth={1.75} />
               </ToastPrimitive.Close>
