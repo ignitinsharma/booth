@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { useCloseRouteModal } from "@/components/shared/RouteModalNavigation";
 import { plural } from "@/lib/format";
 import { messagesApi } from "../api";
 import type { Audience } from "../types";
@@ -17,6 +18,7 @@ type Fields = { to: Audience; personId: string; boothId: string; selected: numbe
 
 export function useNewMessage() {
   const router = useRouter();
+  const close = useCloseRouteModal("/messages");
   const queryClient = useQueryClient();
   const params = useSearchParams();
   const { data, isPending, error, refetch } = useQuery({ queryKey: ["message-options"], queryFn: messagesApi.newOptions });
@@ -102,6 +104,6 @@ export function useNewMessage() {
       event.preventDefault();
       if (f.to !== "everyone") send.mutate(); // everyone goes through a confirm dialog
     },
-    cancel: () => router.back(),
+    cancel: close,
   };
 }

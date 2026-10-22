@@ -1,11 +1,13 @@
 import { Suspense } from "react";
-import { NewMessageScreen } from "@/features/messages/components/NewMessageScreen";
+import { MessagesScreen } from "@/features/messages/components/MessagesScreen";
+import { NewMessageDialog } from "@/features/messages/components/NewMessageDialog";
 
 // Suspense: the screen reads ?to=, ?person= and ?booth=, which needs a boundary with Cache Components
 export default function NewMessagePage() {
   return (
     <Suspense>
-      <NewMessageScreen />
+      <MessagesScreen />
+      <NewMessageDialog />
     </Suspense>
   );
 }
