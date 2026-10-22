@@ -8,7 +8,8 @@ import { clearOfflineData } from "@/lib/offline-cache";
 
 /** Only same-site paths, so ?next= can't send people to another website. */
 function safeNext(next: string | null) {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : null;
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login")
+    && !next.startsWith("/admin/login") ? next : null;
 }
 
 /** Where to go after signing in: ?next= if given, else the field app for field people and the dashboard for staff. */
@@ -18,8 +19,9 @@ export function useLoginForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const next = safeNext(useSearchParams().get("next"));
-  const [phone, setPhone] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<{ identifier?: string; password?: string }>({});
 
   // already signed in: go straight on
   const { data: me } = useQuery({ queryKey: meKey, queryFn: authApi.me, retry: false });
@@ -28,7 +30,7 @@ export function useLoginForm() {
   }, [me, next, router]);
 
   const login = useMutation({
-    mutationFn: () => authApi.login(phone, password),
+    mutationFn: () => authApi.login(identifier, password),
     onSuccess: (user) => {
       clearOfflineData(); // a different person may be signing in on this phone
       queryClient.setQueryData(meKey, user); // the shell renders without another request
@@ -37,12 +39,30 @@ export function useLoginForm() {
   });
 
   return {
-    phone,
+    identifier,
     password,
-    setPhone,
-    setPassword,
+    setIdentifier: (value: string) => {
+      setIdentifier(value);
+      setErrors((current) => ({ ...current, identifier: undefined }));
+      if (login.isError) login.reset();
+    },
+    setPassword: (value: string) => {
+      setPassword(value);
+      setErrors((current) => ({ ...current, password: undefined }));
+      if (login.isError) login.reset();
+    },
+    errors,
     submit: (event: React.FormEvent) => {
       event.preventDefault();
+      const next = {
+        identifier: identifier.trim() ? undefined : "This field is required.",
+        password: password ? undefined : "Password is required.",
+      };
+      setErrors(next);
+      if (next.identifier || next.password) {
+        document.getElementById(next.identifier ? "identifier" : "password")?.focus();
+        return;
+      }
       login.mutate();
     },
     isSubmitting: login.isPending || login.isSuccess,

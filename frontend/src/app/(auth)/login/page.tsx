@@ -5,7 +5,7 @@ import { LoginScreen } from "@/features/auth/components/LoginScreen";
 export default function LoginPage() {
   return (
     <Suspense>
-      <LoginScreen />
+      <LoginScreen variant="staff" />
     </Suspense>
   );
 }

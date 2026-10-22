@@ -1,23 +1,26 @@
 """JSON API core routes."""
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 from ...config import settings
 from ...constants import SYSTEM_ACTOR, THIS_BOOTH_ONLY, UNKNOWN_REPORTER
 from ...db import get_db
-from ...models import AuditLog, Issue, Task, User
-from ...security import PERMISSIONS, can, csrf_token, login_required, logout_user, staff_required
+from ...models import AuditLog, Issue, Role, Task, User
+from ...security import (PERMISSIONS, can, csrf_token, login_required, login_user, logout_user,
+                         staff_required)
 from ...labels import ISSUE_KIND, booth_label
 from ...services import dashboard as dashboard_service
 from ...services import search as search_service
 from ...services import scope, stats
 from ...timeutil import ago, greeting, long_date, when
-from ...services.auth import attempt_login, change_password
+from ...services.auth import (DuplicateEmail, DuplicatePhone, RegisterError, attempt_login, change_password,
+                              mask_phone, register_admin, reset_password)
 from ...services.nav import nav_counts
 from .schemas import (
     AttentionOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPersonOut, BoothTaskOut, DashboardOut, FeedOut,
-    LoginIn, MeOut, NavCountsOut, PasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut, SearchOut,
-    SearchPersonOut, SearchTaskOut,
+    LoginIn, MeOut, NavCountsOut, OrganisationSummaryOut, PasswordIn, ResetPasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut,
+    SearchOut, SearchPersonOut, SearchTaskOut, SignupIn,
 )
 
 
@@ -25,9 +28,14 @@ router = APIRouter()
 
 
 def _me(user: User) -> MeOut:
-    return MeOut(id=user.id, name=user.name, phone=user.phone, role=user.role.value, booths=user.booth_numbers,
+    org = user.organisation
+    phone = mask_phone(user.phone) if user.role == Role.admin else user.phone
+    campaign = org.name if org and org.is_tenant else settings.campaign_name
+    return MeOut(id=user.id, name=user.name, phone=phone, email=user.email, role=user.role.value,
+                 organisation=OrganisationSummaryOut(id=org.id, name=org.name, is_tenant=org.is_tenant) if org else None,
+                 booths=user.booth_numbers,
                  permissions=[key for key, _label, _grants in PERMISSIONS if can(user, key)],
-                 campaign=settings.campaign_name)
+                 campaign=campaign)
 
 
 @router.get("/csrf")
@@ -38,9 +46,33 @@ def csrf(request: Request):
 
 @router.post("/auth/login", response_model=MeOut)
 def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
-    user, error, status = attempt_login(request, db, body.phone, body.password)
+    user, error, status = attempt_login(request, db, body.identifier or body.phone or "", body.password)
     if not user:
         raise HTTPException(status, error)
+    return _me(user)
+
+
+@router.post("/auth/signup", response_model=MeOut)
+def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)):
+    """Create a workspace and its first admin, then log them in."""
+    try:
+        user = register_admin(db, name=body.name, email=body.email, phone=body.phone, password=body.password,
+                              constituency=body.constituency)
+        db.commit()
+    except (DuplicateEmail, DuplicatePhone) as e:
+        db.rollback()
+        raise HTTPException(409, str(e))
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "An account with this email or phone number already exists.")
+    except RegisterError as e:
+        db.rollback()
+        raise HTTPException(400, str(e))
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(500, "Something went wrong. Please try again.")
+
+    login_user(request, user)
     return _me(user)
 
 
@@ -48,6 +80,14 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
 def logout(request: Request):
     logout_user(request)
     return Response(status_code=204)
+
+
+@router.post("/auth/reset-password")
+def public_reset_password(body: ResetPasswordIn, request: Request, db: Session = Depends(get_db)):
+    error, status = reset_password(request, db, body.phone, body.new, body.confirm)
+    if error:
+        raise HTTPException(status, error)
+    return {"message": "If this phone number is registered, your password has been reset."}
 
 
 @router.post("/account/password", status_code=204)

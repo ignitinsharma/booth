@@ -11,13 +11,14 @@ export const ACCOUNT_COLUMNS =
 
 type Props = {
   name: string;
-  phone: string;
+  phone: string | null;
+  email: string | null;
   roleLabel: string;
   isActive: boolean;
   scope: string;
   lastSeen: string;
   isMe: boolean;
-  isLeader: boolean;
+  canEditConstituencies: boolean;
   busy: boolean;
   /** Field people open their detail page; staff accounts have none. */
   href?: string;
@@ -42,7 +43,7 @@ export function AccountRow(p: Props) {
             {p.isMe && <span className="shrink-0 text-xs text-text-subtlest">(you)</span>}
             {!p.isActive && <Lozenge>Inactive</Lozenge>}
           </span>
-          <span className="text-xs tabular-nums text-text-subtle">{p.phone}</span>
+          <span className="truncate text-xs tabular-nums text-text-subtle">{p.phone ?? p.email ?? "—"}</span>
         </span>
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-subtle md:contents">
           <span className="md:text-sm md:text-text">{p.roleLabel}</span>
@@ -55,7 +56,7 @@ export function AccountRow(p: Props) {
           <Ellipsis />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          {p.isLeader && (
+          {p.canEditConstituencies && (
             <DropdownMenuItem onClick={p.onEditConstituencies}>
               <MapPinned /> Edit constituencies
             </DropdownMenuItem>

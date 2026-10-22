@@ -37,6 +37,7 @@ export function useOrg() {
     isLoading: !me || (isAdmin && isPending),
     error: error?.message ?? "",
     retry: () => refetch(),
+    isTenant: data?.is_tenant ?? false,
     totals: data?.totals,
     constituencies: data?.constituencies ?? [],
 

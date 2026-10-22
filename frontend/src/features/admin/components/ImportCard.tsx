@@ -50,17 +50,19 @@ export function ImportCard({ kind, title, constituencyLabel, sample, note, const
               <span className="text-sm font-medium text-text">File</span>
               <div className="flex min-w-0 items-center gap-3">
                 <Button variant="outline" nativeButton={false} render={<label htmlFor={`${id}-file`} />} className="shrink-0 cursor-pointer">
-                  <FileUp /> Choose CSV
+                  <FileUp /> Choose file
                 </Button>
                 <span className="min-w-0 truncate text-sm text-text-subtle">{i.fileName || "No file chosen"}</span>
                 <input
                   id={`${id}-file`}
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   className="sr-only"
                   onChange={(e) => i.setFile(e.target.files?.[0] ?? null)}
                 />
               </div>
+              <p className="text-xs text-text-subtle">Supported file types: .csv and .xlsx</p>
+              {i.fileError && <p role="alert" className="text-sm text-danger">{i.fileError}</p>}
             </div>
 
             {kind === "booths" && (

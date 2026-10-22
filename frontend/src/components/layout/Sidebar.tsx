@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   campaign?: string;
+  roleLabel?: string;
   items: NavLink[];
   adminItems: NavLink[];
   /** Expanded shows labels (240px); collapsed is a 64px icon rail. */
@@ -84,7 +85,7 @@ function Group({ title, items, expanded, first, onNavigate }: { title: string; i
 }
 
 /** Labeled Jira-style sidebar (DESIGN.md §7) that collapses to a 64px icon rail. */
-export function Sidebar({ campaign, items, adminItems, expanded, onToggle, onNavigate, className }: Props) {
+export function Sidebar({ campaign, roleLabel, items, adminItems, expanded, onToggle, onNavigate, className }: Props) {
   return (
     <nav
       aria-label="Main"
@@ -94,7 +95,7 @@ export function Sidebar({ campaign, items, adminItems, expanded, onToggle, onNav
         {expanded && campaign && (
           <div className="mb-1 px-3">
             <p className="truncate text-sm font-semibold text-text">{campaign}</p>
-            <p className="text-xs text-text-subtlest">Field operations</p>
+            {roleLabel && <p className="text-xs text-text-subtlest">{roleLabel}</p>}
           </div>
         )}
         <Group title="Campaign" items={items} expanded={expanded} first onNavigate={onNavigate} />

@@ -1,4 +1,5 @@
 """Announcements targeted at booths, separate from chat and optionally acknowledged."""
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -49,7 +50,9 @@ def publish(db: Session, user: User, *, title: str, body: str, audience: str, bo
     """Raises AnnouncementError with a user-facing message. The caller commits."""
     allowed = {b.id: b for b in scope.booths(db, user)}
     if audience == "selected":
-        targets = [allowed[i] for i in dict.fromkeys(booth_ids) if i in allowed]
+        if any(i not in allowed for i in booth_ids):
+            raise HTTPException(404, "Booth not found")
+        targets = [allowed[i] for i in dict.fromkeys(booth_ids)]
     else:
         targets = list(allowed.values())
     if not targets or not title.strip() or not body.strip():

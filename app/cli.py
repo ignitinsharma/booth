@@ -16,9 +16,10 @@ from .config import BASE_DIR, settings
 from .db import SessionLocal
 from .models import (Assignment, AuditLog, Booth, Constituency, DailyUpdate, Issue, IssueKind, IssueStatus,
                      Organisation, Priority, Role, Task, TaskEvent, TaskStatus, Upload, User)
-from .services.auth import normalise_phone
+from .services.auth import normalise_phone, normalise_email
 from .security import hash_password
 from .services import messaging
+from .services import org as org_service
 from .timeutil import local_today, timedelta, utcnow
 
 
@@ -29,18 +30,27 @@ def init_db() -> None:
     print("Database is up to date.")
 
 
-def create_admin(name: str | None, phone: str | None) -> None:
+def create_admin(name: str | None, phone: str | None, email: str | None = None) -> None:
     name = name or input("Name: ").strip()
     phone = normalise_phone(phone or input("Phone: "))
+    email = normalise_email(email) if email else None
     password = getpass.getpass("Password (8+ characters): ")
     if len(password) < 8:
         sys.exit("Password too short.")
     with SessionLocal() as db:
         if db.scalar(select(User).where(User.phone == phone)):
             sys.exit(f"A user with phone {phone} already exists.")
-        db.add(User(name=name, phone=phone, role=Role.admin, password_hash=hash_password(password)))
+        if email and db.scalar(select(User).where(User.email == email)):
+            sys.exit(f"A user with email {email} already exists.")
+        org = org_service.get_org(db)
+        db.add(User(name=name, phone=phone, email=email, role=Role.admin, password_hash=hash_password(password),
+                    organisation=org))
         db.commit()
-    print(f"Super admin {name} created. Sign in with phone {phone}.")
+    if email:
+        print(f"Super admin {name} created. Sign in at /admin/login with email {email}.")
+    else:
+        print(f"Super admin {name} created. Sign in at /login with phone {phone}. "
+              "Pass --email next time so the admin can use the email door.")
 
 
 VILLAGES = ["Rampura", "Kotli Kalan", "Dhanaula", "Bhagwanpura", "Sekha", "Mehta", "Jhandiala", "Gharuan",
@@ -78,14 +88,15 @@ def seed_demo() -> None:
                       polling_location=f"Govt School, {v}")
             booths[b.number] = b
             db.add(b)
-        admin = User(name="Ravi Sharma", phone="9000000001", role=Role.admin, password_hash=pw)
+        admin = User(name="Ravi Sharma", email="admin@boothops.demo", phone="9000000001", role=Role.admin,
+                     password_hash=pw, organisation=org)
         leader = User(name="Simran Gill", phone="9000000002", role=Role.leader, password_hash=pw,
-                      constituencies=[const])
+                      organisation=org, constituencies=[const])
         db.add_all([admin, leader])
         people = []
         for i, name in enumerate(NAMES):
             u = User(name=name, phone=f"98000000{i:02d}", role=Role.field, password_hash=pw,
-                     last_seen_at=now - timedelta(hours=rnd.randint(0, 72)))
+                     organisation=org, last_seen_at=now - timedelta(hours=rnd.randint(0, 72)))
             for j, n in enumerate(COVER[i]):
                 u.assignments.append(Assignment(booth=booths[n], is_contact=(j == 0 and i < 6)))
             people.append(u)
@@ -137,9 +148,9 @@ def seed_demo() -> None:
         messaging.send_direct(db, leader, people[0], "Please add a photo with the next update.")
         db.commit()
     print("Demo data created. Every demo account uses password: demo1234")
-    print("  Super admin  9000000001  (Ravi Sharma)")
-    print("  Leader       9000000002  (Simran Gill)")
-    print("  Field        9800000000  (Harpreet Singh — Booths 14 & 15)")
+    print("  Super admin  admin@boothops.demo  9000000001  (Ravi Sharma — email door, phone fallback)")
+    print("  Leader       9000000002  (Simran Gill — staff door)")
+    print("  Field        9800000000  (Harpreet Singh — Booths 14 & 15 — staff door)")
 
 
 def check_s3() -> None:
@@ -218,6 +229,7 @@ def main(argv: list[str] | None = None) -> None:
     ca = sub.add_parser("create-admin")
     ca.add_argument("--name")
     ca.add_argument("--phone")
+    ca.add_argument("--email", help="Admin sign-in address. Phone stays available as the legacy fallback.")
     sub.add_parser("seed-demo")
     sub.add_parser("check-s3")
     sub.add_parser("cleanup-uploads")
@@ -225,7 +237,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd == "init-db":
         init_db()
     elif args.cmd == "create-admin":
-        create_admin(args.name, args.phone)
+        create_admin(args.name, args.phone, args.email)
     elif args.cmd == "seed-demo":
         seed_demo()
     elif args.cmd == "check-s3":
