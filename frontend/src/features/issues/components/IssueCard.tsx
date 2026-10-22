@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Camera, ChevronRight, ClipboardPlus, Link2, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { Card } from "@/components/ui/card";
 import { Lozenge, type LozengeTone } from "@/components/ui/lozenge";
 
@@ -19,12 +20,12 @@ type Props = {
   /** Quick actions (only for active issues and people allowed to act). */
   onAcknowledge?: () => void;
   acknowledging?: boolean;
-  createTaskHref?: string;
+  createTaskIssueId?: number;
 };
 
 export function IssueCard({
   id, booth, kindLabel, text, reportedBy, when, hasPhoto, hasVoice, blockingTaskId, status, priority,
-  onAcknowledge, acknowledging, createTaskHref,
+  onAcknowledge, acknowledging, createTaskIssueId,
 }: Props) {
   return (
     <Card className="gap-3 px-5 transition-shadow">
@@ -68,10 +69,10 @@ export function IssueCard({
             {acknowledging ? "Acknowledging…" : "Acknowledge"}
           </Button>
         )}
-        {createTaskHref && (
-          <Button variant="outline" size="sm" nativeButton={false} render={<Link href={createTaskHref} />}>
+        {createTaskIssueId && (
+          <CreateTaskButton variant="outline" size="sm" context={{ issueId: createTaskIssueId }}>
             <ClipboardPlus /> Create task
-          </Button>
+          </CreateTaskButton>
         )}
         <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={`/issues/${id}`} />} className="ml-auto">
           Open <ChevronRight />

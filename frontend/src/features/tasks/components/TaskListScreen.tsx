@@ -4,6 +4,7 @@ import { ClipboardPlus, ClipboardX, CloudOff } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { CreateTaskButton } from "./CreateTaskButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
@@ -21,9 +22,9 @@ export function TaskListScreen() {
         title="Tasks"
         actions={
           list.canCreate && (
-            <Button nativeButton={false} render={<Link href="/tasks/new" />}>
+            <CreateTaskButton>
               <ClipboardPlus /> Create task
-            </Button>
+            </CreateTaskButton>
           )
         }
       />

@@ -1,8 +1,9 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useCloseRouteModal } from "@/components/shared/RouteModalNavigation";
+import { ApiError } from "@/lib/api";
+import { useModalStore } from "@/lib/modal-store";
+import { taskOptionsQuery, type TaskContext } from "../task-options";
 import { tasksApi } from "../api";
 import type { Priority } from "../types";
 
@@ -16,13 +17,10 @@ const NOBODY = "none";
 
 type Fields = { title: string; boothId: string; assigneeId: string; priority: Priority; dueDate: string; dueTime: string; instructions: string };
 
-export function useTaskForm() {
-  const router = useRouter();
-  const close = useCloseRouteModal("/tasks");
+export function useTaskForm(context: TaskContext, modalId: number) {
+  const close = useModalStore((s) => s.close);
   const queryClient = useQueryClient();
-  const params = useSearchParams();
-  const query = `?${new URLSearchParams([...params.entries()].filter(([k]) => ["booth", "person", "issue"].includes(k)))}`;
-  const { data, isPending, error, refetch } = useQuery({ queryKey: ["task-options", query], queryFn: () => tasksApi.newOptions(query) });
+  const { data, isPending, error, refetch } = useQuery(taskOptionsQuery(context));
 
   // Start from the server's pre-fill; only the user's changes are kept in state.
   const [edits, setEdits] = useState<Partial<Fields>>({});
@@ -52,9 +50,11 @@ export function useTaskForm() {
         instructions: f.instructions,
         issue_id: p?.issue_id ?? null,
       }),
-    onSuccess: async ({ id }) => {
-      await Promise.all(["tasks", "booth", "booths", "person", "people", "dashboard", "nav-counts"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
-      router.push(`/tasks/${id}`);
+    onSuccess: () => {
+      close(modalId);
+      for (const key of ["tasks", "booth", "booths", "person", "people", "dashboard", "nav-counts", "issues", "issue", "task-options"]) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
     },
   });
 
@@ -88,11 +88,13 @@ export function useTaskForm() {
     subtitle: p?.issue_id ? "Follow-up for a reported issue" : "Assigned work shows on their phone immediately",
     canSave: !save.isPending && f.title.trim() !== "" && f.boothId !== "",
     isSaving: save.isPending || save.isSuccess,
-    saveError: save.error?.message ?? "",
+    saveError: save.error instanceof ApiError && [400, 404, 409, 422].includes(save.error.status)
+      ? `This task could not be created with the current booth or assignee. Check the selections and try again. ${save.error.message}`
+      : save.error?.message ?? "",
     submit: (event: React.FormEvent) => {
       event.preventDefault();
       save.mutate();
     },
-    cancel: close,
+    cancel: () => close(modalId),
   };
 }

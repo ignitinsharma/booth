@@ -4,6 +4,7 @@ import { ClipboardPlus, CloudOff, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { useDashboard } from "../hooks/useDashboard";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { ActivityGadget, AttentionGadget, HealthGadget, IssuesGadget, OverdueTasksGadget, OverviewGadget } from "./Gadgets";
@@ -25,9 +26,9 @@ export function DashboardScreen() {
         actions={
           <>
             {d.canAssignTask && (
-              <Button variant="outline" nativeButton={false} render={<Link href="/tasks/new" />}>
+              <CreateTaskButton variant="outline">
                 <ClipboardPlus /> Assign task
-              </Button>
+              </CreateTaskButton>
             )}
             {d.canAssignPeople && (
               <Button nativeButton={false} render={<Link href="/assign" />}>

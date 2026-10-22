@@ -1,0 +1,37 @@
+# Store-driven modals: Create task pilot
+
+## Pattern
+
+`frontend/src/lib/modal-store.ts` holds the typed active modal, its props, opening ID, and original focus target. One `ModalHost` is mounted inside the root Providers. It renders nothing during server rendering, observes the existing `/me` cache without fetching or redirecting on public pages, then owns the Base UI Dialog chrome. The registry loads the form on demand; triggers preload the component and its React Query options on hover, focus, or touch. The host also preloads the component while idle. Cold openings show the dialog frame immediately and load only missing content within it.
+
+Open, close, and replace change store state without router navigation. Pathname changes close the active modal, while search-only changes leave it open. A late submit can close only the same opening ID. Logout clears the store. Keep form state in feature hooks and use shared query keys for intent prefetch and dialog data.
+
+The Create task form receives optional booth, person, and issue IDs as typed props. The API remains the authority for available booths, assignees, and issue prefill. A five-minute options freshness window avoids opening refetches after warming. On submit, invalidate only data affected by task creation: tasks, related booth/person/issue views, dashboard, counts, and options. The API still checks permissions and scope.
+
+## Pilot behavior change
+
+Previously, successful Create task pushed `/tasks/{id}` after invalidating related queries. The pilot instead closes the dialog on the current page and invalidates affected queries. A failed submit leaves the entered text in place and shows the API error inline, with explicit guidance for stale booth or assignee selections.
+
+`/tasks/new` redirects to `/tasks` for existing bookmarks. The Create menu's `/assign` entry remains a route because assigning people is an existing full-page workflow rather than a route-mounted dialog.
+
+## Tickets after the pilot
+
+1. Convert New announcement.
+2. Convert New message, preserving its nested audience confirmation.
+3. Convert Import, preserving results and generated credentials after success.
+4. Convert the shared password dialog in staff and field areas.
+5. Isolate Daily Update's session-booth backend/data-flow change, then convert its dialog.
+6. Convert Report issue, preserving early photo/voice upload and offline queue behavior.
+7. Convert staff task detail with a `?task=ID` deep link and the existing API access check.
+8. Convert field task detail and task-to-report replacement.
+9. Remove route-dialog infrastructure, update the add-a-modal guide, and track dirty-form discard confirmation separately.
+
+Task-detail deep-link readers belong inside Suspense. Closing removes only `task` via `replaceState`. No task-detail URL change is part of the Create task pilot. The four existing workflow exceptions are early uploads, offline queuing, visible Import results/credentials, and visible Report success state.
+
+## Batch execution status
+
+Batch 1 order: Pilot → A New announcement → B New message → C Import → H Messages empty state. Batch 2: D Password → E Report → F1 Daily session-booth data flow → F2 Daily dialog. Batch 3: G1 staff task detail → G2 field task detail → final route sweep and route-close cleanup. Stop after each batch for review. Each ticket gets its own commit; record the commit IDs and next ticket here as work completes. The browser measurement script is `/private/tmp/booth-create-task-pilot.mjs`, extended by modal parameters rather than copied per ticket. A combined cold/warm table follows Batch 3.
+
+Announcement publish and message send previously navigated to their list or thread. Their converted dialogs close on the current page after success and invalidate affected queries; the message conversion does not navigate to the new thread.
+
+Current: Pilot implementation verified; commit pending. Next: A New announcement.

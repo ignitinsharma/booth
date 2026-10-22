@@ -61,7 +61,7 @@ export function IssueListScreen() {
                 priority={i.priorityChip}
                 onAcknowledge={i.status === "open" && list.canResolve ? () => list.acknowledge(i.id) : undefined}
                 acknowledging={list.acknowledging === i.id}
-                createTaskHref={i.isActive && list.canCreateTask && !i.follow_up_task_id ? `/tasks/new?issue=${i.id}` : undefined}
+                createTaskIssueId={i.isActive && list.canCreateTask && !i.follow_up_task_id ? i.id : undefined}
               />
             </motion.li>
           ))}
