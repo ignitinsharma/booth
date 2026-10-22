@@ -1,13 +1,13 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useLocation } from "@/hooks/useLocation";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
-import { fieldActions, fieldApi } from "../api";
+import { fieldActions } from "../api";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
 import { uploadFile } from "../uploads";
+import { reportOptionsQuery } from "../report-options";
 import type { ReportInput } from "../types";
 
 export const URGENCY: { value: ReportInput["priority"]; label: string }[] = [
@@ -16,10 +16,9 @@ export const URGENCY: { value: ReportInput["priority"]; label: string }[] = [
   { value: "urgent", label: "Urgent" },
 ];
 
-export function useReportIssue() {
+export function useReportIssue(taskId?: number) {
   const queryClient = useQueryClient();
-  const task = Number(useSearchParams().get("task")) || null;
-  const { data: o, isPending, error, refetch } = useQuery({ queryKey: ["field-report-options", task], queryFn: () => fieldApi.reportOptions(task) });
+  const { data: o, isPending, error, refetch } = useQuery(reportOptionsQuery(taskId ?? null));
   const voice = useVoiceRecorder();
   const q = useOfflineQueue();
   const location = useLocation();

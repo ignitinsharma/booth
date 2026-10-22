@@ -8,6 +8,7 @@ export const modalRegistry = {
   newMessage: () => import("@/features/messages/components/NewMessageDialog").then((m) => m.NewMessageDialog),
   importData: () => import("@/features/admin/components/ImportDialog").then((m) => m.ImportDialog),
   changePassword: () => import("@/features/auth/components/PasswordDialog").then((m) => m.PasswordDialog),
+  reportIssue: () => import("@/features/field/components/ReportIssueDialog").then((m) => m.ReportIssueDialog),
 };
 
 export function preloadModal(name: ModalName) {

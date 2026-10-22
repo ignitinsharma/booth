@@ -19,7 +19,6 @@ export function useFieldHome() {
   const { data, isPending, error, refetch } = useQuery({ queryKey: ["field-home"], queryFn: () => fieldApi.home() });
   const q = useOfflineQueue();
   // the two buttons in the header open modals; fetch their data while the pointer is still on the way
-  const warmReport = usePrefetchOnIntent(["field-report-options", null], () => fieldApi.reportOptions(null));
   const warmDaily = usePrefetchOnIntent(dailyKey(), () => fieldApi.daily());
   const [marked, setMarked] = useState<number[]>([]);  // rows sitting in the Undo window
   const timers = useRef(new Map<number, number>());
@@ -87,7 +86,6 @@ export function useFieldHome() {
     hello: data ? `${data.greeting}, ${data.first_name}` : "",
     covers: data?.covers ?? "",
     noBooth: !!data && data.booth_rows.length === 0,
-    warmReport,
     warmDaily,
 
     // one quiet line under the greeting: what needs attention now

@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useFieldHome } from "../hooks/useFieldHome";
+import { ReportIssueButton } from "./ReportIssueButton";
 import { TaskCard } from "./TaskCard";
 import { WeekChart } from "./WeekChart";
 
@@ -57,9 +58,9 @@ export function FieldHomeScreen() {
           {h.status && <p className="mt-1 text-sm font-medium text-text-subtle">{h.status}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" nativeButton={false} render={<Link href="/user/report" {...h.warmReport} />}>
+          <ReportIssueButton variant="outline">
             <Flag /> Report an issue
-          </Button>
+          </ReportIssueButton>
           <Button variant="outline" nativeButton={false} render={<Link href="/user/daily" {...h.warmDaily} />}>
             <PenLine /> Daily update
           </Button>

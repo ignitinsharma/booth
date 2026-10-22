@@ -29,11 +29,16 @@ function PasswordLoading() {
   return <><DialogHeader><DialogTitle>Change password</DialogTitle><DialogDescription>You stay signed in on this device.</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
 }
 
+function ReportLoading() {
+  return <><DialogHeader><DialogTitle>Report something</DialogTitle><DialogDescription>Your leader sees this immediately</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
+}
+
 const CreateTask = dynamic(modalRegistry.createTask, { ssr: false, loading: TaskLoading });
 const NewAnnouncement = dynamic(modalRegistry.newAnnouncement, { ssr: false, loading: AnnouncementLoading });
 const NewMessage = dynamic(modalRegistry.newMessage, { ssr: false, loading: MessageLoading });
 const ImportData = dynamic(modalRegistry.importData, { ssr: false, loading: ImportLoading });
 const ChangePassword = dynamic(modalRegistry.changePassword, { ssr: false, loading: PasswordLoading });
+const ReportIssue = dynamic(modalRegistry.reportIssue, { ssr: false, loading: ReportLoading });
 
 function ModalLifecycle() {
   const pathname = usePathname();
@@ -72,6 +77,7 @@ export function ModalHost() {
       if (canSendMessage) preloadModal("newMessage");
       if (canImport) preloadModal("importData");
       if (me) preloadModal("changePassword");
+      if (me?.role === "field") preloadModal("reportIssue");
     }, 1500);
     return () => window.clearTimeout(idle);
   }, [mounted, canAnnounce, canSendMessage, canImport, me]);
@@ -80,17 +86,18 @@ export function ModalHost() {
     if (mounted && me && modal?.name === "newAnnouncement" && !canAnnounce) close(modal.id);
     if (mounted && me && modal?.name === "newMessage" && !canSendMessage) close(modal.id);
     if (mounted && me && modal?.name === "importData" && !canImport) close(modal.id);
+    if (mounted && me && modal?.name === "reportIssue" && me.role !== "field") close(modal.id);
   }, [mounted, me, modal, canCreateTask, canAnnounce, canSendMessage, canImport, close]);
 
   if (!mounted) return null;
-  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newMessage" ? canSendMessage : modal?.name === "importData" ? canImport : modal?.name === "changePassword" ? !!me : false;
+  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newMessage" ? canSendMessage : modal?.name === "importData" ? canImport : modal?.name === "changePassword" ? !!me : modal?.name === "reportIssue" ? me?.role === "field" : false;
   return (
     <>
       <Suspense fallback={null}><ModalLifecycle /></Suspense>
       {modal && allowed && (
         <Dialog open onOpenChange={(open) => !open && !busy && close(modal.id)}>
-          <DialogContent size={modal.name === "importData" ? "2xl" : "xl"} showCloseButton={!busy} aria-modal="true">
-            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : modal.name === "newMessage" ? <MessageLoading /> : modal.name === "importData" ? <ImportLoading /> : <PasswordLoading />}>
+          <DialogContent size={modal.name === "importData" ? "2xl" : modal.name === "reportIssue" ? "lg" : "xl"} showCloseButton={!busy} aria-modal="true">
+            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : modal.name === "newMessage" ? <MessageLoading /> : modal.name === "importData" ? <ImportLoading /> : modal.name === "changePassword" ? <PasswordLoading /> : <ReportLoading />}>
               {modal.name === "createTask"
                 ? <CreateTask key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
                 : modal.name === "newAnnouncement"
@@ -99,7 +106,9 @@ export function ModalHost() {
                     ? <NewMessage key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
                     : modal.name === "importData"
                       ? <ImportData key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />
-                      : <ChangePassword key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />}
+                      : modal.name === "changePassword"
+                        ? <ChangePassword key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />
+                        : <ReportIssue key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />}
             </Suspense>
           </DialogContent>
         </Dialog>
