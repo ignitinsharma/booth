@@ -181,7 +181,9 @@ def field_booths(request: Request, user: User = Depends(field_required), db: Ses
 @router.get("/m/daily", response_model=FieldDailyOut)
 def field_daily(request: Request, booth: int | None = None, user: User = Depends(field_required),
                 db: Session = Depends(get_db)):
-    b = field_service.current_booth(request, user, booth)
+    b = field_service.current_booth(request, user)
+    if booth is not None:
+        b = next((x for x in user.booths if x.id == booth), b)
     d = field_service.daily_summary(db, user, b)
     e = d["existing"]
     return FieldDailyOut(
