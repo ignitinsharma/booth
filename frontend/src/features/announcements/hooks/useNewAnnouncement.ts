@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { plural } from "@/lib/format";
+import { useCloseRouteModal } from "@/components/shared/RouteModalNavigation";
 import { announcementsApi } from "../api";
 import type { Announcement, Audience } from "../types";
 
@@ -27,6 +28,7 @@ type Fields = { title: string; body: string; audience: Audience; selected: numbe
 
 export function useNewAnnouncement() {
   const router = useRouter();
+  const close = useCloseRouteModal("/announcements");
   const queryClient = useQueryClient();
   const { data, isPending, error, refetch } = useQuery({ queryKey: ["announce-booths"], queryFn: announcementsApi.booths });
   const [f, setF] = useState<Fields>({ title: "", body: "", audience: "everyone", selected: [], priority: "high", ack: "yes" });
@@ -87,6 +89,6 @@ export function useNewAnnouncement() {
       event.preventDefault();
       save.mutate();
     },
-    cancel: () => router.back(),
+    cancel: close,
   };
 }
