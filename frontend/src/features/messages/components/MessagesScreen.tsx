@@ -28,7 +28,7 @@ export function MessagesScreen() {
 
       {/* desktop: list + conversation side by side; phone: one at a time */}
       <div className="grid h-[calc(100dvh-15rem)] min-h-96 grid-cols-1 gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <Card size="sm" className={cn("min-h-0 overflow-y-auto py-0", hasThread && "hidden lg:flex")}>
+        <Card size="sm" className={cn("min-h-0 overflow-y-auto py-0", !m.threadsLoading && !m.threadsError && m.threads.length === 0 && "justify-center px-6", hasThread && "hidden lg:flex")}>
           <ThreadList threads={m.threads} loading={m.threadsLoading} error={m.threadsError} onRetry={m.retryThreads} onOpen={m.open} />
         </Card>
 
