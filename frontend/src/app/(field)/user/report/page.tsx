@@ -1,11 +1,13 @@
 import { Suspense } from "react";
-import { FieldReportScreen } from "@/features/field/components/FieldReportScreen";
+import { FieldHomeScreen } from "@/features/field/components/FieldHomeScreen";
+import { ReportIssueDialog } from "@/features/field/components/ReportIssueDialog";
 
 // Suspense: the screen reads ?task=, which needs a boundary with Cache Components
 export default function FieldReportPage() {
   return (
     <Suspense>
-      <FieldReportScreen />
+      <FieldHomeScreen />
+      <ReportIssueDialog />
     </Suspense>
   );
 }
