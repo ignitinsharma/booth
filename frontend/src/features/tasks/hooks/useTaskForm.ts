@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { useCloseRouteModal } from "@/components/shared/RouteModalNavigation";
 import { tasksApi } from "../api";
 import type { Priority } from "../types";
 
@@ -17,6 +18,7 @@ type Fields = { title: string; boothId: string; assigneeId: string; priority: Pr
 
 export function useTaskForm() {
   const router = useRouter();
+  const close = useCloseRouteModal("/tasks");
   const queryClient = useQueryClient();
   const params = useSearchParams();
   const query = `?${new URLSearchParams([...params.entries()].filter(([k]) => ["booth", "person", "issue"].includes(k)))}`;
@@ -91,6 +93,6 @@ export function useTaskForm() {
       event.preventDefault();
       save.mutate();
     },
-    cancel: () => router.back(),
+    cancel: close,
   };
 }
