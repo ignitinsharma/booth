@@ -25,10 +25,15 @@ function ImportLoading() {
   return <><DialogHeader><DialogTitle>Import booths &amp; people</DialogTitle><DialogDescription>Hundreds of booths should never be typed by hand.</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading import tools…</p></>;
 }
 
+function PasswordLoading() {
+  return <><DialogHeader><DialogTitle>Change password</DialogTitle><DialogDescription>You stay signed in on this device.</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
+}
+
 const CreateTask = dynamic(modalRegistry.createTask, { ssr: false, loading: TaskLoading });
 const NewAnnouncement = dynamic(modalRegistry.newAnnouncement, { ssr: false, loading: AnnouncementLoading });
 const NewMessage = dynamic(modalRegistry.newMessage, { ssr: false, loading: MessageLoading });
 const ImportData = dynamic(modalRegistry.importData, { ssr: false, loading: ImportLoading });
+const ChangePassword = dynamic(modalRegistry.changePassword, { ssr: false, loading: PasswordLoading });
 
 function ModalLifecycle() {
   const pathname = usePathname();
@@ -66,9 +71,10 @@ export function ModalHost() {
       if (canAnnounce) preloadModal("newAnnouncement");
       if (canSendMessage) preloadModal("newMessage");
       if (canImport) preloadModal("importData");
+      if (me) preloadModal("changePassword");
     }, 1500);
     return () => window.clearTimeout(idle);
-  }, [mounted, canAnnounce, canSendMessage, canImport]);
+  }, [mounted, canAnnounce, canSendMessage, canImport, me]);
   useEffect(() => {
     if (mounted && me && modal?.name === "createTask" && !canCreateTask) close(modal.id);
     if (mounted && me && modal?.name === "newAnnouncement" && !canAnnounce) close(modal.id);
@@ -77,21 +83,23 @@ export function ModalHost() {
   }, [mounted, me, modal, canCreateTask, canAnnounce, canSendMessage, canImport, close]);
 
   if (!mounted) return null;
-  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newMessage" ? canSendMessage : modal?.name === "importData" ? canImport : false;
+  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newMessage" ? canSendMessage : modal?.name === "importData" ? canImport : modal?.name === "changePassword" ? !!me : false;
   return (
     <>
       <Suspense fallback={null}><ModalLifecycle /></Suspense>
       {modal && allowed && (
         <Dialog open onOpenChange={(open) => !open && !busy && close(modal.id)}>
           <DialogContent size={modal.name === "importData" ? "2xl" : "xl"} showCloseButton={!busy} aria-modal="true">
-            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : modal.name === "newMessage" ? <MessageLoading /> : <ImportLoading />}>
+            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : modal.name === "newMessage" ? <MessageLoading /> : modal.name === "importData" ? <ImportLoading /> : <PasswordLoading />}>
               {modal.name === "createTask"
                 ? <CreateTask key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
                 : modal.name === "newAnnouncement"
                   ? <NewAnnouncement key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />
                   : modal.name === "newMessage"
                     ? <NewMessage key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
-                    : <ImportData key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />}
+                    : modal.name === "importData"
+                      ? <ImportData key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />
+                      : <ChangePassword key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />}
             </Suspense>
           </DialogContent>
         </Dialog>

@@ -118,7 +118,7 @@ export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout
                 <DropdownMenuItem render={<Link href="/account" />}>
                   <UserRound size={16} strokeWidth={1.75} /> My account
                 </DropdownMenuItem>
-                <DropdownMenuItem render={<Link href="/account/password" />}>
+                <DropdownMenuItem onPointerEnter={() => preloadModal("changePassword")} onFocus={() => preloadModal("changePassword")} onClick={(event) => openModal("changePassword", {}, event.currentTarget)}>
                   <KeyRound size={16} strokeWidth={1.75} /> Change password
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onLogout}>

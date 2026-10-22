@@ -8,6 +8,7 @@ export type ModalProps = {
   newAnnouncement: Record<string, never>;
   newMessage: { to?: MessageAudience; personId?: number; boothId?: number };
   importData: Record<string, never>;
+  changePassword: Record<string, never>;
 };
 export type ModalName = keyof ModalProps;
 export type ActiveModal = { [K in ModalName]: { name: K; props: ModalProps[K]; id: number; trigger: HTMLElement | null } }[ModalName];

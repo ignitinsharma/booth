@@ -1,10 +1,9 @@
 "use client";
-import Link from "next/link";
 import { KeyRound, MapPinOff } from "lucide-react";
 import { EmptyCard } from "@/components/shared/EmptyCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { ChangePasswordButton } from "./ChangePasswordButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,9 +34,9 @@ export function AccountScreen() {
         eyebrow="Account"
         title="My account"
         actions={
-          <Button variant="outline" nativeButton={false} render={<Link href="/account/password" />}>
+          <ChangePasswordButton variant="outline">
             <KeyRound /> Change password
-          </Button>
+          </ChangePasswordButton>
         }
       />
 

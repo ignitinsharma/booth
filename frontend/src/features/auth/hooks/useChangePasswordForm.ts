@@ -6,12 +6,12 @@ import { authApi } from "../api";
 const EMPTY = { current: "", new: "", confirm: "" };
 export type PasswordField = keyof typeof EMPTY;
 
-export function useChangePasswordForm() {
+export function useChangePasswordForm(onSuccess?: () => void) {
   const [values, setValues] = useState(EMPTY);
 
   const save = useMutation({
     mutationFn: () => authApi.changePassword(values),
-    onSuccess: () => setValues(EMPTY),
+    onSuccess: () => { setValues(EMPTY); onSuccess?.(); },
   });
 
   return {
