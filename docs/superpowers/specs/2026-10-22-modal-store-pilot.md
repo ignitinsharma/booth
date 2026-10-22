@@ -34,4 +34,4 @@ Batch 1 order: Pilot → A New announcement → B New message → C Import → H
 
 Announcement publish and message send previously navigated to their list or thread. Their converted dialogs close on the current page after success and invalidate affected queries; the message conversion does not navigate to the new thread.
 
-Completed: Pilot Create task (`26d873f`), including the root Providers host and production login/logout/public-page regression check; A New announcement (`02ee230`), production cold/warm open, publish, and old-URL redirect checked. Next: B New message, then C Import and H Messages empty-state layout. Stop for review after H.
+Completed: Pilot Create task (`26d873f`), including the root Providers host and production login/logout/public-page regression check; A New announcement (`02ee230`), production cold/warm open, publish, and old-URL redirect checked; B New message (`74ef351`), production cold/warm open, send, and old-URL redirect checked. Next: C Import, then H Messages empty-state layout. Stop for review after H.

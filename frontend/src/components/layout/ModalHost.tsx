@@ -21,9 +21,14 @@ function MessageLoading() {
   return <><DialogHeader><DialogTitle>New message</DialogTitle><DialogDescription>One person, one booth team, or many booths at once</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
 }
 
+function ImportLoading() {
+  return <><DialogHeader><DialogTitle>Import booths &amp; people</DialogTitle><DialogDescription>Hundreds of booths should never be typed by hand.</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading import tools…</p></>;
+}
+
 const CreateTask = dynamic(modalRegistry.createTask, { ssr: false, loading: TaskLoading });
 const NewAnnouncement = dynamic(modalRegistry.newAnnouncement, { ssr: false, loading: AnnouncementLoading });
 const NewMessage = dynamic(modalRegistry.newMessage, { ssr: false, loading: MessageLoading });
+const ImportData = dynamic(modalRegistry.importData, { ssr: false, loading: ImportLoading });
 
 function ModalLifecycle() {
   const pathname = usePathname();
@@ -46,6 +51,7 @@ export function ModalHost() {
   const canCreateTask = !!me?.permissions.includes("create_task");
   const canAnnounce = !!me?.permissions.includes("announce");
   const canSendMessage = !!me?.permissions.includes("send_message");
+  const canImport = !!me?.permissions.includes("import_data");
   const [busyState, setBusyState] = useState({ id: 0, busy: false });
   const busy = !!modal && busyState.id === modal.id && busyState.busy;
 
@@ -59,29 +65,33 @@ export function ModalHost() {
     const idle = window.setTimeout(() => {
       if (canAnnounce) preloadModal("newAnnouncement");
       if (canSendMessage) preloadModal("newMessage");
+      if (canImport) preloadModal("importData");
     }, 1500);
     return () => window.clearTimeout(idle);
-  }, [mounted, canAnnounce, canSendMessage]);
+  }, [mounted, canAnnounce, canSendMessage, canImport]);
   useEffect(() => {
     if (mounted && me && modal?.name === "createTask" && !canCreateTask) close(modal.id);
     if (mounted && me && modal?.name === "newAnnouncement" && !canAnnounce) close(modal.id);
     if (mounted && me && modal?.name === "newMessage" && !canSendMessage) close(modal.id);
-  }, [mounted, me, modal, canCreateTask, canAnnounce, canSendMessage, close]);
+    if (mounted && me && modal?.name === "importData" && !canImport) close(modal.id);
+  }, [mounted, me, modal, canCreateTask, canAnnounce, canSendMessage, canImport, close]);
 
   if (!mounted) return null;
-  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newMessage" ? canSendMessage : false;
+  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newMessage" ? canSendMessage : modal?.name === "importData" ? canImport : false;
   return (
     <>
       <Suspense fallback={null}><ModalLifecycle /></Suspense>
       {modal && allowed && (
         <Dialog open onOpenChange={(open) => !open && !busy && close(modal.id)}>
-          <DialogContent size="xl" showCloseButton={!busy} aria-modal="true">
-            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : <MessageLoading />}>
+          <DialogContent size={modal.name === "importData" ? "2xl" : "xl"} showCloseButton={!busy} aria-modal="true">
+            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : modal.name === "newMessage" ? <MessageLoading /> : <ImportLoading />}>
               {modal.name === "createTask"
                 ? <CreateTask key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
                 : modal.name === "newAnnouncement"
                   ? <NewAnnouncement key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />
-                  : <NewMessage key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />}
+                  : modal.name === "newMessage"
+                    ? <NewMessage key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
+                    : <ImportData key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />}
             </Suspense>
           </DialogContent>
         </Dialog>

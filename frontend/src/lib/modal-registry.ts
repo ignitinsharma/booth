@@ -6,6 +6,7 @@ export const modalRegistry = {
   createTask: () => import("@/features/tasks/components/TaskFormDialog").then((m) => m.TaskFormDialog),
   newAnnouncement: () => import("@/features/announcements/components/NewAnnouncementDialog").then((m) => m.NewAnnouncementDialog),
   newMessage: () => import("@/features/messages/components/NewMessageDialog").then((m) => m.NewMessageDialog),
+  importData: () => import("@/features/admin/components/ImportDialog").then((m) => m.ImportDialog),
 };
 
 export function preloadModal(name: ModalName) {
