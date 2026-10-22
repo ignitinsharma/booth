@@ -1,9 +1,10 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useCloseRouteModal } from "@/components/shared/RouteModalNavigation";
+import { ApiError } from "@/lib/api";
+import { useModalStore, type ModalProps } from "@/lib/modal-store";
 import { plural } from "@/lib/format";
+import { messageOptionsQuery } from "../message-options";
 import { messagesApi } from "../api";
 import type { Audience } from "../types";
 
@@ -16,22 +17,19 @@ export const AUDIENCES: { value: Audience; label: string }[] = [
 
 type Fields = { to: Audience; personId: string; boothId: string; selected: number[]; body: string };
 
-export function useNewMessage() {
-  const router = useRouter();
-  const close = useCloseRouteModal("/messages");
+export function useNewMessage(context: ModalProps["newMessage"], modalId: number) {
+  const close = useModalStore((s) => s.close);
   const queryClient = useQueryClient();
-  const params = useSearchParams();
-  const { data, isPending, error, refetch } = useQuery({ queryKey: ["message-options"], queryFn: messagesApi.newOptions });
+  const { data, isPending, error, refetch } = useQuery(messageOptionsQuery());
 
-  // Start from ?to= / ?person= / ?booth=; only the user's changes are kept in state.
+  // Resolve typed prefill against the scoped server options; keep user edits when those arrive.
   const [edits, setEdits] = useState<Partial<Fields>>({});
-  const urlTo = AUDIENCES.find((a) => a.value === params.get("to"))?.value;
-  const urlPerson = data?.people.find((p) => p.id === Number(params.get("person")));
-  const urlBooth = data?.booths.find((b) => b.id === Number(params.get("booth")));
+  const initialPerson = data?.people.find((p) => p.id === context.personId);
+  const initialBooth = data?.booths.find((b) => b.id === context.boothId);
   const f: Fields = {
-    to: urlTo ?? (urlPerson ? "person" : "booth"),
-    personId: urlPerson ? String(urlPerson.id) : data?.people[0] ? String(data.people[0].id) : "",
-    boothId: urlBooth ? String(urlBooth.id) : data?.booths[0] ? String(data.booths[0].id) : "",
+    to: context.to ?? (context.personId ? "person" : "booth"),
+    personId: context.personId ? (initialPerson ? String(initialPerson.id) : "") : data?.people[0] ? String(data.people[0].id) : "",
+    boothId: context.boothId ? (initialBooth ? String(initialBooth.id) : "") : data?.booths[0] ? String(data.booths[0].id) : "",
     selected: [],
     body: "",
     ...edits,
@@ -58,9 +56,11 @@ export function useNewMessage() {
         ...(f.to === "booth" ? { booth_ids: [Number(f.boothId)] } : {}),
         ...(f.to === "several" ? { booth_ids: booths.filter((b) => selected.has(b.id)).map((b) => b.id) } : {}),
       }),
-    onSuccess: async ({ thread_id }) => {
-      await Promise.all(["message-threads", "nav-counts", "dashboard"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
-      router.push(thread_id ? `/messages?thread=${thread_id}` : "/messages");
+    onSuccess: () => {
+      close(modalId);
+      for (const key of ["message-threads", "nav-counts", "dashboard"]) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
     },
   });
 
@@ -96,14 +96,16 @@ export function useNewMessage() {
     selectedSummary: selected.size ? `${selected.size} selected` : "none selected",
     summary,
     isEveryone: f.to === "everyone",
-    canSend: !send.isPending && hasTarget && f.body.trim() !== "",
-    isSending: send.isPending || send.isSuccess,
-    sendError: send.error?.message ?? "",
+    canSend: !send.isPending && !isPending && !error && hasTarget && f.body.trim() !== "",
+    isSending: send.isPending,
+    sendError: send.error instanceof ApiError && [400, 404, 409, 422].includes(send.error.status)
+      ? `That recipient or booth may no longer be available. Check the selection and try again. ${send.error.message}`
+      : send.error?.message ?? "",
     send: () => send.mutate(),
     submit: (event: React.FormEvent) => {
       event.preventDefault();
       if (f.to !== "everyone") send.mutate(); // everyone goes through a confirm dialog
     },
-    cancel: close,
+    cancel: () => close(modalId),
   };
 }

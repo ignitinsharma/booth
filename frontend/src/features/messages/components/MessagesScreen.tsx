@@ -1,8 +1,7 @@
 "use client";
-import Link from "next/link";
 import { MessagesSquare, PenSquare } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Button } from "@/components/ui/button";
+import { NewMessageButton } from "./NewMessageButton";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useMessages } from "../hooks/useMessages";
@@ -20,9 +19,9 @@ export function MessagesScreen() {
         title="Messages"
         actions={
           m.canSend && (
-            <Button nativeButton={false} render={<Link href="/messages/new" />}>
+            <NewMessageButton>
               <PenSquare /> New message
-            </Button>
+            </NewMessageButton>
           )
         }
       />

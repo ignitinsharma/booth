@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ListCard } from "@/components/shared/ListCard";
 import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
+import { NewMessageButton } from "@/features/messages/components/NewMessageButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePersonDetail } from "../hooks/usePersonDetail";
@@ -69,9 +70,9 @@ export function PersonDetailScreen() {
           }
           actions={
             <>
-              <Button variant="outline" nativeButton={false} render={<Link href={`/messages/new?to=person&person=${p.id}`} />}>
+              <NewMessageButton variant="outline" context={{ to: "person", personId: p.id }}>
                 <MessageSquare /> Message
-              </Button>
+              </NewMessageButton>
               {d.canManage && (
                 <Button nativeButton={false} render={<Link href={`/assign?person=${p.id}`} />}>
                   <MapPin /> Edit booths

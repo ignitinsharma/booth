@@ -17,8 +17,13 @@ function AnnouncementLoading() {
   return <><DialogHeader><DialogTitle>New announcement</DialogTitle><DialogDescription>Goes to booth phones and can ask people to acknowledge it</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
 }
 
+function MessageLoading() {
+  return <><DialogHeader><DialogTitle>New message</DialogTitle><DialogDescription>One person, one booth team, or many booths at once</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
+}
+
 const CreateTask = dynamic(modalRegistry.createTask, { ssr: false, loading: TaskLoading });
 const NewAnnouncement = dynamic(modalRegistry.newAnnouncement, { ssr: false, loading: AnnouncementLoading });
+const NewMessage = dynamic(modalRegistry.newMessage, { ssr: false, loading: MessageLoading });
 
 function ModalLifecycle() {
   const pathname = usePathname();
@@ -40,6 +45,7 @@ export function ModalHost() {
   const { data: me } = useQuery({ queryKey: meKey, queryFn: authApi.me, enabled: false });
   const canCreateTask = !!me?.permissions.includes("create_task");
   const canAnnounce = !!me?.permissions.includes("announce");
+  const canSendMessage = !!me?.permissions.includes("send_message");
   const [busyState, setBusyState] = useState({ id: 0, busy: false });
   const busy = !!modal && busyState.id === modal.id && busyState.busy;
 
@@ -49,22 +55,33 @@ export function ModalHost() {
     return () => window.clearTimeout(idle);
   }, [mounted, canCreateTask]);
   useEffect(() => {
+    if (!mounted) return;
+    const idle = window.setTimeout(() => {
+      if (canAnnounce) preloadModal("newAnnouncement");
+      if (canSendMessage) preloadModal("newMessage");
+    }, 1500);
+    return () => window.clearTimeout(idle);
+  }, [mounted, canAnnounce, canSendMessage]);
+  useEffect(() => {
     if (mounted && me && modal?.name === "createTask" && !canCreateTask) close(modal.id);
     if (mounted && me && modal?.name === "newAnnouncement" && !canAnnounce) close(modal.id);
-  }, [mounted, me, modal, canCreateTask, canAnnounce, close]);
+    if (mounted && me && modal?.name === "newMessage" && !canSendMessage) close(modal.id);
+  }, [mounted, me, modal, canCreateTask, canAnnounce, canSendMessage, close]);
 
   if (!mounted) return null;
-  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "newAnnouncement" ? canAnnounce : false;
+  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newMessage" ? canSendMessage : false;
   return (
     <>
       <Suspense fallback={null}><ModalLifecycle /></Suspense>
       {modal && allowed && (
         <Dialog open onOpenChange={(open) => !open && !busy && close(modal.id)}>
           <DialogContent size="xl" showCloseButton={!busy} aria-modal="true">
-            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : <AnnouncementLoading />}>
+            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : <MessageLoading />}>
               {modal.name === "createTask"
                 ? <CreateTask key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
-                : <NewAnnouncement key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />}
+                : modal.name === "newAnnouncement"
+                  ? <NewAnnouncement key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />
+                  : <NewMessage key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />}
             </Suspense>
           </DialogContent>
         </Dialog>

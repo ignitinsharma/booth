@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
       { source: "/admin/users", destination: "/people", permanent: false },
       { source: "/tasks/new", destination: "/tasks", permanent: false },
       { source: "/announcements/new", destination: "/announcements", permanent: false },
+      { source: "/messages/new", destination: "/messages", permanent: false },
     ];
   },
   async rewrites() {

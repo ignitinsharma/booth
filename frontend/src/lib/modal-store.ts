@@ -1,10 +1,12 @@
 "use client";
 
 import { create } from "zustand";
+import type { Audience as MessageAudience } from "@/features/messages/types";
 
 export type ModalProps = {
   createTask: { boothId?: number; personId?: number; issueId?: number };
   newAnnouncement: Record<string, never>;
+  newMessage: { to?: MessageAudience; personId?: number; boothId?: number };
 };
 export type ModalName = keyof ModalProps;
 export type ActiveModal = { [K in ModalName]: { name: K; props: ModalProps[K]; id: number; trigger: HTMLElement | null } }[ModalName];

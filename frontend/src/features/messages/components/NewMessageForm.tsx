@@ -1,58 +1,19 @@
 "use client";
-import { Loader2, SendHorizontal, UsersRound } from "lucide-react";
-import { EmptyCard } from "@/components/shared/EmptyCard";
+import { Loader2, SendHorizontal } from "lucide-react";
 import { BoothChipPicker } from "@/components/shared/BoothChipPicker";
 import { ConfirmButton } from "@/components/shared/ConfirmButton";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { AUDIENCES, type useNewMessage } from "../hooks/useNewMessage";
 
 type Props = { m: ReturnType<typeof useNewMessage> };
 
-function NewMessageSkeleton() {
-  return (
-    <div aria-busy aria-label="Loading form" className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-20 rounded-md" />
-        <Skeleton className="h-9 w-full max-w-md rounded-md" />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-24 rounded-md" />
-        <Skeleton className="h-12 rounded-md" />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-24 rounded-md" />
-        <Skeleton className="h-28 rounded-md" />
-      </div>
-      <div className="flex justify-end gap-3">
-        <Skeleton className="h-10 w-24 rounded-md" />
-        <Skeleton className="h-10 w-28 rounded-md" />
-      </div>
-    </div>
-  );
-}
-
-/** The new-message composer, shared by the /messages/new page and the modal. JSX only; state lives in useNewMessage. */
+/** New-message composer; state lives in useNewMessage. */
 export function NewMessageForm({ m }: Props) {
   const f = m.fields;
-
-  if (m.loadError) {
-    return (
-      <div className="flex flex-col items-start gap-3 py-4">
-        <p className="text-sm font-medium text-text">Couldn&apos;t load your booths and people</p>
-        <p className="text-sm text-text-subtle">{m.loadError}</p>
-        <Button variant="outline" onClick={m.retry}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  if (m.isLoading) return <NewMessageSkeleton />;
-  if (m.noTargets) return <EmptyCard icon={UsersRound}>You have no booths or people to message yet.</EmptyCard>;
 
   const sendButton = (
     <>
@@ -67,12 +28,15 @@ export function NewMessageForm({ m }: Props) {
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium text-text">Send to</span>
           <ChoiceGroup label="Send to" items={AUDIENCES} value={f.to} onChange={m.setTo} />
+          {m.isLoading && <p className="text-xs text-text-subtle">Loading available recipients…</p>}
+          {m.loadError && <p role="alert" className="text-xs text-danger">Couldn&apos;t load recipients. <Button type="button" variant="link" size="xs" onClick={m.retry}>Try again</Button></p>}
+          {m.noTargets && <p className="text-xs text-text-subtle">No booths or people to message yet.</p>}
         </div>
 
         {f.to === "person" && (
           <div className="flex flex-col gap-2">
             <Label htmlFor="person">Person</Label>
-            <Select items={m.personItems} value={f.personId} onValueChange={(v) => m.setPerson(v as string | null)} disabled={m.isSending}>
+            <Select items={m.personItems} value={f.personId} onValueChange={(v) => m.setPerson(v as string | null)} disabled={m.isSending || m.isLoading || !!m.loadError}>
               <SelectTrigger id="person" className="w-full">
                 <SelectValue placeholder="Choose a person" />
               </SelectTrigger>
@@ -90,7 +54,7 @@ export function NewMessageForm({ m }: Props) {
         {f.to === "booth" && (
           <div className="flex flex-col gap-2">
             <Label htmlFor="booth">Booth</Label>
-            <Select items={m.boothItems} value={f.boothId} onValueChange={(v) => m.setBooth(v as string | null)} disabled={m.isSending}>
+            <Select items={m.boothItems} value={f.boothId} onValueChange={(v) => m.setBooth(v as string | null)} disabled={m.isSending || m.isLoading || !!m.loadError}>
               <SelectTrigger id="booth" className="w-full">
                 <SelectValue placeholder="Choose a booth" />
               </SelectTrigger>
@@ -105,7 +69,7 @@ export function NewMessageForm({ m }: Props) {
           </div>
         )}
 
-        {f.to === "several" && (
+        {f.to === "several" && !m.isLoading && !m.loadError && (
           <BoothChipPicker
             booths={m.chipBooths}
             summary={m.selectedSummary}
