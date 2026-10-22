@@ -34,4 +34,4 @@ Batch 1 order: Pilot → A New announcement → B New message → C Import → H
 
 Announcement publish and message send previously navigated to their list or thread. Their converted dialogs close on the current page after success and invalidate affected queries; the message conversion does not navigate to the new thread.
 
-Current: Pilot implementation verified; commit pending. Next: A New announcement.
+Completed: Pilot Create task (`26d873f`), including the root Providers host and production login/logout/public-page regression check. Ticket A New announcement is verified in a production browser and pending commit. Next: B New message, then C Import and H Messages empty-state layout. Stop for review after H.

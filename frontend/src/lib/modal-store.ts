@@ -4,6 +4,7 @@ import { create } from "zustand";
 
 export type ModalProps = {
   createTask: { boothId?: number; personId?: number; issueId?: number };
+  newAnnouncement: Record<string, never>;
 };
 export type ModalName = keyof ModalProps;
 export type ActiveModal = { [K in ModalName]: { name: K; props: ModalProps[K]; id: number; trigger: HTMLElement | null } }[ModalName];

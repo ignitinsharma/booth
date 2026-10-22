@@ -1,21 +1,20 @@
 "use client";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useEffect } from "react";
+import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useNewAnnouncement } from "../hooks/useNewAnnouncement";
 import { AnnouncementForm } from "./AnnouncementForm";
 
-/** New-announcement form in a modal over the current page (opened by client-side links to /announcements/new). */
-export function NewAnnouncementDialog() {
-  const a = useNewAnnouncement();
+/** New-announcement form body rendered by the persistent modal host. */
+export function NewAnnouncementDialog({ modalId, onBusyChange }: { modalId: number; onBusyChange: (state: { id: number; busy: boolean }) => void }) {
+  const a = useNewAnnouncement(modalId);
+  useEffect(() => { onBusyChange({ id: modalId, busy: a.isSaving }); }, [onBusyChange, modalId, a.isSaving]);
   return (
-    // closing = going back to the page underneath; ignored while publishing
-    <Dialog open onOpenChange={(open) => !open && !a.isSaving && a.cancel()}>
-      <DialogContent size="xl">
+    <>
         <DialogHeader>
           <DialogTitle>New announcement</DialogTitle>
           <DialogDescription>Goes to booth phones and can ask people to acknowledge it</DialogDescription>
         </DialogHeader>
         <AnnouncementForm a={a} />
-      </DialogContent>
-    </Dialog>
+    </>
   );
 }

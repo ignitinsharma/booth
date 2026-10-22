@@ -1,9 +1,10 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { plural } from "@/lib/format";
-import { useCloseRouteModal } from "@/components/shared/RouteModalNavigation";
+import { ApiError } from "@/lib/api";
+import { useModalStore } from "@/lib/modal-store";
+import { announcementBoothsQuery } from "../announcement-options";
 import { announcementsApi } from "../api";
 import type { Announcement, Audience } from "../types";
 
@@ -26,11 +27,10 @@ export const ACK_OPTIONS: { value: "yes" | "no"; label: string }[] = [
 
 type Fields = { title: string; body: string; audience: Audience; selected: number[]; priority: Announcement["priority"]; ack: "yes" | "no" };
 
-export function useNewAnnouncement() {
-  const router = useRouter();
-  const close = useCloseRouteModal("/announcements");
+export function useNewAnnouncement(modalId: number) {
+  const close = useModalStore((s) => s.close);
   const queryClient = useQueryClient();
-  const { data, isPending, error, refetch } = useQuery({ queryKey: ["announce-booths"], queryFn: announcementsApi.booths });
+  const { data, isPending, error, refetch } = useQuery(announcementBoothsQuery());
   const [f, setF] = useState<Fields>({ title: "", body: "", audience: "everyone", selected: [], priority: "high", ack: "yes" });
 
   const booths = [...(data ?? [])].sort((a, b) => a.number - b.number);
@@ -46,9 +46,9 @@ export function useNewAnnouncement() {
         priority: f.priority,
         require_ack: f.ack === "yes",
       }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["announcements"] });
-      router.push("/announcements");
+    onSuccess: () => {
+      close(modalId);
+      void queryClient.invalidateQueries({ queryKey: ["announcements"] });
     },
   });
 
@@ -64,6 +64,7 @@ export function useNewAnnouncement() {
     contacts: `Goes to the contacts of ${plural(booths.length, "booth")}`,
   }[f.audience];
   const hasTarget = f.audience === "selected" ? selected.size > 0 : booths.length > 0;
+  const canSave = !save.isPending && !isPending && !error && hasTarget && f.title.trim() !== "" && f.body.trim() !== "";
 
   return {
     isLoading: isPending,
@@ -82,13 +83,16 @@ export function useNewAnnouncement() {
     clearBooths: () => set(() => ({ selected: [] })),
     selectedSummary: selected.size ? `${selected.size} selected` : "none selected",
     summary,
-    canSave: !save.isPending && hasTarget && f.title.trim() !== "" && f.body.trim() !== "",
-    isSaving: save.isPending || save.isSuccess,
-    saveError: save.error?.message ?? "",
+    canSave,
+    isSaving: save.isPending,
+    saveError: save.error instanceof ApiError && [400, 404, 409, 422].includes(save.error.status)
+      ? `The selected audience or booth may have changed. Check the audience and try again. ${save.error.message}`
+      : save.error?.message ?? "",
     submit: (event: React.FormEvent) => {
       event.preventDefault();
+      if (!canSave) return;
       save.mutate();
     },
-    cancel: close,
+    cancel: () => close(modalId),
   };
 }

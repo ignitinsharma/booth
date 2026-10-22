@@ -1,10 +1,14 @@
 "use client";
-import Link from "next/link";
 import { motion } from "motion/react";
 import { CloudOff, Megaphone, Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { usePrefetchOnIntent } from "@/hooks/usePrefetchOnIntent";
+import { preloadModal } from "@/lib/modal-registry";
+import { useModalStore } from "@/lib/modal-store";
+import { announcementBoothsQuery } from "../announcement-options";
+import { announcementsApi } from "../api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useAnnouncements } from "../hooks/useAnnouncements";
@@ -12,8 +16,12 @@ import { AnnouncementCard } from "./AnnouncementCard";
 
 export function AnnouncementsScreen() {
   const a = useAnnouncements();
+  const open = useModalStore((s) => s.open);
+  const options = announcementBoothsQuery();
+  const warm = usePrefetchOnIntent(options.queryKey, announcementsApi.booths);
+  const preload = () => { preloadModal("newAnnouncement"); warm.onPointerEnter(); };
   const newButton = a.canAnnounce && (
-    <Button nativeButton={false} render={<Link href="/announcements/new" />}>
+    <Button onPointerEnter={preload} onFocus={preload} onTouchStart={preload} onClick={(event) => open("newAnnouncement", {}, event.currentTarget)}>
       <Plus /> New announcement
     </Button>
   );

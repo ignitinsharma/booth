@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
       // People and Admin-users merged into one page. Old links (?role=) keep working.
       { source: "/admin/users", destination: "/people", permanent: false },
       { source: "/tasks/new", destination: "/tasks", permanent: false },
+      { source: "/announcements/new", destination: "/announcements", permanent: false },
     ];
   },
   async rewrites() {
