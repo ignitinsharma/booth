@@ -1,5 +1,6 @@
-import { ChangePasswordScreen } from "@/features/auth/components/ChangePasswordScreen";
+import { AccountScreen } from "@/features/auth/components/AccountScreen";
+import { PasswordDialog } from "@/features/auth/components/PasswordDialog";
 
 export default function ChangePasswordPage() {
-  return <ChangePasswordScreen />;
+  return <><AccountScreen /><PasswordDialog parentHref="/account" /></>;
 }

@@ -1,14 +1,14 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { useCloseRouteModal } from "@/components/shared/RouteModalNavigation";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ChangePasswordForm } from "./ChangePasswordScreen";
 
 /** Change password in a modal over the current page (field app and staff). */
-export function PasswordDialog() {
-  const router = useRouter();
+export function PasswordDialog({ parentHref }: { parentHref: "/account" | "/user/me" }) {
+  const close = useCloseRouteModal(parentHref);
   return (
     // closing = going back to the page underneath
-    <Dialog open onOpenChange={(open) => !open && router.back()}>
+    <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Change password</DialogTitle>
