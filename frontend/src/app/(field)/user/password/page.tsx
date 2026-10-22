@@ -1,5 +1,6 @@
-import { FieldPasswordScreen } from "@/features/field/components/FieldPasswordScreen";
+import { FieldMeScreen } from "@/features/field/components/FieldMeScreen";
+import { PasswordDialog } from "@/features/auth/components/PasswordDialog";
 
 export default function FieldPasswordPage() {
-  return <FieldPasswordScreen />;
+  return <><FieldMeScreen /><PasswordDialog parentHref="/user/me" /></>;
 }
