@@ -8,6 +8,7 @@ import { ROLE_LABEL } from "@/features/auth/types";
 import { adminNav, BOTTOM_NAV_SIZE, mainNav, type NavItem, type NavLink } from "@/config/nav";
 import { useStoredFlag } from "@/hooks/useStoredFlag";
 import { shellApi } from "../api";
+import { formatDisplayName } from "@/lib/format-display-name";
 
 /** Everything the staff shell renders: the user, nav filtered by permission, badge counts, logout. */
 export function useShell() {
@@ -41,8 +42,8 @@ export function useShell() {
     isLoading,
     isStaff,
     user: me && {
-      name: me.name,
-      initials: me.name.split(" ").slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
+      name: formatDisplayName(me.name),
+      initials: formatDisplayName(me.name).split(" ").slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
       roleLabel: ROLE_LABEL[me.role],
       campaign: me.campaign,
     },

@@ -9,6 +9,7 @@ import { messagesApi } from "@/features/messages/api";
 import { fieldNav, type NavLink } from "@/config/nav";
 import { useStoredFlag } from "@/hooks/useStoredFlag";
 import { fieldApi } from "../api";
+import { formatDisplayName } from "@/lib/format-display-name";
 
 /** The field app frame: who is signed in, the nav (sidebar + bottom bar) and its unread badge. Staff are sent to their dashboard. */
 export function useFieldShell(onMessages?: (el: HTMLElement) => void) {
@@ -43,8 +44,8 @@ export function useFieldShell(onMessages?: (el: HTMLElement) => void) {
 
   return {
     user: me && {
-      name: me.name,
-      initials: me.name.split(" ").slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
+      name: formatDisplayName(me.name),
+      initials: formatDisplayName(me.name).split(" ").slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
       roleLabel: ROLE_LABEL[me.role],
       campaign: me.campaign,
     },

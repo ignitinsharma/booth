@@ -20,4 +20,4 @@ export type Me = {
   campaign: string;
 };
 
-export const ROLE_LABEL: Record<Role, string> = { admin: "Super admin", leader: "Leader", field: "Field" };
+export const ROLE_LABEL: Record<Role, string> = { admin: "Admin", leader: "Leader", field: "Field worker" };

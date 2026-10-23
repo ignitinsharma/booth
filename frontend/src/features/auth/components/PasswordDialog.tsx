@@ -14,7 +14,7 @@ export function PasswordDialog() {
           <DialogTitle>Change password</DialogTitle>
           <DialogDescription>You stay signed in on this device.</DialogDescription>
         </DialogHeader>
-        <ChangePasswordForm className="border-0 bg-transparent p-0" />
+        <ChangePasswordForm className="border-0 bg-transparent p-0" onSuccess={() => router.back()} />
       </DialogContent>
     </Dialog>
   );

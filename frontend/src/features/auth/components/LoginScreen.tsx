@@ -56,6 +56,7 @@ export function LoginScreen({ variant }: Props) {
             <PasswordInput
               id="password"
               autoComplete="current-password"
+              placeholder="Enter your password"
               value={form.password}
               onChange={(e) => form.setPassword(e.target.value)}
               aria-invalid={!!form.errors.password}

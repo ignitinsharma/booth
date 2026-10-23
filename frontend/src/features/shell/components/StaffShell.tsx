@@ -61,6 +61,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
       sidebar={
         <Sidebar
           campaign={shell.user?.campaign}
+          roleLabel={shell.user?.roleLabel}
           items={shell.railItems}
           adminItems={shell.railAdminItems}
           expanded={shell.sidebarExpanded}
@@ -74,6 +75,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
             <SheetTitle className="sr-only">Navigation</SheetTitle>
             <Sidebar
               campaign={shell.user?.campaign}
+              roleLabel={shell.user?.roleLabel}
               items={shell.railItems}
               adminItems={shell.railAdminItems}
               expanded
