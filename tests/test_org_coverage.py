@@ -18,7 +18,11 @@ def test_admin_org_coverage_counts_active_field_workers_once_and_is_tenant_scope
                     password_hash=hash_password("demo1234"), organisation=tenant)
     inactive = User(name="Inactive", phone="9876543213", role=Role.field, is_active=False,
                     password_hash=hash_password("demo1234"), organisation=tenant)
-    db.add_all([constituency, owner, active_a, active_b, inactive])
+    unassigned = User(name="Unassigned", phone="9876543214", role=Role.field,
+                      password_hash=hash_password("demo1234"), organisation=tenant)
+    supervisor = User(name="Supervisor", phone="9876543215", role=Role.leader,
+                      password_hash=hash_password("demo1234"), organisation=tenant)
+    db.add_all([constituency, owner, active_a, active_b, inactive, unassigned, supervisor])
     db.commit()
     client = Client(app)
     try:
@@ -28,6 +32,11 @@ def test_admin_org_coverage_counts_active_field_workers_once_and_is_tenant_scope
         assert empty["totals"]["covered_booths"] == 0
         assert empty["totals"]["uncovered_booths"] == 0
         assert empty["totals"]["coverage_percent"] is None
+        assert {key: empty["totals"][key] for key in ("active_field_people", "inactive_field_people",
+                                                       "unassigned_field_people", "supervisors")} == {
+            "active_field_people": 3, "inactive_field_people": 1,
+            "unassigned_field_people": 3, "supervisors": 1,
+        }
 
         covered = Booth(number=1, village="Covered", constituency=constituency)
         inactive_only = Booth(number=2, village="Inactive only", constituency=constituency)
@@ -44,6 +53,11 @@ def test_admin_org_coverage_counts_active_field_workers_once_and_is_tenant_scope
         assert totals["uncovered_booths"] == 2
         assert totals["coverage_percent"] == 33
         assert totals["assignments"] == 3  # existing response field remains
+        assert {key: totals[key] for key in ("active_field_people", "inactive_field_people",
+                                               "unassigned_field_people", "supervisors")} == {
+            "active_field_people": 3, "inactive_field_people": 1,
+            "unassigned_field_people": 1, "supervisors": 1,
+        }
         booth_rows = {row["number"]: row for row in client.get("/api/v1/booths").json()}
         assert {number for number, row in booth_rows.items() if not row["covered"]} == {2, 3}
         assert admin.get("/api/v1/admin/org").json()["totals"] == legacy_before

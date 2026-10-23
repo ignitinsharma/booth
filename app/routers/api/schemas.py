@@ -582,6 +582,10 @@ class OrgTotalsOut(BaseModel):
     coverage_percent: int | None
     people: int        # field people
     assignments: int
+    active_field_people: int
+    inactive_field_people: int
+    unassigned_field_people: int
+    supervisors: int
 
 
 class OrgOut(BaseModel):

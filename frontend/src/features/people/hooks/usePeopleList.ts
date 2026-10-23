@@ -18,7 +18,7 @@ export type PeopleFilter = (typeof FILTERS)[number]["value"];
 function inFilter(p: Person, filter: PeopleFilter) {
   if (filter === "Active") return p.is_active;
   if (filter === "Inactive") return !p.is_active;
-  if (filter === "Unassigned") return p.booths.length === 0;
+  if (filter === "Unassigned") return p.is_active && p.booths.length === 0;
   return true;
 }
 
