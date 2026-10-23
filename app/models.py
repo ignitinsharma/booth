@@ -70,8 +70,10 @@ class Organisation(Base):
     __tablename__ = "organisations"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
+    is_tenant: Mapped[bool] = mapped_column(Boolean, default=False)
     constituencies: Mapped[list["Constituency"]] = relationship(
         back_populates="organisation", order_by="Constituency.name")
+    users: Mapped[list["User"]] = relationship(back_populates="organisation")
 
 
 class Constituency(Base):
@@ -88,13 +90,17 @@ class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
-    phone: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    organisation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), index=True)
+    phone: Mapped[str | None] = mapped_column(String(20), unique=True, index=True)
+    email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[Role] = mapped_column(_enum(Role), default=Role.field, index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
 
+    organisation: Mapped[Organisation | None] = relationship(back_populates="users")
     constituencies: Mapped[list[Constituency]] = relationship(secondary=leader_constituencies)
     assignments: Mapped[list["Assignment"]] = relationship(
         back_populates="user", cascade="all, delete-orphan")

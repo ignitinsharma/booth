@@ -20,17 +20,22 @@ createdb booth_db                    # if the database does not exist yet
 
 Open http://localhost:8000. Demo accounts (password `demo1234`):
 
-| Role | Phone | Sees |
+| Role | Sign in | Sees |
 |---|---|---|
-| Super admin | 9000000001 | everything + admin panel |
-| Leader | 9000000002 | all 24 booths in Ludhiana |
-| Field person | 9800000000 | Harpreet Singh, Booths 14 & 15 (open on a phone, or narrow your browser) |
+| Super admin | `admin@boothops.demo` at `/admin/login` (phone `9000000001` is the legacy fallback) | everything + admin panel |
+| Leader | `9000000002` at `/login` | all 24 booths in Ludhiana |
+| Field person | `9800000000` at `/login` | Harpreet Singh, Booths 14 & 15 (open on a phone, or narrow your browser) |
 
-For a real deployment, skip `seed-demo` and run `python -m app.cli create-admin` instead.
-
-Run the tests: `.venv/bin/pytest -q`. They use a throwaway SQLite file by default. To run them against
-PostgreSQL, point `TEST_DATABASE_URL` at an **empty, disposable** database, for example
-`TEST_DATABASE_URL=postgresql+psycopg://ritu:...@localhost/booth_db_test .venv/bin/pytest -q`.
+For a real deployment, skip `seed-demo` and run `python -m app.cli create-admin --email <admin@example.com>` instead.
+The email is the admin-door sign-in; the phone stays available as the legacy fallback. Self-serve signup at
+`/admin/signup` requires a recovery phone; it is stored as its last 10 digits, masked on the admin's own
+account and omitted from the People list and search.
+If you forget your password, use **Forgot password?** from either sign-in page. Enter the account's phone number
+and a new password at `/forgot-password`; the form gives the same response for registered and unregistered numbers.
+Admins return to the email sign-in, while staff return to the phone sign-in. A successful reset ends existing
+sessions. Phone-only recovery means someone who knows a registered number can change its password; the reset
+endpoint limits repeated attempts and records successful resets in the audit log. Add OTP before treating the
+phone number as proof of ownership.
 
 ## Database settings
 
@@ -61,7 +66,6 @@ app/
   static/            app.css, app.js (offline queue), sw.js (service worker), manifest.json
 alembic/             migrations: after changing models run
                      `alembic revision --autogenerate -m "..."` then `python -m app.cli init-db`
-tests/               79 tests: every page per role, security rules, and the main workflows
 ```
 
 ## Booth health score
@@ -83,7 +87,7 @@ more is *Good*, 50–74 is *Attention*, and below 50 is *Critical*.
 
 ## Not built yet
 
-- SMS or WhatsApp OTP login. Today it's phone + password, and leaders hand out temporary passwords.
+- SMS or WhatsApp OTP login. Today admins use email + password and staff use phone + password; leaders hand out temporary passwords.
 - Push notifications.
 - Offline queuing for photos and voice notes. Text forms already queue.
 - Punjabi and Hindi interface text.

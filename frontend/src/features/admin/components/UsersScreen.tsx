@@ -86,12 +86,13 @@ export function UsersScreen() {
                       key={a.id}
                       name={a.name}
                       phone={a.phone}
+                      email={a.email}
                       roleLabel={a.roleLabel}
                       isActive={a.is_active}
                       scope={a.scope}
                       lastSeen={a.last_seen}
                       isMe={a.isMe}
-                      isLeader={a.role === "leader"}
+                      canEditConstituencies={a.role === "leader" && !u.isTenant}
                       busy={a.busy}
                       href={a.role === "field" ? `/people/${a.id}` : undefined}
                       onReset={() => u.askReset(a)}
@@ -133,7 +134,7 @@ export function UsersScreen() {
         onClose={u.closeEdit}
       />
 
-      {u.creating && <CreateUserDialog constituencies={u.constituencies} onCreated={u.onCreated} onClose={u.closeCreate} />}
+      {u.creating && <CreateUserDialog isTenant={u.isTenant} constituencies={u.constituencies} onCreated={u.onCreated} onClose={u.closeCreate} />}
 
       <TempPasswordDialog
         personName={u.shown?.name ?? ""}

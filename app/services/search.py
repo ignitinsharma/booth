@@ -143,7 +143,7 @@ def run(db: Session, user: User, q: str) -> dict:
         )
 
     def person_score(p: User) -> int:
-        return max(_phone_rank(p.phone, folded, phone_digits), _rank(p.name, folded))
+        return max(_phone_rank(p.phone or "", folded, phone_digits), _rank(p.name, folded))
 
     def task_score(t: Task) -> int:
         return max(

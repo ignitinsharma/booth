@@ -1,4 +1,5 @@
 """Accounts for the admin People and roles page."""
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -6,28 +7,38 @@ from ..constants import AUDIT_ADMIN
 from ..models import Assignment, Constituency, Role, User
 from .auth import normalise_phone
 from ..security import hash_password, temp_password
-from . import audit
+from . import audit, scope
 
 
 class UserError(ValueError):
     """A message to show the admin."""
 
 
-def listing(db: Session, role: str = "") -> dict:
-    """Accounts (role then name, at most 500), counts per role and the constituency options."""
-    q = select(User).options(selectinload(User.assignments).selectinload(Assignment.booth),
-                             selectinload(User.constituencies)).order_by(User.role, User.name)
+def listing(db: Session, user: User, role: str = "") -> dict:
+    """The caller's organisation's accounts (role then name, at most 500), counts and constituencies."""
+    q = select(User).where(scope.org_filter(User, user)).options(
+        selectinload(User.assignments).selectinload(Assignment.booth),
+        selectinload(User.constituencies)).order_by(User.role, User.name)
     if role in Role.__members__:
         q = q.where(User.role == Role(role))
     return {
         "users": list(db.scalars(q.limit(500))),
-        "counts": {r.value: n for r, n in db.execute(select(User.role, func.count()).group_by(User.role))},
-        "constituencies": list(db.scalars(select(Constituency).order_by(Constituency.name))),
+        "counts": {r.value: n for r, n in db.execute(
+            select(User.role, func.count()).where(scope.org_filter(User, user))
+            .group_by(User.role))},
+        "constituencies": list(db.scalars(select(Constituency)
+                                          .where(scope.org_filter(Constituency, user))
+                                          .order_by(Constituency.name))),
     }
 
 
-def _constituencies(db: Session, ids: list[int]) -> list[Constituency]:
-    return list(db.scalars(select(Constituency).where(Constituency.id.in_(ids)))) if ids else []
+def _constituencies(db: Session, actor: User, ids: list[int]) -> list[Constituency]:
+    ids = list(dict.fromkeys(ids))
+    rows = list(db.scalars(select(Constituency).where(
+        Constituency.id.in_(ids), scope.org_filter(Constituency, actor)))) if ids else []
+    if len(rows) != len(ids):
+        raise HTTPException(404, "Constituency not found")
+    return rows
 
 
 def create(db: Session, actor: User, *, name: str, phone: str, role: str,
@@ -36,12 +47,18 @@ def create(db: Session, actor: User, *, name: str, phone: str, role: str,
     phone = normalise_phone(phone)
     if role not in Role.__members__ or not name.strip() or len(phone) < 10:
         raise UserError("Name, a 10-digit phone and a role are required")
+    tenant = actor.organisation is not None and actor.organisation.is_tenant
+    if tenant and role == Role.admin.value:
+        raise UserError("Only supervisors and field workers can be created here")
     if db.scalar(select(User).where(User.phone == phone)):
         raise UserError(f"Phone {phone} is already registered")
     password = temp_password()
-    new = User(name=name.strip()[:120], phone=phone, role=Role(role), password_hash=hash_password(password))
+    new = User(name=name.strip()[:120], phone=phone, role=Role(role), password_hash=hash_password(password),
+               organisation=actor.organisation)
     if new.role == Role.leader:
-        new.constituencies = _constituencies(db, constituency_ids)
+        new.constituencies = (list(db.scalars(select(Constituency).where(
+            scope.org_filter(Constituency, actor)))) if tenant
+            else _constituencies(db, actor, constituency_ids))
     db.add(new)
     audit.log(db, actor, f"Account created for {new.name} ({role})", kind=AUDIT_ADMIN)
     db.flush()
@@ -51,7 +68,10 @@ def create(db: Session, actor: User, *, name: str, phone: str, role: str,
 def set_constituencies(db: Session, actor: User, target: User, constituency_ids: list[int]) -> None:
     if target.role != Role.leader:
         raise UserError("Only leaders have constituencies")
-    target.constituencies = _constituencies(db, constituency_ids)
+    provided = _constituencies(db, actor, constituency_ids)
+    target.constituencies = (list(db.scalars(select(Constituency).where(
+        scope.org_filter(Constituency, actor))))
+        if actor.organisation is not None and actor.organisation.is_tenant else provided)
     audit.log(db, actor, f"{target.name}'s constituencies set to "
               + (", ".join(c.name for c in target.constituencies) or "none"), kind=AUDIT_ADMIN)
 
