@@ -42,29 +42,32 @@ export function OrgStaffingCard({ totals }: Props) {
             <p className="mt-2 text-sm text-text-subtle">
               Add booths on the <Link href="/booths" className="text-primary hover:underline">Booths page</Link> to start tracking coverage.
             </p>
-          ) : !hasWorkers ? (
-            <p className="mt-2 text-sm text-text-subtle">
-              Add or activate field people on the <Link href="/people" className="text-primary hover:underline">People page</Link>, then assign them to booths.
-            </p>
           ) : !hasGaps ? (
             <p className="mt-2 flex items-center gap-2 text-sm text-text-subtle">
               <CircleCheck size={16} className="shrink-0 text-success" /> All booths are covered and every active field person has a booth.
             </p>
           ) : (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {totals.uncovered_booths > 0 && (
-                <Button nativeButton={false} render={<Link href="/booths?filter=Uncovered" />}>
-                  Review {totals.uncovered_booths} uncovered {totals.uncovered_booths === 1 ? "booth" : "booths"}
-                  <ArrowRight size={16} />
-                </Button>
+            <div className="mt-3 flex flex-col gap-3">
+              {!hasWorkers && (
+                <p className="text-sm text-text-subtle">
+                  Add or activate field people on the <Link href="/people" className="text-primary hover:underline">People page</Link>, then assign them to booths.
+                </p>
               )}
-              {totals.unassigned_field_people > 0 && (
-                <Button variant={totals.uncovered_booths > 0 ? "outline" : "default"} nativeButton={false}
-                  render={<Link href="/people?filter=Unassigned" />}>
-                  Assign {totals.unassigned_field_people} {totals.unassigned_field_people === 1 ? "person" : "people"}
-                  <ArrowRight size={16} />
-                </Button>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {totals.uncovered_booths > 0 && (
+                  <Button nativeButton={false} render={<Link href="/booths?filter=Uncovered" />}>
+                    Review {totals.uncovered_booths} uncovered {totals.uncovered_booths === 1 ? "booth" : "booths"}
+                    <ArrowRight size={16} />
+                  </Button>
+                )}
+                {totals.unassigned_field_people > 0 && (
+                  <Button variant={totals.uncovered_booths > 0 ? "outline" : "default"} nativeButton={false}
+                    render={<Link href="/people?filter=Unassigned" />}>
+                    Assign {totals.unassigned_field_people} {totals.unassigned_field_people === 1 ? "person" : "people"}
+                    <ArrowRight size={16} />
+                  </Button>
+                )}
+              </div>
             </div>
           )}
         </div>

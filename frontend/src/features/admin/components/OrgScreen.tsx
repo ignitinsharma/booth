@@ -39,11 +39,11 @@ export function OrgScreen() {
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatTile label="Booths" value={o.totals.booths} icon={MapPin} href="/booths" />
-            <StatTile label="Covered booths" value={o.totals.covered_booths} icon={CircleCheck} />
-            <StatTile label="Uncovered booths" value={o.totals.uncovered_booths} icon={MapPinOff} href="/booths?filter=Uncovered" />
+            <StatTile label="Booths" value={o.totals.booths} icon={MapPin} iconStyle="primary" href="/booths" />
+            <StatTile label="Covered booths" value={o.totals.covered_booths} icon={CircleCheck} iconStyle="primary" />
+            <StatTile label="Uncovered booths" value={o.totals.uncovered_booths} icon={MapPinOff} iconStyle="primary" href="/booths?filter=Uncovered" />
             <StatTile label="Coverage" value={o.totals.coverage_percent === null ? "—" : `${o.totals.coverage_percent}%`}
-              icon={ChartNoAxesCombined} hint={o.totals.coverage_percent === null ? "Add booths to begin tracking coverage" : undefined} />
+              icon={ChartNoAxesCombined} iconStyle="primary" hint={o.totals.coverage_percent === null ? "Add booths to begin tracking coverage" : undefined} />
           </div>
 
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">

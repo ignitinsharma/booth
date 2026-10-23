@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { useReports } from "../hooks/useReports";
 import { ReportHeader, ReportRow } from "./ReportRow";
 
@@ -36,7 +37,7 @@ function TableSkeleton({ columns }: { columns: string }) {
           <Skeleton className="h-3 w-16" />
         </div>
         {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className={`min-h-12 px-3 py-3 ${columns}`}>
+          <div key={i} className={cn("min-h-12 px-3 py-3", columns)}>
             <Skeleton className="h-5 w-36 max-w-full" />
             <div className="flex flex-wrap gap-3 md:contents">
               {Array.from({ length: 6 }, (_, j) => <Skeleton key={j} className="h-4 w-12" />)}
@@ -51,7 +52,7 @@ function TableSkeleton({ columns }: { columns: string }) {
 function SummarySkeleton() {
   return Array.from({ length: 4 }, (_, i) => (
     <Card key={i} size="sm" aria-hidden="true" className="flex-row items-center gap-4 px-5">
-      <span className="flex size-11 shrink-0 items-center justify-center"><Skeleton className="size-5" /></span>
+      <span className="flex size-8 shrink-0 items-center justify-center"><Skeleton className="size-5" /></span>
       <div className="flex flex-col gap-2">
         <Skeleton className="h-7 w-12" />
         <Skeleton className="h-3 w-24" />
@@ -94,10 +95,10 @@ export function ReportsScreen() {
               <SummarySkeleton />
             ) : r.summary ? (
               <>
-                <StatTile label="Booths" value={r.summary.booths} icon={MapPin} />
-                <StatTile label="Tasks completed" value={r.summary.done} icon={CircleCheck} />
-                <StatTile label="Issues raised" value={r.summary.issues} icon={TriangleAlert} />
-                <StatTile label="Booths with nobody" value={r.summary.uncovered} icon={MapPinOff} href="/booths?filter=Uncovered" />
+                <StatTile label="Booths" value={r.summary.booths} icon={MapPin} iconStyle="primary" />
+                <StatTile label="Tasks completed" value={r.summary.done} icon={CircleCheck} iconStyle="primary" />
+                <StatTile label="Issues raised" value={r.summary.issues} icon={TriangleAlert} iconStyle="primary" />
+                <StatTile label="Booths with nobody" value={r.summary.uncovered} icon={MapPinOff} iconStyle="primary" href="/booths?filter=Uncovered" />
               </>
             ) : (
               <SummarySkeleton />
