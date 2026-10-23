@@ -49,6 +49,8 @@ export function useNewAnnouncement(modalId: number) {
     onSuccess: () => {
       close(modalId);
       void queryClient.invalidateQueries({ queryKey: ["announcements"] });
+      void queryClient.invalidateQueries({ queryKey: ["field-announcements"] });
+      void queryClient.invalidateQueries({ queryKey: ["field-badges"] });
     },
   });
 

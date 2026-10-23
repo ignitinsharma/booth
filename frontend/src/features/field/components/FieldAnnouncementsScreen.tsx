@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFieldAnnouncements } from "../hooks/useFieldAnnouncements";
 import { FieldAnnouncementCard } from "./FieldAnnouncementCard";
+import { NewAnnouncementButton } from "@/features/announcements/components/NewAnnouncementButton";
 
 export function FieldAnnouncementsScreen() {
   const a = useFieldAnnouncements();
-  const header = <PageHeader title="Announcements" description="Updates for the booths you cover." />;
+  const header = <PageHeader title="Announcements" description="Updates for the booths you cover." actions={<NewAnnouncementButton />} />;
 
   if (a.error) {
     return <PageContainer>{header}<EmptyState icon={CloudOff} title="Couldn't load announcements" description={a.error}
@@ -29,7 +30,7 @@ export function FieldAnnouncementsScreen() {
       {header}
       {a.readError && <p role="alert" className="text-sm text-danger">{a.readError}</p>}
       {a.fresh.length === 0 && a.history.length === 0 ? (
-        <EmptyState icon={Megaphone} title="No announcements yet" description="Updates for your booths will appear here." />
+        <EmptyState icon={Megaphone} title="No announcements yet" description="Updates for your booths will appear here." action={<NewAnnouncementButton />} />
       ) : (
         <>
           {a.fresh.length > 0 && (

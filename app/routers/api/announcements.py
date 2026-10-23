@@ -54,7 +54,7 @@ def announcement_publish(body: AnnouncementIn, user: User = Depends(require_perm
 
 
 @router.post("/announcements/{ann_id}/remind", response_model=RemindOut)
-def announcement_remind(ann_id: int, user: User = Depends(require_perm("announce")), db: Session = Depends(get_db)):
+def announcement_remind(ann_id: int, user: User = Depends(staff_required), db: Session = Depends(get_db)):
     ann = announcement_service.get(db, user, ann_id)
     if not ann:
         raise HTTPException(404, "Announcement not found")

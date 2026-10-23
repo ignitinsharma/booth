@@ -33,7 +33,8 @@ def visible(user: User):
                     .join(Assignment, Assignment.booth_id == announcement_booths.c.booth_id)
                     .where(Assignment.user_id == user.id,
                            announcement_booths.c.booth_id.in_(scope.booth_ids(user)),
-                           or_(Announcement.contacts_only.is_(False), Assignment.is_contact.is_(True))))
+                           or_(Announcement.contacts_only.is_(False), Assignment.is_contact.is_(True),
+                               Announcement.created_by_id == user.id)))
         return select(Announcement).where(Announcement.id.in_(eligible))
     in_scope = select(announcement_booths.c.announcement_id).where(
         announcement_booths.c.booth_id.in_(scope.booth_ids(user)))
@@ -115,6 +116,7 @@ def publish(db: Session, user: User, *, title: str, body: str, audience: str, bo
     # Snapshot current recipients. New assignments can see old posts as read history,
     # and posts from before this table existed have no unread rows.
     field_ids = set(db.scalars(recipients_query(ann).with_only_columns(User.id)))
+    field_ids.discard(user.id)  # Publishing does not create a new/unread item for its author.
     target_ids = [b.id for b in targets]
     leader_ids = (select(leader_constituencies.c.user_id)
                   .join(Booth, Booth.constituency_id == leader_constituencies.c.constituency_id)

@@ -23,7 +23,7 @@ export const fieldApi = {
  * which posts it now or keeps it on the phone. `label` is what the Me page shows while it waits.
  */
 export const fieldActions = {
-  ack: (id: number, isNew: boolean) => ({
+  ack: (id: number, isNew = true) => ({
     label: isNew ? "New announcement read" : "Announcement acknowledged",
     path: `/announcements/${id}/read`,
   }),
