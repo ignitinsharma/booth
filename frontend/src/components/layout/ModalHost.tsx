@@ -1,13 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { authApi, meKey } from "@/features/auth/api";
 import { modalRegistry, preloadModal } from "@/lib/modal-registry";
-import { useModalStore } from "@/lib/modal-store";
+import { useModalStore, type ActiveModal } from "@/lib/modal-store";
 
 function TaskLoading() {
   return <><DialogHeader><DialogTitle>Create task</DialogTitle><DialogDescription>Preparing form…</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
@@ -37,6 +37,10 @@ function DailyLoading() {
   return <><DialogHeader><DialogTitle>Daily update</DialogTitle><DialogDescription>Tell your leader what you did today</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
 }
 
+function DetailLoading() {
+  return <><DialogTitle className="sr-only">Task detail</DialogTitle><DialogDescription className="sr-only">Details and actions for this task</DialogDescription><p className="text-sm text-text-subtle">Loading task…</p></>;
+}
+
 const CreateTask = dynamic(modalRegistry.createTask, { ssr: false, loading: TaskLoading });
 const NewAnnouncement = dynamic(modalRegistry.newAnnouncement, { ssr: false, loading: AnnouncementLoading });
 const NewMessage = dynamic(modalRegistry.newMessage, { ssr: false, loading: MessageLoading });
@@ -44,6 +48,31 @@ const ImportData = dynamic(modalRegistry.importData, { ssr: false, loading: Impo
 const ChangePassword = dynamic(modalRegistry.changePassword, { ssr: false, loading: PasswordLoading });
 const ReportIssue = dynamic(modalRegistry.reportIssue, { ssr: false, loading: ReportLoading });
 const DailyUpdate = dynamic(modalRegistry.dailyUpdate, { ssr: false, loading: DailyLoading });
+const TaskDetail = dynamic(modalRegistry.taskDetail, { ssr: false, loading: DetailLoading });
+
+function TaskDeepLinkReader({ staffAllowed }: { staffAllowed: boolean }) {
+  const pathname = usePathname();
+  const task = useSearchParams().get("task");
+  const consumed = useRef<string | null>(null);
+  useEffect(() => {
+    if (pathname !== "/tasks" || task === null) { consumed.current = null; return; }
+    if (!staffAllowed || consumed.current === task) return;
+    consumed.current = task;
+    useModalStore.getState().open("taskDetail", { id: Number(task), deepLink: task }, null);
+  }, [pathname, task, staffAllowed]);
+  return null;
+}
+
+function closeModal(modal: ActiveModal) {
+  if (modal.name === "taskDetail" && modal.props.deepLink) {
+    const url = new URL(window.location.href);
+    if (url.pathname === "/tasks" && url.searchParams.get("task") === modal.props.deepLink) {
+      url.searchParams.delete("task");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+  }
+  useModalStore.getState().close(modal.id);
+}
 
 function ModalLifecycle() {
   const pathname = usePathname();
@@ -83,6 +112,7 @@ export function ModalHost() {
       if (canImport) preloadModal("importData");
       if (me) preloadModal("changePassword");
       if (me?.role === "field") { preloadModal("reportIssue"); preloadModal("dailyUpdate"); }
+      if (me && me.role !== "field") preloadModal("taskDetail");
     }, 1500);
     return () => window.clearTimeout(idle);
   }, [mounted, canAnnounce, canSendMessage, canImport, me]);
@@ -93,17 +123,19 @@ export function ModalHost() {
     if (mounted && me && modal?.name === "importData" && !canImport) close(modal.id);
     if (mounted && me && modal?.name === "reportIssue" && me.role !== "field") close(modal.id);
     if (mounted && me && modal?.name === "dailyUpdate" && me.role !== "field") close(modal.id);
+    if (mounted && me && modal?.name === "taskDetail" && me.role === "field") close(modal.id);
   }, [mounted, me, modal, canCreateTask, canAnnounce, canSendMessage, canImport, close]);
 
   if (!mounted) return null;
-  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newMessage" ? canSendMessage : modal?.name === "importData" ? canImport : modal?.name === "changePassword" ? !!me : modal?.name === "reportIssue" || modal?.name === "dailyUpdate" ? me?.role === "field" : false;
+  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newMessage" ? canSendMessage : modal?.name === "importData" ? canImport : modal?.name === "changePassword" ? !!me : modal?.name === "reportIssue" || modal?.name === "dailyUpdate" ? me?.role === "field" : modal?.name === "taskDetail" ? !!me && me.role !== "field" : false;
   return (
     <>
       <Suspense fallback={null}><ModalLifecycle /></Suspense>
+      <Suspense fallback={null}><TaskDeepLinkReader staffAllowed={!!me && me.role !== "field"} /></Suspense>
       {modal && allowed && (
-        <Dialog open onOpenChange={(open) => !open && !busy && close(modal.id)}>
-          <DialogContent size={modal.name === "importData" ? "2xl" : modal.name === "reportIssue" ? "lg" : modal.name === "dailyUpdate" ? "md" : "xl"} showCloseButton={!busy} aria-modal="true">
-            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : modal.name === "newMessage" ? <MessageLoading /> : modal.name === "importData" ? <ImportLoading /> : modal.name === "changePassword" ? <PasswordLoading /> : modal.name === "reportIssue" ? <ReportLoading /> : <DailyLoading />}>
+        <Dialog open onOpenChange={(open) => !open && !busy && closeModal(modal)}>
+          <DialogContent size={modal.name === "importData" ? "2xl" : modal.name === "reportIssue" ? "lg" : modal.name === "dailyUpdate" ? "md" : "xl"} className={modal.name === "taskDetail" ? "pt-12" : undefined} showCloseButton={!busy} aria-modal="true">
+            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : modal.name === "newMessage" ? <MessageLoading /> : modal.name === "importData" ? <ImportLoading /> : modal.name === "changePassword" ? <PasswordLoading /> : modal.name === "reportIssue" ? <ReportLoading /> : modal.name === "dailyUpdate" ? <DailyLoading /> : <DetailLoading />}>
               {modal.name === "createTask"
                 ? <CreateTask key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
                 : modal.name === "newAnnouncement"
@@ -116,7 +148,9 @@ export function ModalHost() {
                         ? <ChangePassword key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />
                         : modal.name === "reportIssue"
                           ? <ReportIssue key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
-                          : <DailyUpdate key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />}
+                          : modal.name === "dailyUpdate"
+                            ? <DailyUpdate key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />
+                            : <TaskDetail key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />}
             </Suspense>
           </DialogContent>
         </Dialog>

@@ -1,11 +1,11 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { ApiError } from "@/lib/api";
 import { PRIORITY, TASK_STATUS } from "@/lib/status";
 import { tasksApi } from "../api";
+import { taskDetailQuery } from "../task-detail-query";
 
 export const EXTEND_OPTIONS = [
   { hours: 24, label: "1 day" },
@@ -15,17 +15,15 @@ export const EXTEND_OPTIONS = [
 
 const PRIORITY_LABEL = { normal: "Normal", high: "High", urgent: "Urgent" } as const;
 
-export function useTaskDetail() {
-  const id = Number(useParams<{ id: string }>().id);
+export function useTaskDetail(id: number) {
   const queryClient = useQueryClient();
   const { can } = useMe();
   const [note, setNote] = useState("");
   const [reassignTo, setReassignTo] = useState<string | null>(null);
 
   const { data: t, isPending, error, refetch } = useQuery({
-    queryKey: ["task", id],
-    queryFn: () => tasksApi.get(id),
-    enabled: Number.isInteger(id),
+    ...taskDetailQuery(id),
+    enabled: Number.isSafeInteger(id) && id > 0,
   });
 
   // after any change, refresh this task and everything that shows task counts
@@ -42,7 +40,7 @@ export function useTaskDetail() {
 
   return {
     isLoading: isPending,
-    notFound: !Number.isInteger(id) || (error instanceof ApiError && error.status === 404),
+    notFound: !Number.isSafeInteger(id) || id <= 0 || (error instanceof ApiError && error.status === 404),
     error: error?.message ?? "",
     retry: () => refetch(),
     canManage: can("create_task"),

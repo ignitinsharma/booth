@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { MediaImage } from "@/components/shared/MediaImage";
 import { Button } from "@/components/ui/button";
 import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
+import { TaskDetailLink } from "@/features/tasks/components/TaskDetailLink";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIssueDetail } from "../hooks/useIssueDetail";
@@ -83,7 +84,9 @@ export function IssueDetailScreen() {
                 <div key={row.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
                   <dt className="shrink-0 text-text-subtle">{row.label}</dt>
                   <dd className="truncate text-right text-text">
-                    {row.href ? (
+                    {"taskId" in row && typeof row.taskId === "number" ? (
+                      <TaskDetailLink id={row.taskId} className="hover:underline">{row.value}</TaskDetailLink>
+                    ) : row.href ? (
                       <Link href={row.href} className="hover:underline">
                         {row.value}
                       </Link>

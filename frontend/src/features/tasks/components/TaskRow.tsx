@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Lozenge, type LozengeTone } from "@/components/ui/lozenge";
+import { TaskDetailLink } from "./TaskDetailLink";
 
 /** Shared column layout for the header and rows (md and up). */
 export const TASK_COLUMNS =
@@ -21,10 +21,10 @@ type Props = {
 export function TaskRow({ id, title, booth, assignee, due, overdue, status, priority }: Props) {
   return (
     <li>
-      <Link
-        href={`/tasks/${id}`}
+      <TaskDetailLink
+        id={id}
         className={cn(
-          "group flex flex-col gap-2 rounded-md px-3 py-3 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus",
+          "group flex w-full flex-col gap-2 rounded-md px-3 py-3 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus",
           TASK_COLUMNS
         )}
       >
@@ -54,7 +54,7 @@ export function TaskRow({ id, title, booth, assignee, due, overdue, status, prio
           strokeWidth={1.75}
           className="hidden text-text-subtlest opacity-0 transition-opacity group-hover:opacity-100 md:block"
         />
-      </Link>
+      </TaskDetailLink>
     </li>
   );
 }

@@ -11,6 +11,7 @@ export type ModalProps = {
   changePassword: Record<string, never>;
   reportIssue: { taskId?: number };
   dailyUpdate: Record<string, never>;
+  taskDetail: { id: number; deepLink?: string };
 };
 export type ModalName = keyof ModalProps;
 export type ActiveModal = { [K in ModalName]: { name: K; props: ModalProps[K]; id: number; trigger: HTMLElement | null } }[ModalName];

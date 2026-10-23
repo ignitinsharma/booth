@@ -77,7 +77,7 @@ export function useBoothDetail() {
       })),
       taskRows: b.tasks.map((t) => ({
         key: t.id,
-        href: `/tasks/${t.id}`,
+        taskId: t.id,
         title: t.title,
         subtitle: `${t.assignee ?? "Unassigned"} · Due ${t.due}`,
         trailing: TASK_STATUS[t.status].label,

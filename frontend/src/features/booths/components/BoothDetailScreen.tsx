@@ -15,8 +15,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useBoothDetail } from "../hooks/useBoothDetail";
 import { BoothOverview } from "./BoothOverview";
 import { Lozenge } from "@/components/ui/lozenge";
+import { useStaffTaskModal } from "@/features/tasks/hooks/useStaffTaskModal";
 
 export function BoothDetailScreen() {
+  const { openTask, warmTask } = useStaffTaskModal();
   const d = useBoothDetail();
   const b = d.booth;
 
@@ -105,7 +107,10 @@ export function BoothDetailScreen() {
 
       {d.tab === "tasks" && (
         <ListCard
-          rows={b.taskRows}
+          rows={b.taskRows.map(({ taskId, ...row }) => ({ ...row,
+            onClick: (event: React.MouseEvent<HTMLButtonElement>) => openTask(taskId, event.currentTarget),
+            onPointerEnter: () => warmTask(taskId), onFocus: () => warmTask(taskId),
+          }))}
           empty="No tasks for this booth yet."
           footer={
             d.canAssignTask && (

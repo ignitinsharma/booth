@@ -10,6 +10,7 @@ export const modalRegistry = {
   changePassword: () => import("@/features/auth/components/PasswordDialog").then((m) => m.PasswordDialog),
   reportIssue: () => import("@/features/field/components/ReportIssueDialog").then((m) => m.ReportIssueDialog),
   dailyUpdate: () => import("@/features/field/components/DailyUpdateDialog").then((m) => m.DailyUpdateDialog),
+  taskDetail: () => import("@/features/tasks/components/TaskDetailDialog").then((m) => m.TaskDetailDialog),
 };
 
 export function preloadModal(name: ModalName) {

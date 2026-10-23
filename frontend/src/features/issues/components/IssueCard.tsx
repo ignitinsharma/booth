@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Camera, ChevronRight, ClipboardPlus, Link2, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
+import { TaskDetailLink } from "@/features/tasks/components/TaskDetailLink";
 import { Card } from "@/components/ui/card";
 import { Lozenge, type LozengeTone } from "@/components/ui/lozenge";
 
@@ -57,9 +58,9 @@ export function IssueCard({
           </span>
         )}
         {blockingTaskId && (
-          <Link href={`/tasks/${blockingTaskId}`} className="flex items-center gap-1 hover:text-text hover:underline">
+          <TaskDetailLink id={blockingTaskId} className="flex items-center gap-1 hover:text-text hover:underline">
             <Link2 size={14} strokeWidth={1.75} /> blocks task #{blockingTaskId}
-          </Link>
+          </TaskDetailLink>
         )}
       </p>
 

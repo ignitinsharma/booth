@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { normalizeQuery } from "../api";
 import { useSearchSuggestions } from "../hooks/useSearchSuggestions";
 import { hasResults, resultGroups, type ResultGroup, type ResultRow } from "../lib/results";
+import { useStaffTaskModal } from "@/features/tasks/hooks/useStaffTaskModal";
 
 type Props = {
   className?: string;
@@ -20,6 +21,7 @@ type Props = {
 /** Header search: live, ranked suggestions from every entity the user may see. */
 export function SearchAutocomplete({ className, autoFocus, onNavigate }: Props) {
   const router = useRouter();
+  const { openTask, warmTask } = useStaffTaskModal();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(false);
@@ -38,7 +40,9 @@ export function SearchAutocomplete({ className, autoFocus, onNavigate }: Props) 
   const go = (href: string) => {
     setOpen(false);
     onNavigate?.();
-    router.push(href);
+    const taskId = /^\/tasks\/(\d+)$/.exec(href)?.[1];
+    if (taskId) openTask(Number(taskId), document.activeElement as HTMLElement | null);
+    else router.push(href);
   };
 
   return (
@@ -143,6 +147,8 @@ export function SearchAutocomplete({ className, autoFocus, onNavigate }: Props) 
                           key={row.key}
                           value={row}
                           onClick={() => go(row.href)}
+                          onPointerEnter={() => { const id = /^\/tasks\/(\d+)$/.exec(row.href)?.[1]; if (id) warmTask(Number(id)); }}
+                          onFocus={() => { const id = /^\/tasks\/(\d+)$/.exec(row.href)?.[1]; if (id) warmTask(Number(id)); }}
                           className="flex cursor-default items-center gap-3 rounded-md px-2 py-2 outline-none select-none data-highlighted:bg-surface-hover"
                         >
                           <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-neutral-subtle text-text-subtle">

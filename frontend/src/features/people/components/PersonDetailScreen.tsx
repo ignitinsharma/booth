@@ -16,8 +16,10 @@ import { usePersonDetail } from "../hooks/usePersonDetail";
 import { PersonBooths } from "./PersonBooths";
 import { TempPasswordDialog } from "@/components/shared/TempPasswordDialog";
 import { Lozenge } from "@/components/ui/lozenge";
+import { useStaffTaskModal } from "@/features/tasks/hooks/useStaffTaskModal";
 
 export function PersonDetailScreen() {
+  const { openTask, warmTask } = useStaffTaskModal();
   const d = usePersonDetail();
   const p = d.person;
 
@@ -104,7 +106,10 @@ export function PersonDetailScreen() {
           />
           <section className="flex flex-col gap-2">
             <h2 className="px-1 text-sm font-medium text-text-subtle">Assigned tasks</h2>
-            <ListCard rows={p.taskRows} empty="No tasks assigned yet." />
+            <ListCard rows={p.taskRows.map(({ taskId, ...row }) => ({ ...row,
+              onClick: (event: React.MouseEvent<HTMLButtonElement>) => openTask(taskId, event.currentTarget),
+              onPointerEnter: () => warmTask(taskId), onFocus: () => warmTask(taskId),
+            }))} empty="No tasks assigned yet." />
           </section>
         </div>
 
