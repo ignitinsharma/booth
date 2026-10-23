@@ -1,24 +1,21 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { PRIORITY, TASK_STATUS } from "@/lib/status";
-import { fieldActions, fieldApi } from "../api";
+import { fieldActions } from "../api";
+import { fieldTaskDetailQuery } from "../field-task-detail-query";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
 import { uploadFile } from "../uploads";
 import type { TaskDetail } from "@/features/tasks/types";
 
 const NORMAL = { label: "Normal", tone: "neutral" as const };
 
-export function useFieldTask() {
-  const id = Number(useParams<{ id: string }>().id);
-  const router = useRouter();
+export function useFieldTask(id: number, onCompleted: () => void) {
   const queryClient = useQueryClient();
   const { data: t, isPending, error, refetch } = useQuery({
-    queryKey: ["field-task", id],
-    queryFn: () => fieldApi.task(id),
-    enabled: Number.isInteger(id),
+    ...fieldTaskDetailQuery(id),
+    enabled: Number.isSafeInteger(id) && id > 0,
   });
 
   const [note, setNote] = useState("");
@@ -90,7 +87,7 @@ export function useFieldTask() {
     onSuccess: () => {
       // the tasks page refetches on arrival (refresh() marks it stale), so it shows the new state
       void refresh();
-      router.push("/user/tasks");
+      onCompleted();
     },
   });
 
@@ -98,7 +95,7 @@ export function useFieldTask() {
   const uploading = upload?.state === "uploading";
   return {
     isLoading: isPending,
-    notFound: !Number.isInteger(id) || (error instanceof ApiError && error.status === 404),
+    notFound: !Number.isSafeInteger(id) || id <= 0 || (error instanceof ApiError && error.status === 404),
     error: error?.message ?? "",
     retry: () => refetch(),
     task: t && {
@@ -139,6 +136,7 @@ export function useFieldTask() {
 
     completeTask: () => complete.mutate(),
     isCompleting: complete.isPending || complete.isSuccess,
+    isBusy: start.isPending || update.isPending || complete.isPending || uploading,
     actionError: (start.error ?? update.error ?? complete.error)?.message ?? "",
     reportTaskId: id,
   };

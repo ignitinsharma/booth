@@ -11,6 +11,7 @@ export const modalRegistry = {
   reportIssue: () => import("@/features/field/components/ReportIssueDialog").then((m) => m.ReportIssueDialog),
   dailyUpdate: () => import("@/features/field/components/DailyUpdateDialog").then((m) => m.DailyUpdateDialog),
   taskDetail: () => import("@/features/tasks/components/TaskDetailDialog").then((m) => m.TaskDetailDialog),
+  fieldTaskDetail: () => import("@/features/field/components/TaskDialog").then((m) => m.TaskDialog),
 };
 
 export function preloadModal(name: ModalName) {

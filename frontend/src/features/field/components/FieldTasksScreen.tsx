@@ -99,7 +99,7 @@ function BoothSection({ booth }: { booth: FieldBoardBooth }) {
       <ul className="flex flex-col gap-2">
         {shown.map((x) => (
           <li key={x.id}>
-            <TaskCard title={x.title} taskNumber={x.id} due={x.due} bucket={x.bucket} href={`/user/tasks/${x.id}`} />
+            <TaskCard title={x.title} taskNumber={x.id} due={x.due} bucket={x.bucket} taskId={x.id} />
           </li>
         ))}
       </ul>
@@ -129,7 +129,7 @@ function BoothSection({ booth }: { booth: FieldBoardBooth }) {
             <ul className="flex flex-col gap-2">
               {done.map((x) => (
                 <li key={x.id}>
-                  <TaskCard title={x.title} taskNumber={x.id} due={x.due} bucket={x.bucket} href={`/user/tasks/${x.id}`} />
+                  <TaskCard title={x.title} taskNumber={x.id} due={x.due} bucket={x.bucket} taskId={x.id} />
                 </li>
               ))}
             </ul>

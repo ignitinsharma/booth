@@ -168,7 +168,6 @@ export function useReportIssue(taskId?: number) {
     retry: () => refetch(),
     noBooth: !!o && o.booths.length === 0,
     blocking: o?.blocking ? `About task #${o.blocking.id}: ${o.blocking.title}` : "",
-    backHref: o?.blocking ? `/user/tasks/${o.blocking.id}` : "/user",
     backLabel: o?.blocking ? `Task #${o.blocking.id}` : "Home",
 
     boothItems: (o?.booths ?? []).map((b) => ({ value: String(b.id), label: `Booth ${b.number}` })),

@@ -114,7 +114,7 @@ export function FieldHomeScreen() {
                       taskNumber={t.taskNumber}
                       due={t.due}
                       bucket={t.bucket}
-                      href={t.marked ? undefined : `/user/tasks/${t.id}`}
+                      taskId={t.marked ? undefined : t.id}
                       action={t.marked ? (
                         <span className="flex items-center gap-1.5 text-xs text-text-subtle">
                           Marked done ·
