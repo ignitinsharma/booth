@@ -15,6 +15,7 @@ import { fadeUp, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useFieldHome } from "../hooks/useFieldHome";
 import { ReportIssueButton } from "./ReportIssueButton";
+import { DailyUpdateButton } from "./DailyUpdateButton";
 import { TaskCard } from "./TaskCard";
 import { WeekChart } from "./WeekChart";
 
@@ -61,9 +62,9 @@ export function FieldHomeScreen() {
           <ReportIssueButton variant="outline">
             <Flag /> Report an issue
           </ReportIssueButton>
-          <Button variant="outline" nativeButton={false} render={<Link href="/user/daily" {...h.warmDaily} />}>
+          <DailyUpdateButton variant="outline">
             <PenLine /> Daily update
-          </Button>
+          </DailyUpdateButton>
         </div>
       </div>
 

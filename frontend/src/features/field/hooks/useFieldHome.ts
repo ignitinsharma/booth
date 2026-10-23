@@ -2,13 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Flame, ListTodo } from "lucide-react";
-import { usePrefetchOnIntent } from "@/hooks/usePrefetchOnIntent";
 import { ANNOUNCE_PRIORITY } from "@/lib/status";
 import type { TaskBucket } from "@/lib/status";
 import { fieldActions, fieldApi } from "../api";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
 import type { FieldHome } from "../types";
-import { dailyKey } from "./useDailyUpdate";
 
 /** How long "Marked done" waits for an Undo before it is really sent. */
 const HOLD = 5000;
@@ -18,8 +16,6 @@ export function useFieldHome() {
   const queryClient = useQueryClient();
   const { data, isPending, error, refetch } = useQuery({ queryKey: ["field-home"], queryFn: () => fieldApi.home() });
   const q = useOfflineQueue();
-  // the two buttons in the header open modals; fetch their data while the pointer is still on the way
-  const warmDaily = usePrefetchOnIntent(dailyKey(), () => fieldApi.daily());
   const [marked, setMarked] = useState<number[]>([]);  // rows sitting in the Undo window
   const timers = useRef(new Map<number, number>());
 
@@ -86,7 +82,6 @@ export function useFieldHome() {
     hello: data ? `${data.greeting}, ${data.first_name}` : "",
     covers: data?.covers ?? "",
     noBooth: !!data && data.booth_rows.length === 0,
-    warmDaily,
 
     // one quiet line under the greeting: what needs attention now
     status: (() => {

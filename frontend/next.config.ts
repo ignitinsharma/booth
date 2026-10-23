@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
       { source: "/account/password", destination: "/account", permanent: false },
       { source: "/user/password", destination: "/user/me", permanent: false },
       { source: "/user/report", destination: "/user", permanent: false },
+      { source: "/user/daily", destination: "/user", permanent: false },
     ];
   },
   async rewrites() {

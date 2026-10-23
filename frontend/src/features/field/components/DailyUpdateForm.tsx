@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
 import { PROBLEM_OPTIONS, useDailyUpdate } from "../hooks/useDailyUpdate";
 import { BoothSwitch } from "./BoothSwitch";
 
-type Props = { d: ReturnType<typeof useDailyUpdate> };
+type Props = { d: ReturnType<typeof useDailyUpdate>; onCancel: () => void };
 
-/** The daily update, shared by the /user/daily page and the modal. */
-export function DailyUpdateForm({ d }: Props) {
+/** The daily update fields inside the shared modal host. */
+export function DailyUpdateForm({ d, onCancel }: Props) {
   if (d.error) {
     return (
       <EmptyState icon={CloudOff} title="Couldn't load today's update" message={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />
@@ -82,10 +82,13 @@ export function DailyUpdateForm({ d }: Props) {
           </Card>
 
           {d.saveError && <p role="alert" className="text-sm text-danger">{d.saveError}</p>}
-          <Button type="submit" className="h-12 w-full rounded-md text-base">
-            {d.isSaving ? <Loader2 className="animate-spin" /> : <Send />}
-            {d.isSaving ? "Sending…" : d.submitLabel}
-          </Button>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" onClick={onCancel} disabled={d.isBusy}>Cancel</Button>
+            <Button type="submit" className="h-12 flex-1 rounded-md text-base">
+              {d.isSaving ? <Loader2 className="animate-spin" /> : <Send />}
+              {d.isSaving ? "Sending…" : d.submitLabel}
+            </Button>
+          </div>
           {d.remaining && <p className="text-center text-xs text-text-subtle">{d.remaining}</p>}
         </fieldset>
       </form>
