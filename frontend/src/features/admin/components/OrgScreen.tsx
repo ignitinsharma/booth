@@ -28,7 +28,7 @@ export function OrgScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Three levels, nothing else" title="Organisation" />
+      <PageHeader eyebrow="Your team and booth coverage at a glance" title="Organisation" />
 
       {o.isForbidden ? (
         <EmptyState icon={ShieldAlert} title="Admins only" message="Ask an admin if you need to change the organisation." />
