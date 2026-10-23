@@ -14,13 +14,13 @@ const FILTERS = [
   { value: "Good", label: "Good" },
   { value: "Attention", label: "Attention" },
   { value: "Critical", label: "Critical" },
-  { value: "Uncovered", label: "Nobody assigned" },
+  { value: "Uncovered", label: "No active worker" },
 ] as const;
 export type BoothFilter = (typeof FILTERS)[number]["value"];
 
 function inFilter(b: Booth, filter: BoothFilter) {
   if (filter === "All") return true;
-  if (filter === "Uncovered") return b.people.length === 0;
+  if (filter === "Uncovered") return !b.covered;
   return b.status === filter.toLowerCase();
 }
 

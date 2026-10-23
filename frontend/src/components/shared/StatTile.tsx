@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   label: string;
-  value: number;
+  value: number | string;
   icon: LucideIcon;
   href?: string;
   /** A quiet line under the label, e.g. how to start a streak that's still zero. */

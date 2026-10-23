@@ -34,9 +34,17 @@ def overview(db: Session, user: User) -> dict:
     rows = db.execute(select(Constituency, func.count(Booth.id)).outerjoin(Booth)
                       .where(scope.org_filter(Constituency, user))
                       .group_by(Constituency.id).order_by(Constituency.name)).all()
+    covered = db.scalar(select(func.count(func.distinct(Assignment.booth_id)))
+                        .select_from(Assignment).join(User, User.id == Assignment.user_id)
+                        .where(Assignment.booth_id.in_(booth_ids), scope.org_filter(User, user),
+                               User.role == Role.field, User.is_active.is_(True))) or 0
+    total_booths = db.scalar(select(func.count()).select_from(Booth).where(Booth.id.in_(booth_ids))) or 0
     totals = {
         "constituencies": len(rows),
-        "booths": db.scalar(select(func.count()).select_from(Booth).where(Booth.id.in_(booth_ids))),
+        "booths": total_booths,
+        "covered_booths": covered,
+        "uncovered_booths": total_booths - covered,
+        "coverage_percent": round(100 * covered / total_booths) if total_booths else None,
         "assignments": db.scalar(select(func.count()).select_from(Assignment).where(
             Assignment.booth_id.in_(booth_ids))),
         "people": db.scalar(select(func.count()).select_from(User).where(

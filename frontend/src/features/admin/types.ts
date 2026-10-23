@@ -5,7 +5,15 @@ export type Org = {
   name: string;
   is_tenant: boolean;
   constituencies: { id: number; name: string; booths: number }[];
-  totals: { constituencies: number; booths: number; people: number; assignments: number };
+  totals: {
+    constituencies: number;
+    booths: number;
+    covered_booths: number;
+    uncovered_booths: number;
+    coverage_percent: number | null;
+    people: number;
+    assignments: number;
+  };
 };
 
 /** GET /api/v1/admin/users */

@@ -485,6 +485,7 @@ class BoothOut(BaseModel):
     electors: int
     constituency: str
     people: list[str]
+    covered: bool
     score: int
     status: str
     pending_tasks: int
@@ -576,6 +577,9 @@ class ConstituencyOut(BaseModel):
 class OrgTotalsOut(BaseModel):
     constituencies: int
     booths: int
+    covered_booths: int
+    uncovered_booths: int
+    coverage_percent: int | None
     people: int        # field people
     assignments: int
 
