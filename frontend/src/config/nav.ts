@@ -46,7 +46,7 @@ export const fieldNav: NavItem[] = [
   { href: "/user/booths", label: "My booths", icon: MapPinned },
   { href: "/user/tasks", label: "Tasks", icon: ListChecks, bottom: true },
   { href: "/user/messages", label: "Messages", icon: MessageCircle, badge: "messages", bottom: true },
-  { href: "/user/me", label: "Me", icon: UserRound, bottom: true, also: ["/user/password"] },
+  { href: "/user/me", label: "Me", icon: UserRound, bottom: true },
 ];
 
 /** How many items the phone bottom bar shows before "More". */

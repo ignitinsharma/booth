@@ -68,6 +68,12 @@ alembic/             migrations: after changing models run
                      `alembic revision --autogenerate -m "..."` then `python -m app.cli init-db`
 ```
 
+## Add a modal
+
+1. Build the dialog content as a standalone client component. Keep form data in a shared React Query key and show loading within the form.
+2. Add its typed props to `frontend/src/lib/modal-store.ts` and its dynamic import to `frontend/src/lib/modal-registry.ts`; render it in the existing `ModalHost` in `frontend/src/components/layout/ModalHost.tsx`.
+3. Call `useModalStore().open(name, props, trigger)` from each button or card, and call `preloadModal(name)` on hover and focus. Close through the store without navigating.
+
 ## Booth health score
 
 Five components (activity recency, task completion, issue resolution, coverage, daily updates) are
