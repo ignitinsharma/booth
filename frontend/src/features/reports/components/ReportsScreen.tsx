@@ -71,10 +71,10 @@ export function ReportsScreen() {
         actions={
           r.canExport && (
             <>
-              <Button variant="outline" nativeButton={false} render={<a href={r.csv.booths} download />}>
+              <Button className="flex-1 sm:flex-none" nativeButton={false} render={<a href={r.csv.booths} download />}>
                 <Download /> Booths CSV
               </Button>
-              <Button variant="outline" nativeButton={false} render={<a href={r.csv.people} download />}>
+              <Button className="flex-1 sm:flex-none" variant="outline" nativeButton={false} render={<a href={r.csv.people} download />}>
                 <Download /> People CSV
               </Button>
             </>

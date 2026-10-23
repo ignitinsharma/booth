@@ -24,7 +24,7 @@ export function StatTile({ label, value, icon: Icon, href, hint, tone = "default
         href && " hover:bg-surface-hover"
       )}
     >
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-neutral-subtle text-text-subtle">
+      <span className="flex size-8 shrink-0 items-center justify-center text-primary">
         <Icon size={20} strokeWidth={1.75} />
       </span>
       <div className="min-w-0">
