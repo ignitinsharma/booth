@@ -33,6 +33,7 @@ export function SignupScreen() {
               id="name"
               autoComplete="name"
               maxLength={120}
+              placeholder="Your full name"
               value={v.name}
               onChange={(e) => form.setField("name", e.target.value)}
               aria-invalid={!!form.errors.name}
@@ -51,7 +52,7 @@ export function SignupScreen() {
               inputMode="numeric"
               autoComplete="tel"
               maxLength={20}
-              placeholder="98140 12345"
+              placeholder="e.g. 98140 12345"
               value={v.phone}
               onChange={(e) => form.setField("phone", e.target.value)}
               aria-invalid={!!form.errors.phone}
@@ -70,6 +71,7 @@ export function SignupScreen() {
               id="email"
               type="email"
               autoComplete="email"
+              placeholder="you@example.com"
               value={v.email}
               onChange={(e) => form.setField("email", e.target.value)}
               aria-invalid={!!form.errors.email}
@@ -84,6 +86,7 @@ export function SignupScreen() {
             <Input
               id="constituency"
               autoComplete="organization"
+              placeholder="e.g. Ludhiana East"
               value={v.constituency}
               onChange={(e) => form.setField("constituency", e.target.value)}
               aria-invalid={!!form.errors.constituency}
@@ -98,6 +101,7 @@ export function SignupScreen() {
             <PasswordInput
               id="password"
               autoComplete="new-password"
+              placeholder="Create a password (8+ characters)"
               value={v.password}
               onChange={(e) => form.setField("password", e.target.value)}
               aria-invalid={!!form.errors.password}
@@ -112,6 +116,7 @@ export function SignupScreen() {
             <PasswordInput
               id="confirm"
               autoComplete="new-password"
+              placeholder="Enter the same password again"
               value={v.confirm}
               onChange={(e) => form.setField("confirm", e.target.value)}
               aria-invalid={!!form.errors.confirm}

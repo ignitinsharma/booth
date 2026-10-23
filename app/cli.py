@@ -43,6 +43,8 @@ def create_admin(name: str | None, phone: str | None, email: str | None = None) 
         if email and db.scalar(select(User).where(User.email == email)):
             sys.exit(f"A user with email {email} already exists.")
         org = org_service.get_org(db)
+        if org.is_tenant:
+            sys.exit("CLI admins cannot be added to a tenant organisation.")
         db.add(User(name=name, phone=phone, email=email, role=Role.admin, password_hash=hash_password(password),
                     organisation=org))
         db.commit()
@@ -248,4 +250,3 @@ def main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
-

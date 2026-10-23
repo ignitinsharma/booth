@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { ClipboardPlus, ClipboardX, CloudOff } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";

@@ -12,10 +12,13 @@ class OrgError(ValueError):
 
 
 def get_org(db: Session, user: User | None = None) -> Organisation:
-    """The caller's organisation. Without a caller (CLI setup) fall back to the first row."""
-    if user is not None and user.organisation is not None:
+    """The caller's organisation, or a non-tenant organisation for CLI setup."""
+    if user is not None:
+        if user.organisation is None:
+            raise OrgError("Account has no organisation")
         return user.organisation
-    org = db.scalar(select(Organisation).order_by(Organisation.id).limit(1))
+    org = db.scalar(select(Organisation).where(Organisation.is_tenant.is_(False))
+                    .order_by(Organisation.id).limit(1))
     if not org:
         org = Organisation(name="Campaign team")
         db.add(org)

@@ -166,7 +166,7 @@
 /** Subtle 64px grid for hero areas only (DESIGN.md §5). */
 @utility bg-grid-pattern {
   background-image:
-    linear-gradient(rgba(0, 0, 0, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--color-border) 25%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-border) 25%, transparent) 1px, transparent 1px);
   background-size: 64px 64px;
 }
