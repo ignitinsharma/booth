@@ -1,11 +1,12 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useMe } from "@/features/auth/hooks/useMe";
+import { authApi, meKey } from "@/features/auth/api";
 import { useCopyText } from "@/hooks/useCopyText";
 import { plural } from "@/lib/format";
 import { adminApi } from "../api";
 import type { ImportKind } from "../types";
+import { importOptionsQuery } from "../import-options";
 
 export const UPDATE_OPTIONS: { value: "no" | "yes"; label: string }[] = [
   { value: "no", label: "No" },
@@ -14,9 +15,9 @@ export const UPDATE_OPTIONS: { value: "no" | "yes"; label: string }[] = [
 
 /** The constituency list for both import cards. */
 export function useImportPage() {
-  const { me } = useMe();
+  const { data: me } = useQuery({ queryKey: meKey, queryFn: authApi.me, enabled: false });
   const isAdmin = me?.role === "admin";
-  const { data, isPending, error, refetch } = useQuery({ queryKey: ["admin-org"], queryFn: adminApi.org, enabled: isAdmin });
+  const { data, isPending, error, refetch } = useQuery({ ...importOptionsQuery(), enabled: isAdmin });
   return {
     isForbidden: !!me && !isAdmin,
     isLoading: !me || (isAdmin && isPending),

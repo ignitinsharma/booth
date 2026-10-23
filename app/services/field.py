@@ -6,10 +6,10 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..constants import AUDIT_ISSUE, AUDIT_TASK, AUDIT_UPDATE, TASK_EVENT_PROGRESS
-from ..models import (Acknowledgement, Announcement, Assignment, AuditLog, Booth, DailyUpdate, Issue,
-                      IssueKind, IssueStatus, Priority, Task, TaskEvent, TaskStatus, User, announcement_booths)
+from ..models import (Announcement, AuditLog, Booth, DailyUpdate, Issue,
+                      IssueKind, IssueStatus, Priority, Task, TaskEvent, TaskStatus, User)
 from ..timeutil import day_start_utc, local_now, local_today, timedelta, to_local, utcnow, when
-from . import audit
+from . import announcements as announcement_service, audit
 from .tasks import set_status
 
 
@@ -31,19 +31,7 @@ def my_task(db: Session, user: User, task_id: int) -> Task:
 
 
 def pending_announcements(db: Session, user: User) -> list[Announcement]:
-    my_booths = select(Assignment.booth_id).where(Assignment.user_id == user.id)
-    contact_booths = select(Assignment.booth_id).where(Assignment.user_id == user.id, Assignment.is_contact.is_(True))
-    targeted = select(announcement_booths.c.announcement_id).where(announcement_booths.c.booth_id.in_(my_booths))
-    targeted_contacts = select(announcement_booths.c.announcement_id).where(
-        announcement_booths.c.booth_id.in_(contact_booths))
-    acked = select(Acknowledgement.announcement_id).where(Acknowledgement.user_id == user.id)
-    return list(db.scalars(
-        select(Announcement).where(
-            or_(Announcement.id.in_(targeted) & ~Announcement.contacts_only,
-                Announcement.id.in_(targeted_contacts) & Announcement.contacts_only),
-            Announcement.id.not_in(acked),
-            Announcement.created_at >= utcnow() - timedelta(days=14))
-        .order_by(Announcement.created_at.desc()).limit(5)))
+    return announcement_service.page(db, user, status="new", limit=5)
 
 
 def streak(db: Session, user: User) -> int:
@@ -74,11 +62,7 @@ def home_summary(db: Session, user: User, b: Booth | None) -> dict:
 
 
 def acknowledge(db: Session, user: User, ann_id: int) -> bool:
-    """Acknowledge one of the user's pending announcements; False if it isn't one."""
-    if not any(a.id == ann_id for a in pending_announcements(db, user)):
-        return False
-    db.add(Acknowledgement(announcement_id=ann_id, user_id=user.id))
-    return True
+    return announcement_service.mark_read(db, user, ann_id)
 
 
 def my_tasks(db: Session, user: User, b: Booth | None) -> list[Task]:

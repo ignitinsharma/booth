@@ -1,4 +1,5 @@
 "use client";
+import { useEffect } from "react";
 import { CircleCheck } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,9 @@ const FIELDS: { name: PasswordField; label: string; autoComplete: string; placeh
 ];
 
 /** The change-password form on its own, shared by the leader page and the field app (/user/password). */
-export function ChangePasswordForm({ className, onSuccess }: { className?: string; onSuccess?: () => void }) {
+export function ChangePasswordForm({ className, onSuccess, onBusyChange }: { className?: string; onSuccess?: () => void; onBusyChange?: (busy: boolean) => void }) {
   const form = useChangePasswordForm(onSuccess);
+  useEffect(() => { onBusyChange?.(form.isSaving); }, [form.isSaving, onBusyChange]);
   return (
     <Card className={className ?? "max-w-md px-6"}>
       <form onSubmit={form.submit} className="flex flex-col gap-4" noValidate>

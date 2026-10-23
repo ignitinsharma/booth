@@ -9,6 +9,7 @@ const SECTIONS = [...mainNav, ...adminNav].sort((a, b) => b.href.length - a.href
 /** "BoothOps › Section" from the URL; the section is a link once you are deeper than it (e.g. a booth's page). */
 export function Breadcrumbs() {
   const pathname = usePathname();
+  if (pathname.startsWith("/user")) return null;
   const section = SECTIONS.find((s) => pathname === s.href || pathname.startsWith(`${s.href}/`));
   const deeper = !!section && pathname !== section.href;
   return (

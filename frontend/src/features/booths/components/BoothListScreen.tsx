@@ -5,6 +5,7 @@ import { CloudOff, MapPinOff, Upload, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { ImportButton } from "@/features/admin/components/ImportButton";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,9 +24,9 @@ export function BoothListScreen() {
         actions={
           <>
             {list.canImport && (
-              <Button variant="outline" nativeButton={false} render={<Link href="/admin/import" />}>
+              <ImportButton variant="outline">
                 <Upload /> Import CSV
-              </Button>
+              </ImportButton>
             )}
             {list.canAssign && (
               <Button nativeButton={false} render={<Link href="/assign" />}>

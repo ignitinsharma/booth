@@ -1,10 +1,12 @@
 """Announcements targeted at booths, separate from chat and optionally acknowledged."""
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..constants import AUDIT_MESSAGE
-from ..models import Acknowledgement, Announcement, Assignment, Priority, Role, User, announcement_booths
+from ..models import (Acknowledgement, Announcement, AnnouncementRead, Assignment, Booth, Priority, Role, User,
+                      announcement_booths, leader_constituencies)
+from ..timeutil import utcnow
 from . import audit, messaging, scope
 
 AUDIENCES = ("everyone", "selected", "contacts")
@@ -25,16 +27,65 @@ def recipients_query(ann: Announcement):
 
 
 def visible(user: User):
-    """Announcements the leader can see: any that touches a booth in their scope."""
+    """Announcements touching the caller's current booths, with contact-only field visibility."""
+    if user.role == Role.field:
+        eligible = (select(announcement_booths.c.announcement_id)
+                    .join(Assignment, Assignment.booth_id == announcement_booths.c.booth_id)
+                    .where(Assignment.user_id == user.id,
+                           announcement_booths.c.booth_id.in_(scope.booth_ids(user)),
+                           or_(Announcement.contacts_only.is_(False), Assignment.is_contact.is_(True),
+                               Announcement.created_by_id == user.id)))
+        return select(Announcement).where(Announcement.id.in_(eligible))
     in_scope = select(announcement_booths.c.announcement_id).where(
         announcement_booths.c.booth_id.in_(scope.booth_ids(user)))
     return select(Announcement).where(Announcement.id.in_(in_scope))
 
 
-def listing(db: Session, user: User) -> list[tuple[Announcement, int, int]]:
-    """Latest 50 visible announcements with (acknowledged, total recipients)."""
-    anns = list(db.scalars(visible(user).order_by(Announcement.created_at.desc()).limit(50)
+def _unread_ids(user: User):
+    return select(AnnouncementRead.announcement_id).where(
+        AnnouncementRead.user_id == user.id, AnnouncementRead.read_at.is_(None))
+
+
+def unread_count(db: Session, user: User) -> int:
+    visible_ids = visible(user).with_only_columns(Announcement.id)
+    return db.scalar(select(func.count()).select_from(AnnouncementRead).where(
+        AnnouncementRead.user_id == user.id, AnnouncementRead.read_at.is_(None),
+        AnnouncementRead.announcement_id.in_(visible_ids))) or 0
+
+
+def page(db: Session, user: User, *, status: str | None = None, before: int | None = None,
+         limit: int = 20) -> list[Announcement]:
+    """Newest visible announcements in one read-state group, using an id cursor."""
+    q = visible(user)
+    if status == "new":
+        q = q.where(Announcement.id.in_(_unread_ids(user)))
+    elif status == "read":
+        q = q.where(Announcement.id.not_in(_unread_ids(user)))
+    if before is not None:
+        q = q.where(Announcement.id < before)
+    return list(db.scalars(q.order_by(Announcement.id.desc()).limit(limit)
                            .options(selectinload(Announcement.booths), selectinload(Announcement.created_by))))
+
+
+def unread_on_page(db: Session, user: User, announcements: list[Announcement]) -> set[int]:
+    ids = [a.id for a in announcements]
+    if not ids:
+        return set()
+    return set(db.scalars(_unread_ids(user).where(AnnouncementRead.announcement_id.in_(ids))))
+
+
+def acknowledgements_on_page(db: Session, user: User, announcements: list[Announcement]) -> set[int]:
+    ids = [a.id for a in announcements]
+    if not ids:
+        return set()
+    return set(db.scalars(select(Acknowledgement.announcement_id).where(
+        Acknowledgement.user_id == user.id, Acknowledgement.announcement_id.in_(ids))))
+
+
+def listing(db: Session, user: User, *, status: str | None = None, before: int | None = None,
+            limit: int = 20) -> list[tuple[Announcement, int, int]]:
+    """Visible staff announcements with (acknowledged, total field recipients)."""
+    anns = page(db, user, status=status, before=before, limit=limit)
     rows = []
     for a in anns:
         recipient_ids = select(recipients_query(a).subquery().c.id)
@@ -61,12 +112,39 @@ def publish(db: Session, user: User, *, title: str, body: str, audience: str, bo
                        priority=Priority(priority) if priority in Priority.__members__ else Priority.normal,
                        require_ack=require_ack, contacts_only=audience == "contacts", booths=targets)
     db.add(ann)
+    db.flush()
+    # Snapshot current recipients. New assignments can see old posts as read history,
+    # and posts from before this table existed have no unread rows.
+    field_ids = set(db.scalars(recipients_query(ann).with_only_columns(User.id)))
+    field_ids.discard(user.id)  # Publishing does not create a new/unread item for its author.
+    target_ids = [b.id for b in targets]
+    leader_ids = (select(leader_constituencies.c.user_id)
+                  .join(Booth, Booth.constituency_id == leader_constituencies.c.constituency_id)
+                  .where(Booth.id.in_(target_ids)))
+    staff_ids = set(db.scalars(select(User.id).where(
+        User.organisation_id == user.organisation_id, User.is_active.is_(True), User.id != user.id,
+        or_(User.role == Role.admin, (User.role == Role.leader) & User.id.in_(leader_ids)))))
+    db.add_all(AnnouncementRead(announcement_id=ann.id, user_id=recipient_id)
+               for recipient_id in field_ids | staff_ids)
     audit.log(db, user, f"Announcement “{ann.title}” published to {len(targets)} booth(s)", kind=AUDIT_MESSAGE)
     return ann
 
 
 def get(db: Session, user: User, ann_id: int) -> Announcement | None:
     return db.scalar(visible(user).where(Announcement.id == ann_id))
+
+
+def mark_read(db: Session, user: User, ann_id: int) -> bool:
+    """Idempotently clear a personal new badge and acknowledge required field posts."""
+    ann = get(db, user, ann_id)
+    if not ann:
+        return False
+    receipt = db.get(AnnouncementRead, (ann_id, user.id))
+    if receipt and receipt.read_at is None:
+        receipt.read_at = utcnow()
+    if user.role == Role.field and ann.require_ack and not db.get(Acknowledgement, (ann_id, user.id)):
+        db.add(Acknowledgement(announcement_id=ann_id, user_id=user.id))
+    return True
 
 
 def remind(db: Session, user: User, ann: Announcement) -> int:

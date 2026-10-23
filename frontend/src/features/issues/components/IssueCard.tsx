@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Camera, ChevronRight, ClipboardPlus, Link2, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
+import { TaskDetailLink } from "@/features/tasks/components/TaskDetailLink";
 import { Card } from "@/components/ui/card";
 import { Lozenge, type LozengeTone } from "@/components/ui/lozenge";
 
@@ -19,12 +21,12 @@ type Props = {
   /** Quick actions (only for active issues and people allowed to act). */
   onAcknowledge?: () => void;
   acknowledging?: boolean;
-  createTaskHref?: string;
+  createTaskIssueId?: number;
 };
 
 export function IssueCard({
   id, booth, kindLabel, text, reportedBy, when, hasPhoto, hasVoice, blockingTaskId, status, priority,
-  onAcknowledge, acknowledging, createTaskHref,
+  onAcknowledge, acknowledging, createTaskIssueId,
 }: Props) {
   return (
     <Card className="gap-3 px-5 transition-shadow">
@@ -56,9 +58,9 @@ export function IssueCard({
           </span>
         )}
         {blockingTaskId && (
-          <Link href={`/tasks/${blockingTaskId}`} className="flex items-center gap-1 hover:text-text hover:underline">
+          <TaskDetailLink id={blockingTaskId} className="flex items-center gap-1 hover:text-text hover:underline">
             <Link2 size={14} strokeWidth={1.75} /> blocks task #{blockingTaskId}
-          </Link>
+          </TaskDetailLink>
         )}
       </p>
 
@@ -68,10 +70,10 @@ export function IssueCard({
             {acknowledging ? "Acknowledging…" : "Acknowledge"}
           </Button>
         )}
-        {createTaskHref && (
-          <Button variant="outline" size="sm" nativeButton={false} render={<Link href={createTaskHref} />}>
+        {createTaskIssueId && (
+          <CreateTaskButton variant="outline" size="sm" context={{ issueId: createTaskIssueId }}>
             <ClipboardPlus /> Create task
-          </Button>
+          </CreateTaskButton>
         )}
         <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={`/issues/${id}`} />} className="ml-auto">
           Open <ChevronRight />

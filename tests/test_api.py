@@ -459,8 +459,8 @@ def test_new_message_api(leader, field, db):
 
     assert send({"to": "person", "body": " "}).json()["detail"] == "Write a message first"
     assert send({"to": "person", "body": "hi"}).json()["detail"] == "Choose who to send to"
-    missing_booth = send({"to": "several", "body": "hi", "booth_ids": [999999]})
-    assert missing_booth.status_code == 404 and missing_booth.json()["detail"] == "Booth not found"
+    out_of_scope = send({"to": "several", "body": "hi", "booth_ids": [999999]})
+    assert out_of_scope.status_code == 404 and out_of_scope.json()["detail"] == "Booth not found"
 
     r = send({"to": "person", "body": "Hello Harpreet", "person_id": harpreet.id}).json()
     assert r["label"] == harpreet.name and r["thread_id"]
@@ -508,8 +508,20 @@ def test_announcements_api(leader, field, db):
 
     assert post("/api/v1/announcements/999999/remind").status_code == 404
     assert field.get("/api/v1/announcements").status_code == 403
-    assert field.post("/api/v1/announcements", json={"title": "x", "body": "y"},
-                      headers={"X-CSRF-Token": csrf}).status_code == 403
+    field_csrf = field.get("/api/v1/csrf").json()["token"]
+    field_post = lambda body: field.post("/api/v1/announcements", json=body,
+                                         headers={"X-CSRF-Token": field_csrf})  # noqa: E731
+    own = field_post({"title": "From the booth", "body": "Progress", "audience": "selected",
+                      "booth_ids": [b14.id]})
+    assert own.status_code == 200, own.text
+    own_id = own.json()["id"]
+    assert own_id in [x["id"] for x in field.get("/api/v1/m/announcements?status=read").json()]
+    assert own_id not in [x["id"] for x in field.get("/api/v1/m/announcements?status=new").json()]
+    outside = db.scalar(select(Booth).where(Booth.number == 20))
+    assert field_post({"title": "Outside scope", "body": "No", "audience": "selected",
+                       "booth_ids": [outside.id]}).status_code == 404
+    assert field.post(f"/api/v1/announcements/{own_id}/remind",
+                      headers={"X-CSRF-Token": field_csrf}).status_code == 403
 
 
 def test_reports_api(leader, admin, field, db):
@@ -786,7 +798,7 @@ def test_field_home_api(field, leader, db):
     assert a["require_ack"] and a["priority"] == "high" and a["when"].startswith("Today")
     fc = field.get("/api/v1/csrf").json()["token"]
     assert field.post(f"/api/v1/m/announcements/{ann_id}/ack", headers={"X-CSRF-Token": fc}).status_code == 204
-    assert field.post(f"/api/v1/m/announcements/{ann_id}/ack", headers={"X-CSRF-Token": fc}).status_code == 404
+    assert field.post(f"/api/v1/m/announcements/{ann_id}/ack", headers={"X-CSRF-Token": fc}).status_code == 204
     assert all(x["id"] != ann_id for x in field.get("/api/v1/m/home").json()["announcements"])
     assert field.get("/api/v1/m/badges").json()["unread"] >= 0
     for url in ("/api/v1/m/home", "/api/v1/m/badges"):

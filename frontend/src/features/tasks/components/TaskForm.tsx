@@ -1,66 +1,18 @@
 "use client";
-import { Loader2, MapPinOff } from "lucide-react";
-import { EmptyCard } from "@/components/shared/EmptyCard";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { PRIORITY_OPTIONS, type useTaskForm } from "../hooks/useTaskForm";
 
 type Props = { t: ReturnType<typeof useTaskForm> };
 
-/** Placeholder in the exact shape of the form, so nothing jumps when the data arrives. */
-function TaskFormSkeleton() {
-  const field = (w = "w-full") => (
-    <div className="flex flex-col gap-2">
-      <Skeleton className="h-4 w-24 rounded-md" />
-      <Skeleton className={`h-12 rounded-md ${w}`} />
-    </div>
-  );
-  return (
-    <div aria-busy aria-label="Loading form" className="flex flex-col gap-5">
-      {field()}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {field()}
-        {field()}
-      </div>
-      {field("w-64")}
-      <div className="grid grid-cols-2 gap-4">
-        {field()}
-        {field()}
-      </div>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-24 rounded-md" />
-        <Skeleton className="h-28 rounded-md" />
-      </div>
-      <div className="flex justify-end gap-3">
-        <Skeleton className="h-10 w-24 rounded-md" />
-        <Skeleton className="h-10 w-32 rounded-md" />
-      </div>
-    </div>
-  );
-}
-
-/** The create-task form, shared by the /tasks/new page and the modal. JSX only; state lives in useTaskForm. */
+/** Create-task form; state lives in useTaskForm. */
 export function TaskForm({ t }: Props) {
   const f = t.fields;
-
-  if (t.loadError) {
-    return (
-      <div className="flex flex-col items-start gap-3 py-4">
-        <p className="text-sm font-medium text-text">Couldn&apos;t load your booths</p>
-        <p className="text-sm text-text-subtle">{t.loadError}</p>
-        <Button variant="outline" onClick={t.retry}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  if (t.isLoading) return <TaskFormSkeleton />;
-  if (t.noBooths) return <EmptyCard icon={MapPinOff}>You have no booths yet. Ask an admin to give you a constituency first.</EmptyCard>;
 
   return (
     <form className="min-w-0" onSubmit={t.submit} noValidate aria-busy={t.isSaving}>
@@ -74,7 +26,7 @@ export function TaskForm({ t }: Props) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Label htmlFor="booth">Booth</Label>
-            <Select items={t.boothItems} value={f.boothId} onValueChange={(v) => t.setBooth(v as string | null)} disabled={t.isSaving}>
+            <Select items={t.boothItems} value={f.boothId} onValueChange={(v) => t.setBooth(v as string | null)} disabled={t.isSaving || t.isLoading || !!t.loadError}>
               <SelectTrigger id="booth" className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -86,10 +38,13 @@ export function TaskForm({ t }: Props) {
                 ))}
               </SelectContent>
             </Select>
+            {t.isLoading && <p className="text-xs text-text-subtle">Loading booths…</p>}
+            {t.loadError && <p role="alert" className="text-xs text-danger">Couldn’t load booths. <Button type="button" variant="link" size="xs" onClick={t.retry}>Try again</Button></p>}
+            {t.noBooths && <p className="text-xs text-text-subtle">No booths available. Ask an admin for access.</p>}
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="assignee">Assign to</Label>
-            <Select items={t.personItems} value={f.assigneeId} onValueChange={(v) => t.setAssignee(v as string | null)} disabled={t.isSaving}>
+            <Select items={t.personItems} value={f.assigneeId} onValueChange={(v) => t.setAssignee(v as string | null)} disabled={t.isSaving || t.isLoading || !!t.loadError}>
               <SelectTrigger id="assignee" className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -101,6 +56,7 @@ export function TaskForm({ t }: Props) {
                 ))}
               </SelectContent>
             </Select>
+            {t.isLoading && <p className="text-xs text-text-subtle">Loading assignees…</p>}
             {t.nobodyAtBooth && <p className="text-xs text-text-subtlest">Nobody is assigned to this booth yet.</p>}
           </div>
         </div>
@@ -131,7 +87,7 @@ export function TaskForm({ t }: Props) {
           <Button type="button" variant="ghost" onClick={t.cancel}>
             Cancel
           </Button>
-          <Button type="submit" disabled={!t.canSave}>
+          <Button type="submit" disabled={!t.canSave || t.isLoading || !!t.loadError}>
             {t.isSaving && <Loader2 className="animate-spin" />}
             {t.isSaving ? "Creating…" : "Create task"}
           </Button>

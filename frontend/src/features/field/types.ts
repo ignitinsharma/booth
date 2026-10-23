@@ -25,12 +25,24 @@ export type FieldHome = {
   streak: number;
   updated_today: boolean;
   unread: number;
-  announcements: { id: number; title: string; body: string; priority: "normal" | "high" | "urgent"; require_ack: boolean; when: string }[];
+  announcements: FieldAnnouncement[];
   totals: FieldHomeTotals;
   booth_rows: FieldHomeBoothRow[];
   week: FieldHomeWeek[];
   next_tasks: FieldTask[];  // my open tasks everywhere, most urgent first (at most 3)
   recent_issues: FieldHomeIssue[];  // newest open/ack issues at my booths (at most 3)
+};
+
+export type FieldAnnouncement = {
+  id: number;
+  title: string;
+  body: string;
+  priority: "normal" | "high" | "urgent";
+  require_ack: boolean;
+  when: string;
+  is_new: boolean;
+  acknowledged: boolean;
+  created_by: string | null;
 };
 
 /** GET /api/v1/m/tasks: the same task shape as the leaders' list (TaskOut) */

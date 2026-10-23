@@ -1,17 +1,13 @@
 "use client";
-import Link from "next/link";
 import { ArrowLeft, SearchX, TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Conversation } from "@/features/messages/components/Conversation";
-import { usePrefetchOnIntent } from "@/hooks/usePrefetchOnIntent";
-import { fieldApi } from "../api";
+import { ReportIssueButton } from "./ReportIssueButton";
 import { useFieldThread } from "../hooks/useFieldMessages";
 
 export function FieldThreadScreen() {
   const t = useFieldThread();
-  const warmReport = usePrefetchOnIntent(["field-report-options", null], () => fieldApi.reportOptions(null));
   if (t.notFound) {
     return (
       <div className="flex flex-col gap-4">
@@ -44,9 +40,9 @@ export function FieldThreadScreen() {
           alwaysShowBack
         />
       </Card>
-      <Button variant="ghost" className="self-center" nativeButton={false} render={<Link href="/user/report" {...warmReport} />}>
+      <ReportIssueButton variant="ghost" className="self-center">
         <TriangleAlert /> Turn this into an issue report
-      </Button>
+      </ReportIssueButton>
     </div>
   );
 }

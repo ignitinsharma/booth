@@ -1,25 +1,21 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { usePrefetchOnIntent } from "@/hooks/usePrefetchOnIntent";
 import { api, ApiError } from "@/lib/api";
 import { PRIORITY, TASK_STATUS } from "@/lib/status";
-import { fieldActions, fieldApi } from "../api";
+import { fieldActions } from "../api";
+import { fieldTaskDetailQuery } from "../field-task-detail-query";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
 import { uploadFile } from "../uploads";
 import type { TaskDetail } from "@/features/tasks/types";
 
 const NORMAL = { label: "Normal", tone: "neutral" as const };
 
-export function useFieldTask() {
-  const id = Number(useParams<{ id: string }>().id);
-  const router = useRouter();
+export function useFieldTask(id: number, onCompleted: () => void) {
   const queryClient = useQueryClient();
   const { data: t, isPending, error, refetch } = useQuery({
-    queryKey: ["field-task", id],
-    queryFn: () => fieldApi.task(id),
-    enabled: Number.isInteger(id),
+    ...fieldTaskDetailQuery(id),
+    enabled: Number.isSafeInteger(id) && id > 0,
   });
 
   const [note, setNote] = useState("");
@@ -59,8 +55,6 @@ export function useFieldTask() {
   // this task, the list and home all show its state
   const refresh = () => Promise.all(["field-task", "field-tasks", "field-home"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
   const q = useOfflineQueue();
-  // this task's report modal: has its options (and the blocking banner) ready before the click lands
-  const warmReport = usePrefetchOnIntent(["field-report-options", id], () => fieldApi.reportOptions(id));
   // set when an action was kept on the phone because there was no signal
   const [savedOffline, setSavedOffline] = useState("");
   const startedLocally = () =>
@@ -93,7 +87,7 @@ export function useFieldTask() {
     onSuccess: () => {
       // the tasks page refetches on arrival (refresh() marks it stale), so it shows the new state
       void refresh();
-      router.push("/user/tasks");
+      onCompleted();
     },
   });
 
@@ -101,7 +95,7 @@ export function useFieldTask() {
   const uploading = upload?.state === "uploading";
   return {
     isLoading: isPending,
-    notFound: !Number.isInteger(id) || (error instanceof ApiError && error.status === 404),
+    notFound: !Number.isSafeInteger(id) || id <= 0 || (error instanceof ApiError && error.status === 404),
     error: error?.message ?? "",
     retry: () => refetch(),
     task: t && {
@@ -142,9 +136,8 @@ export function useFieldTask() {
 
     completeTask: () => complete.mutate(),
     isCompleting: complete.isPending || complete.isSuccess,
+    isBusy: start.isPending || update.isPending || complete.isPending || uploading,
     actionError: (start.error ?? update.error ?? complete.error)?.message ?? "",
-    reportHref: `/user/report?task=${id}`,
-    // the report modal would otherwise wait for its options (and the blocking task) on the way open
-    warmReport,
+    reportTaskId: id,
   };
 }

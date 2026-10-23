@@ -7,14 +7,18 @@ import { ActivityList } from "@/components/shared/ActivityList";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ListCard } from "@/components/shared/ListCard";
 import { Button } from "@/components/ui/button";
+import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
+import { NewMessageButton } from "@/features/messages/components/NewMessageButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBoothDetail } from "../hooks/useBoothDetail";
 import { BoothOverview } from "./BoothOverview";
 import { Lozenge } from "@/components/ui/lozenge";
+import { useStaffTaskModal } from "@/features/tasks/hooks/useStaffTaskModal";
 
 export function BoothDetailScreen() {
+  const { openTask, warmTask } = useStaffTaskModal();
   const d = useBoothDetail();
   const b = d.booth;
 
@@ -65,13 +69,13 @@ export function BoothDetailScreen() {
           }
           actions={
             <>
-              <Button variant="outline" nativeButton={false} render={<Link href={`/messages/new?to=booth&booth=${b.id}`} />}>
+              <NewMessageButton variant="outline" context={{ to: "booth", boothId: b.id }}>
                 <MessageSquare /> Message team
-              </Button>
+              </NewMessageButton>
               {d.canAssignTask && (
-                <Button nativeButton={false} render={<Link href={`/tasks/new?booth=${b.id}`} />}>
+                <CreateTaskButton context={{ boothId: b.id }}>
                   <ClipboardPlus /> Assign task
-                </Button>
+                </CreateTaskButton>
               )}
             </>
           }
@@ -103,13 +107,16 @@ export function BoothDetailScreen() {
 
       {d.tab === "tasks" && (
         <ListCard
-          rows={b.taskRows}
+          rows={b.taskRows.map(({ taskId, ...row }) => ({ ...row,
+            onClick: (event: React.MouseEvent<HTMLButtonElement>) => openTask(taskId, event.currentTarget),
+            onPointerEnter: () => warmTask(taskId), onFocus: () => warmTask(taskId),
+          }))}
           empty="No tasks for this booth yet."
           footer={
             d.canAssignTask && (
-              <Button variant="outline" nativeButton={false} render={<Link href={`/tasks/new?booth=${b.id}`} />}>
+              <CreateTaskButton variant="outline" context={{ boothId: b.id }}>
                 <ClipboardPlus /> Create task
-              </Button>
+              </CreateTaskButton>
             )
           }
         />

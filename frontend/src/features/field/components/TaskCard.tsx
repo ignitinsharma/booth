@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { TASK_BUCKET, type TaskBucket } from "@/lib/status";
 import { cn } from "@/lib/utils";
+import { FieldTaskDetailLink } from "./FieldTaskDetailLink";
 
 type Props = {
   title: string;
@@ -12,30 +12,27 @@ type Props = {
   due: string;
   bucket: TaskBucket;
   /** Leave out to make the card non-clickable (e.g. the "Marked done · Undo" row). */
-  href?: string;
+  taskId?: number;
   /** A button on the right: it sits above the card's link. */
   action?: React.ReactNode;
   className?: string;
 };
 
 /** One task in a list: urgency bar, status badge, title and meta. The whole card opens the task. */
-export function TaskCard({ title, taskNumber, due, bucket, href, action, className }: Props) {
+export function TaskCard({ title, taskNumber, due, bucket, taskId, action, className }: Props) {
   const done = bucket === "completed";
   return (
     <div
       style={{ borderLeftColor: TASK_BUCKET[bucket].color }}
       className={cn(
         "relative flex items-center gap-3 rounded-lg border border-l-2 border-border bg-surface px-4 py-3",
-        href && "transition-colors hover:bg-surface-hover",
+        taskId && "transition-colors hover:bg-surface-hover",
         className
       )}
     >
-      {href && (
-        <Link
-          href={href}
-          aria-label={`Open "${title}"`}
-          className="absolute inset-0 rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-        />
+      {taskId && (
+        <FieldTaskDetailLink id={taskId} ariaLabel={`Open "${title}"`}
+          className="absolute inset-0 rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus" />
       )}
       <div className="pointer-events-none min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -49,7 +46,7 @@ export function TaskCard({ title, taskNumber, due, bucket, href, action, classNa
       {/* due and the chevron share one line, so they always line up */}
       <div className="pointer-events-none flex shrink-0 items-center gap-2 text-xs whitespace-nowrap text-text-subtle">
         <span>{due}</span>
-        {!action && href && <ChevronRight size={16} strokeWidth={1.75} className="text-text-subtlest" />}
+        {!action && taskId && <ChevronRight size={16} strokeWidth={1.75} className="text-text-subtlest" />}
       </div>
       {action && <div className="relative z-10 shrink-0">{action}</div>}
     </div>

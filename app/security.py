@@ -126,7 +126,7 @@ PERMISSIONS: list[tuple[str, str, dict[Role, bool | str]]] = [
     ("report_issue", "Report issue", {Role.admin: True, Role.leader: True, Role.field: True}),
     ("resolve_issue", "Resolve issue", {Role.admin: True, Role.leader: True, Role.field: False}),
     ("send_message", "Send message", {Role.admin: True, Role.leader: True, Role.field: True}),
-    ("announce", "Publish announcements", {Role.admin: True, Role.leader: True, Role.field: False}),
+    ("announce", "Publish announcements", {Role.admin: True, Role.leader: True, Role.field: "Own booths"}),
     ("view_reports", "View analytics", {Role.admin: True, Role.leader: "Own scope", Role.field: False}),
     ("export_data", "Export data", {Role.admin: True, Role.leader: "Own scope", Role.field: False}),
     ("view_audit", "View audit log", {Role.admin: True, Role.leader: "Own scope", Role.field: False}),

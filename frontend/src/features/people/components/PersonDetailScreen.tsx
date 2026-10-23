@@ -9,14 +9,17 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ListCard } from "@/components/shared/ListCard";
 import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
+import { NewMessageButton } from "@/features/messages/components/NewMessageButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePersonDetail } from "../hooks/usePersonDetail";
 import { PersonBooths } from "./PersonBooths";
 import { TempPasswordDialog } from "@/components/shared/TempPasswordDialog";
 import { Lozenge } from "@/components/ui/lozenge";
+import { useStaffTaskModal } from "@/features/tasks/hooks/useStaffTaskModal";
 
 export function PersonDetailScreen() {
+  const { openTask, warmTask } = useStaffTaskModal();
   const d = usePersonDetail();
   const p = d.person;
 
@@ -69,9 +72,9 @@ export function PersonDetailScreen() {
           }
           actions={
             <>
-              <Button variant="outline" nativeButton={false} render={<Link href={`/messages/new?to=person&person=${p.id}`} />}>
+              <NewMessageButton variant="outline" context={{ to: "person", personId: p.id }}>
                 <MessageSquare /> Message
-              </Button>
+              </NewMessageButton>
               {d.canManage && (
                 <Button nativeButton={false} render={<Link href={`/assign?person=${p.id}`} />}>
                   <MapPin /> Edit booths
@@ -103,7 +106,10 @@ export function PersonDetailScreen() {
           />
           <section className="flex flex-col gap-2">
             <h2 className="px-1 text-sm font-medium text-text-subtle">Assigned tasks</h2>
-            <ListCard rows={p.taskRows} empty="No tasks assigned yet." />
+            <ListCard rows={p.taskRows.map(({ taskId, ...row }) => ({ ...row,
+              onClick: (event: React.MouseEvent<HTMLButtonElement>) => openTask(taskId, event.currentTarget),
+              onPointerEnter: () => warmTask(taskId), onFocus: () => warmTask(taskId),
+            }))} empty="No tasks assigned yet." />
           </section>
         </div>
 

@@ -9,6 +9,7 @@ import { Lozenge, type LozengeTone } from "@/components/ui/lozenge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { TaskDetailLink } from "@/features/tasks/components/TaskDetailLink";
 
 const ROW = "group flex min-h-10 items-center gap-3 px-4 py-2 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
@@ -115,7 +116,7 @@ export function OverdueTasksGadget({ rows, count, loading }: { rows: OverdueRow[
         <ul className="divide-y divide-border border-t border-border">
           {rows.map((t) => (
             <li key={t.id}>
-              <Link href={`/tasks/${t.id}`} className={ROW}>
+              <TaskDetailLink id={t.id} className={cn(ROW, "w-full text-left")}>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-text">
                     <span className="font-normal tabular-nums text-text-subtlest">#{t.id}</span> {t.title}
@@ -125,7 +126,7 @@ export function OverdueTasksGadget({ rows, count, loading }: { rows: OverdueRow[
                   </span>
                 </span>
                 {t.priority && <Lozenge tone={t.priority.tone}>{t.priority.label}</Lozenge>}
-              </Link>
+              </TaskDetailLink>
             </li>
           ))}
         </ul>

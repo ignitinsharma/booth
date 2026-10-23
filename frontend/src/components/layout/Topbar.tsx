@@ -2,7 +2,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Bell, ChevronDown, KeyRound, LogOut, Mail, PanelLeft, Plus, Search, UserRound, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { preloadModal } from "@/lib/modal-registry";
+import { useModalStore } from "@/lib/modal-store";
+import { taskOptionsQuery } from "@/features/tasks/task-options";
+import { announcementBoothsQuery } from "@/features/announcements/announcement-options";
+import { messageOptionsQuery } from "@/features/messages/message-options";
 import { SearchAutocomplete } from "@/features/search/components/SearchAutocomplete";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -21,7 +27,7 @@ type Props = {
   unreadMessages: boolean;
   openIssues: boolean;
   /** "Create" menu entries the user is allowed to use. */
-  createItems: { href: string; label: string; icon: LucideIcon }[];
+  createItems: ({ label: string; icon: LucideIcon } & ({ modal: "createTask" | "newAnnouncement" | "newMessage"; href?: never } | { href: string; modal?: never }))[];
   onLogout: () => void;
   /** Toggles the sidebar (collapse/expand on desktop, opens the drawer on phones). */
   onToggleNav?: () => void;
@@ -30,6 +36,21 @@ type Props = {
 /** White 56px Jira-style top bar (DESIGN.md §7): logo, Create, search, notifications, user menu. */
 export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout, onToggleNav }: Props) {
   const [searchOpen, setSearchOpen] = useState(false);
+  const createTrigger = useRef<HTMLButtonElement>(null);
+  const queryClient = useQueryClient();
+  const openModal = useModalStore((s) => s.open);
+  const warmTask = () => {
+    preloadModal("createTask");
+    void queryClient.prefetchQuery(taskOptionsQuery());
+  };
+  const warmAnnouncement = () => {
+    preloadModal("newAnnouncement");
+    void queryClient.prefetchQuery(announcementBoothsQuery());
+  };
+  const warmMessage = () => {
+    preloadModal("newMessage");
+    void queryClient.prefetchQuery(messageOptionsQuery());
+  };
   return (
     <>
       <header className="grid h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-surface px-3 md:gap-3 md:px-4">
@@ -42,14 +63,20 @@ export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout
 
           {createItems.length > 0 && (
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button />}>
+              <DropdownMenuTrigger render={<Button ref={createTrigger} size="default" className="h-10" />}>
                 <Plus /> <span className="hidden sm:inline">Create</span> <ChevronDown className="hidden sm:block" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-52">
                 {createItems.map((c) => (
-                  <DropdownMenuItem key={c.href} render={<Link href={c.href} />}>
-                    <c.icon size={16} strokeWidth={1.75} /> {c.label}
-                  </DropdownMenuItem>
+                  c.modal ? (
+                    <DropdownMenuItem key={c.modal} onPointerEnter={c.modal === "createTask" ? warmTask : c.modal === "newAnnouncement" ? warmAnnouncement : warmMessage} onFocus={c.modal === "createTask" ? warmTask : c.modal === "newAnnouncement" ? warmAnnouncement : warmMessage} onClick={() => openModal(c.modal, {}, createTrigger.current)}>
+                      <c.icon size={16} strokeWidth={1.75} /> {c.label}
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem key={c.href} render={<Link href={c.href} prefetch={false} />}>
+                      <c.icon size={16} strokeWidth={1.75} /> {c.label}
+                    </DropdownMenuItem>
+                  )
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
@@ -91,7 +118,7 @@ export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout
                 <DropdownMenuItem render={<Link href="/account" />}>
                   <UserRound size={16} strokeWidth={1.75} /> My account
                 </DropdownMenuItem>
-                <DropdownMenuItem render={<Link href="/account/password" />}>
+                <DropdownMenuItem onPointerEnter={() => preloadModal("changePassword")} onFocus={() => preloadModal("changePassword")} onClick={(event) => openModal("changePassword", {}, event.currentTarget)}>
                   <KeyRound size={16} strokeWidth={1.75} /> Change password
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onLogout}>

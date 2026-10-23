@@ -1,6 +1,9 @@
+"use client";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown, KeyRound, LogOut, Mail, PanelLeft, UserRound } from "lucide-react";
+import { preloadModal } from "@/lib/modal-registry";
+import { useModalStore } from "@/lib/modal-store";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -23,6 +26,7 @@ type Props = {
 
 /** White 56px top bar for the field app (DESIGN.md §7): same frame as the staff one, no Create/search. */
 export function FieldTopbar({ user, unreadMessages, onMessages, onLogout, onToggleNav }: Props) {
+  const openModal = useModalStore((s) => s.open);
   return (
     <header className="flex h-14 items-center gap-2 border-b border-border bg-surface px-3 md:px-4">
       <IconButton icon={PanelLeft} label="Toggle sidebar" onClick={onToggleNav} />
@@ -56,7 +60,7 @@ export function FieldTopbar({ user, unreadMessages, onMessages, onLogout, onTogg
               <DropdownMenuItem render={<Link href="/user/me" />}>
                 <UserRound size={16} strokeWidth={1.75} /> Me
               </DropdownMenuItem>
-              <DropdownMenuItem render={<Link href="/user/password" />}>
+              <DropdownMenuItem onPointerEnter={() => preloadModal("changePassword")} onFocus={() => preloadModal("changePassword")} onClick={(event) => openModal("changePassword", {}, event.currentTarget)}>
                 <KeyRound size={16} strokeWidth={1.75} /> Change password
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onLogout}>

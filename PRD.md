@@ -114,8 +114,9 @@ compose the caller's organisation with the existing role scope. A cross-tenant I
 
 ## 5. Pages
 
-A "modal" page opens in a dialog over the list it belongs to; visiting its URL directly shows the same
-thing as a full page.
+Create and detail dialogs open over the current page without changing its URL. Bookmarked URLs for former
+modal pages redirect to a list or parent page; task-detail URLs redirect to the list with `?task=ID`, which
+opens the same scoped task dialog.
 
 ### 5.1 Shared / sign-in
 
@@ -124,8 +125,8 @@ thing as a full page.
 | `/login` | Staff login | Phone number + password for leaders and field workers. Throttled after repeated failures. |
 | `/admin/login` | Admin login | Email + password, matched case-insensitively. Lands on the dashboard. |
 | `/admin/signup` | Admin signup | Name, recovery phone, email, password (at least 8 characters) and constituency; creates the workspace and its first admin. |
-| `/account/password` | Change password (staff) | Change your own password. |
-| `/user/password` | Change password (field) | Same, on the phone. |
+| `/account/password` | Old password URL | Redirects to `/account`; Change password opens there as a dialog. |
+| `/user/password` | Old password URL | Redirects to `/user/me`; Change password opens there as a dialog. |
 
 ### 5.2 Field app — phone (`/user/*`)
 
@@ -135,10 +136,11 @@ For field workers. Only their own booths, tasks and messages appear.
 |---|---|---|
 | `/user` | Home | Greeting, day streak, announcements awaiting your acknowledgement, badge counts. |
 | `/user/tasks` | My tasks | The tasks assigned to you, with overdue ones flagged. |
-| `/user/tasks/{id}` | Task detail | Start a task, post a progress update with a photo, mark it complete. |
-| `/user/report` | Report issue | Report a problem: text, photo, voice note and GPS location. |
+| `/user/tasks/{id}` | Old task-detail URL | Redirects to `/user/tasks?task=ID` and opens the scoped task dialog. |
+| `/user/report` | Old report URL | Redirects to `/user`; Report an issue opens there as a dialog. |
 | `/user/booths` | My booths | The booths you are assigned to. |
-| `/user/daily` | Daily update | Log today's visit: summary, households visited, whether there was a problem. |
+| `/user/daily` | Old daily-update URL | Redirects to `/user`; Daily update opens there as a dialog. |
+| `/user/announcements` | Announcements | Updates for assigned booths; publish to own booths and acknowledge received posts. |
 | `/user/messages` | Messages | Every thread (booth and direct), unread first. Opened from the sidebar; the top-bar icon and phone tab still show the same list in a popover. |
 | `/user/messages/{id}` | Thread | Read and reply to one conversation. |
 | `/user/me` | Me | Your profile: name, role, assigned booths, recent activity. |
@@ -157,17 +159,17 @@ Staff pages are gated by permission, so a leader sees fewer items than an admin.
 | `/people/{id}` | Person detail | A field person: their assignments, active toggle, reset password. |
 | `/assign` | Assign | Put a person on one or more booths (and set who is the contact). |
 | `/tasks` | Task list | Tasks in scope, by status and priority. |
-| `/tasks/new` | New task | Create a task for a booth. Opens as a modal. |
-| `/tasks/{id}` | Task detail | Status, extend due date, reassign, and add notes — the task timeline. |
+| `/tasks/new` | Old new-task URL | Redirects to `/tasks`; Create task opens from the current page as a dialog. |
+| `/tasks/{id}` | Old task-detail URL | Redirects to `/tasks?task=ID` and opens the scoped task dialog. |
 | `/issues` | Issue board | Issues in scope, by status. |
 | `/issues/{id}` | Issue detail | Acknowledge, resolve, dismiss, reopen, or raise a follow-up task ("ask"). |
 | `/messages` | Messages | Inbox of threads on the left, the open conversation on the right. |
-| `/messages/new` | New message | Start a thread. Opens as a modal. |
+| `/messages/new` | Old new-message URL | Redirects to `/messages`; New message opens from the current page as a dialog. |
 | `/announcements` | Announcements | Past announcements and their acknowledgement status; create new ones. |
-| `/announcements/new` | New announcement | Compose an announcement. Opens as a modal. |
+| `/announcements/new` | Old new-announcement URL | Redirects to `/announcements`; New announcement opens from the current page as a dialog. |
 | `/reports` | Reports | Analytics across scope, with CSV export for booths and people. |
 | `/account` | My account | Your name, phone (masked to the last two digits for admins), role, campaign, assigned booths, and a link to change password. |
-| `/account/password` | Change password | Change your own password. |
+| `/account/password` | Old password URL | Redirects to `/account`; Change password opens there as a dialog. |
 
 ### 5.4 Staff app — admin only
 
@@ -180,8 +182,8 @@ Visible only to admins.
 | `/admin/roadmap` | Build phases | The build-phase roadmap. |
 
 **Import** is not a standalone menu item: the Booths page's *Import CSV* button opens the two import cards
-(Booths CSV, People CSV) in a modal over the list. `/admin/import` is still a real page for direct links and
-refreshes. Creating accounts, resetting passwords and assigning leaders to constituencies all live on the
+(Booths CSV, People CSV) in a modal over the list. The old `/admin/import` URL redirects to `/booths`.
+Creating accounts, resetting passwords and assigning leaders to constituencies all live on the
 single `/people` page above; the old `/admin/users` URL simply redirects there.
 
 ---
@@ -200,7 +202,7 @@ action is allowed, but only on the data that person can already see.
 | Report issue | Yes | Yes | Yes |
 | Resolve issue | Yes | Yes | No |
 | Send message | Yes | Yes | Yes |
-| Publish announcements | Yes | Yes | No |
+| Publish announcements | Yes | Yes | Own booths |
 | View analytics | Yes | Own scope | No |
 | Export data | Yes | Own scope | No |
 | View audit log | Yes | Own scope | No |

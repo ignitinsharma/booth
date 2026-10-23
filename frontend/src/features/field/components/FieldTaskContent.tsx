@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { Camera, CircleCheck, CloudOff, Loader2, Play, SearchX, Send, TriangleAlert, WifiOff, X } from "lucide-react";
 import { ConfirmButton } from "@/components/shared/ConfirmButton";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -12,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { useFieldTask } from "../hooks/useFieldTask";
 import { Lozenge } from "@/components/ui/lozenge";
+import { ReportIssueButton } from "./ReportIssueButton";
 
 const BIG = "h-12 w-full rounded-md text-base";
 
@@ -128,9 +128,9 @@ export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTas
         ))}
 
       {f.isOpen && (
-        <Button variant="ghost" className={BIG} nativeButton={false} render={<Link href={f.reportHref} {...f.warmReport} />}>
+        <ReportIssueButton variant="ghost" className={BIG} taskId={f.reportTaskId}>
           <TriangleAlert /> Something is blocking me
-        </Button>
+        </ReportIssueButton>
       )}
 
       {t.events.length > 0 && (

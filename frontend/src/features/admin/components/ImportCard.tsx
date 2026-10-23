@@ -1,6 +1,7 @@
 "use client";
 import { FileUp, Loader2, Upload } from "lucide-react";
-import { useId } from "react";
+import Link from "next/link";
+import { useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -17,11 +18,16 @@ type Props = {
   sample: string[];
   note?: string;
   constituencies: { id: number; name: string }[];
+  optionsLoading: boolean;
+  optionsError: string;
+  onRetryOptions: () => void;
+  onBusyChange: (kind: ImportKind, running: boolean) => void;
 };
 
-export function ImportCard({ kind, title, constituencyLabel, sample, note, constituencies }: Props) {
+export function ImportCard({ kind, title, constituencyLabel, sample, note, constituencies, optionsLoading, optionsError, onRetryOptions, onBusyChange }: Props) {
   const i = useImport(kind, constituencies);
   const id = useId();
+  useEffect(() => { onBusyChange(kind, i.isRunning); }, [onBusyChange, kind, i.isRunning]);
   return (
     <Card>
       <CardHeader>
@@ -32,7 +38,7 @@ export function ImportCard({ kind, title, constituencyLabel, sample, note, const
           <fieldset disabled={i.isRunning} className="flex min-w-0 flex-col gap-5">
             <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-const`}>{constituencyLabel}</Label>
-              <Select items={i.constituencyItems} value={i.constituency} onValueChange={(v) => i.setConstituency(v as string | null)}>
+              <Select items={i.constituencyItems} value={i.constituency} onValueChange={(v) => i.setConstituency(v as string | null)} disabled={optionsLoading || !!optionsError || constituencies.length === 0}>
                 <SelectTrigger id={`${id}-const`} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -44,6 +50,9 @@ export function ImportCard({ kind, title, constituencyLabel, sample, note, const
                   ))}
                 </SelectContent>
               </Select>
+              {optionsLoading && <p className="text-xs text-text-subtle">Loading constituencies…</p>}
+              {optionsError && <p role="alert" className="text-xs text-danger">Couldn&apos;t load constituencies. <Button type="button" variant="link" size="xs" onClick={onRetryOptions}>Try again</Button></p>}
+              {!optionsLoading && !optionsError && constituencies.length === 0 && <p className="text-xs text-text-subtle">Add a constituency first. <Button type="button" variant="link" size="xs" nativeButton={false} render={<Link href="/admin" />}>Go to Organisation</Button></p>}
             </div>
 
             <div className="flex flex-col gap-2">

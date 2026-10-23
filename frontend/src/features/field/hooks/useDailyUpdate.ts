@@ -1,8 +1,8 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
-import { fieldActions, fieldApi } from "../api";
+import { useState } from "react";
+import { fieldActions } from "../api";
+import { dailyOptionsQuery } from "../daily-options";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
 import type { FieldHome } from "../types";
 import type { useBoothSwitch } from "./useBoothSwitch";
@@ -12,30 +12,22 @@ export const PROBLEM_OPTIONS: { value: "no" | "yes"; label: string }[] = [
   { value: "yes", label: "Yes, I'll report it next" },
 ];
 
-/** Today's update is per booth, so each one is cached on its own ("current" = whichever booth the session holds). */
-export const dailyKey = (boothId?: number) => ["field-daily", boothId ?? "current"] as const;
-
 type Fields = { boothId: number; summary: string; households: number; problem: "no" | "yes" };
 
 type Options = {
-  /** Modal version: close instead of navigating away after a save. */
-  onDone?: () => void;
+  onDone: () => void;
 };
 
-export function useDailyUpdate({ onDone }: Options = {}) {
-  const router = useRouter();
+export function useDailyUpdate({ onDone }: Options) {
   const queryClient = useQueryClient();
-  // null = the booth the session already holds; a pill sets it to that booth's id
+  // null = the booth the session already holds; selecting a pill changes only this form.
   const [selected, setSelected] = useState<number | null>(null);
-  const pickedBooth = useRef(false);  // a pill was tapped on this screen (see the unmount guard below)
   const { data, isPending, error, refetch } = useQuery({
-    queryKey: dailyKey(selected ?? undefined),
-    queryFn: () => fieldApi.daily(selected ?? undefined),
+    ...dailyOptionsQuery(selected ?? undefined),
     // switching booth: keep the old booth on screen (dimmed) instead of blanking the form
     placeholderData: (prev) => prev,
   });
-  // the booth pills only move this form; the app's current booth follows when a pill is tapped (the GET sets
-  // it in the session) and Home is refreshed once on the way out — not on every tap
+  // The booth pills only move this form; the session booth does not change.
   const booth: ReturnType<typeof useBoothSwitch> = {
     show: (data?.booths.length ?? 0) > 1,
     items: (data?.booths ?? []).map((b) => ({ value: String(b.id), label: `Booth ${b.number}` })),
@@ -44,10 +36,7 @@ export function useDailyUpdate({ onDone }: Options = {}) {
     // or the form would go dim and swallow a tap
     isSwitching: selected !== null && data?.booth?.id !== selected,
     error: "",
-    switchTo: (v: string) => {
-      pickedBooth.current = true;
-      setSelected(Number(v));
-    },
+    switchTo: (v: string) => setSelected(Number(v)),
   };
   // edits belong to one booth; switching booth shows that booth's saved update (or a blank form) again
   const [edits, setEdits] = useState<Fields | null>(null);
@@ -63,16 +52,6 @@ export function useDailyUpdate({ onDone }: Options = {}) {
     if (f) setEdits({ ...f, ...patch });
   };
 
-  // Next keeps visited pages alive (Activity): after a successful save, leaving the page resets it,
-  // so coming back shows the saved update rather than a stuck "Sending…" (a draft that wasn't sent is kept)
-  const resetOnLeave = useRef<(() => void) | null>(null);
-  useLayoutEffect(() => () => {
-    resetOnLeave.current?.();
-    resetOnLeave.current = null;
-    // tapping a pill moved the session booth, so Home's numbers are stale — refresh them once, on the way out
-    if (pickedBooth.current) void queryClient.invalidateQueries({ queryKey: ["field-home"] });
-  }, [queryClient]);
-
   const q = useOfflineQueue();
   const save = useMutation({
     mutationFn: () =>
@@ -82,15 +61,8 @@ export function useDailyUpdate({ onDone }: Options = {}) {
     onSuccess: (res) => {
       // saved on the phone: home already shows today's update as done
       if (res.queued) queryClient.setQueryData<FieldHome>(["field-home"], (old) => old && { ...old, updated_today: true });
-      resetOnLeave.current = () => {
-        save.reset();
-        setEdits(null);
-      };
       void Promise.all(["field-daily", "field-home", "field-booths"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
-      pickedBooth.current = false;  // that save refreshed Home already
-      // like the old app: a problem goes straight on to the report form (the modal closes instead)
-      if (onDone) onDone();
-      else router.push(f!.problem === "yes" ? "/user/report" : "/user");
+      onDone();
     },
   });
 

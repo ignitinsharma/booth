@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { motion } from "motion/react";
 import { Camera, CircleCheck, CloudOff, FileAudio, Loader2, MapPin, MapPinOff, Mic, Send, Square, WifiOff, X } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -25,10 +24,10 @@ function Removable({ children, onRemove, label }: { children: React.ReactNode; o
   );
 }
 
-type Props = { r: ReturnType<typeof useReportIssue> };
+type Props = { r: ReturnType<typeof useReportIssue>; onClose: () => void };
 
 /** Report an issue, shared by the /user/report page and the modal. */
-export function ReportIssueForm({ r }: Props) {
+export function ReportIssueForm({ r, onClose }: Props) {
   const v = r.voice;
 
   if (r.sentId || r.savedOffline) {
@@ -40,7 +39,7 @@ export function ReportIssueForm({ r }: Props) {
           message={r.savedOffline ? "There's no signal right now. It will be sent to your leader automatically when signal returns." : "They see it straight away. You'll hear back in Messages."}
           action={
             <div className="flex w-full flex-col gap-2">
-              <Button className={BIG} nativeButton={false} render={<Link href="/user" />}>Back to home</Button>
+              <Button className={BIG} onClick={onClose}>Back to home</Button>
               <Button variant="outline" className={BIG} onClick={r.reportAnother}>Report another</Button>
             </div>
           }

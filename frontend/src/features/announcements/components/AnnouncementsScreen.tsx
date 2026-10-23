@@ -1,7 +1,6 @@
 "use client";
-import Link from "next/link";
 import { motion } from "motion/react";
-import { CloudOff, Megaphone, Plus } from "lucide-react";
+import { CloudOff, Megaphone } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -9,14 +8,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useAnnouncements } from "../hooks/useAnnouncements";
 import { AnnouncementCard } from "./AnnouncementCard";
+import { NewAnnouncementButton } from "./NewAnnouncementButton";
 
 export function AnnouncementsScreen() {
   const a = useAnnouncements();
-  const newButton = a.canAnnounce && (
-    <Button nativeButton={false} render={<Link href="/announcements/new" />}>
-      <Plus /> New announcement
-    </Button>
-  );
+  const newButton = a.canAnnounce && <NewAnnouncementButton />;
 
   return (
     <div className="flex flex-col gap-6">

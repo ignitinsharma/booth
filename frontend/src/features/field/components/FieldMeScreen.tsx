@@ -1,10 +1,10 @@
 "use client";
-import Link from "next/link";
 import { ClipboardList, CloudOff, KeyRound, Loader2, LogOut, Send } from "lucide-react";
 import { EmptyCard } from "@/components/shared/EmptyCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ChangePasswordButton } from "@/features/auth/components/ChangePasswordButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -106,9 +106,9 @@ export function FieldMeScreen() {
           </Card>
 
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" nativeButton={false} render={<Link href="/user/password" />}>
+            <ChangePasswordButton variant="outline">
               <KeyRound /> Change password
-            </Button>
+            </ChangePasswordButton>
             <Button variant="ghost" onClick={m.logout}>
               <LogOut /> Sign out
             </Button>

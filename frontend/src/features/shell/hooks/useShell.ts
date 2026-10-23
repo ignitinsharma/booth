@@ -51,9 +51,9 @@ export function useShell() {
     railAdminItems: admin,
     // the Topbar "Create" menu: only what this person may do
     createItems: [
-      { href: "/tasks/new", label: "Task", icon: ClipboardPlus, permission: "create_task" as const },
-      { href: "/messages/new", label: "Message", icon: PenSquare, permission: "send_message" as const },
-      { href: "/announcements/new", label: "Announcement", icon: Megaphone, permission: "announce" as const },
+      { modal: "createTask" as const, label: "Task", icon: ClipboardPlus, permission: "create_task" as const },
+      { modal: "newMessage" as const, label: "Message", icon: PenSquare, permission: "send_message" as const },
+      { modal: "newAnnouncement" as const, label: "Announcement", icon: Megaphone, permission: "announce" as const },
       { href: "/assign", label: "Assign person to booths", icon: UserPlus, permission: "assign_people" as const },
     ].filter((c) => can(c.permission)),
     bottomItems: main.slice(0, BOTTOM_NAV_SIZE),

@@ -44,7 +44,7 @@ export function usePersonDetail() {
       stats: { booths: p.booths.length, tasks: p.tasks.length, done: p.tasks_done, actions: p.feed.length },
       taskRows: p.tasks.map((t) => ({
         key: t.id,
-        href: `/tasks/${t.id}`,
+        taskId: t.id,
         title: t.title,
         subtitle: `Booth ${t.booth_number} · Due ${t.due}`,
         trailing: TASK_STATUS[t.status].label,

@@ -1,4 +1,6 @@
 """JSON API field routes."""
+from typing import Literal
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 from ...constants import (MSG_ADD_NOTE_OR_PHOTO, UPLOAD_ISSUE_PHOTO, UPLOAD_ISSUE_VOICE, UPLOAD_KIND_AUDIO,
@@ -7,7 +9,7 @@ from ...db import get_db
 from ...models import User
 from ...security import field_required
 from ...labels import ISSUE_KIND, booth_label
-from ...services import messaging, uploads
+from ...services import announcements as announcement_service, messaging, uploads
 from ...services import field as field_service
 from ...timeutil import ago, clock, greeting, long_date, when
 from .tasks import _task_detail_out, _task_out
@@ -37,7 +39,8 @@ def field_home(request: Request, booth: int | None = None, user: User = Depends(
         pending=h["pending"], open_issues=h["open_issues"], streak=h["streak"], updated_today=h["updated_today"],
         unread=messaging.unread_total(db, user),
         announcements=[FieldAnnouncementOut(id=a.id, title=a.title, body=a.body, priority=a.priority.value,
-                                            require_ack=a.require_ack, when=when(a.created_at))
+                                            require_ack=a.require_ack, when=when(a.created_at), is_new=True,
+                                            acknowledged=False, created_by=a.created_by.name if a.created_by else None)
                        for a in h["announcements"]],
         totals=FieldHomeTotalsOut(**field_service.home_totals(db, user, h["streak"])),
         booth_rows=[FieldHomeBoothOut(**x) for x in field_service.booth_rows(db, user)],
@@ -46,6 +49,19 @@ def field_home(request: Request, booth: int | None = None, user: User = Depends(
         recent_issues=[FieldHomeIssueOut(id=i.id, text=i.text, booth=i.booth.number, status=i.status.value,
                                          mine=i.reported_by_id == user.id, age=ago(i.created_at))
                        for i in field_service.recent_issues(db, user, limit=3)])
+
+
+@router.get("/m/announcements", response_model=list[FieldAnnouncementOut])
+def field_announcements(status: Literal["new", "read"] = "new", before: int | None = None,
+                        user: User = Depends(field_required), db: Session = Depends(get_db)):
+    anns = announcement_service.page(db, user, status=status, before=before)
+    new_ids = announcement_service.unread_on_page(db, user, anns)
+    acknowledged_ids = announcement_service.acknowledgements_on_page(db, user, anns)
+    return [FieldAnnouncementOut(id=a.id, title=a.title, body=a.body, priority=a.priority.value,
+                                 require_ack=a.require_ack, when=when(a.created_at), is_new=a.id in new_ids,
+                                 acknowledged=a.id in acknowledged_ids,
+                                 created_by=a.created_by.name if a.created_by else None)
+            for a in anns]
 
 
 @router.post("/m/announcements/{ann_id}/ack", status_code=204)
@@ -58,7 +74,8 @@ def field_ack(ann_id: int, user: User = Depends(field_required), db: Session = D
 
 @router.get("/m/badges", response_model=FieldBadgesOut)
 def field_badges(user: User = Depends(field_required), db: Session = Depends(get_db)):
-    return FieldBadgesOut(unread=messaging.unread_total(db, user))
+    return FieldBadgesOut(unread=messaging.unread_total(db, user),
+                          announcements=announcement_service.unread_count(db, user))
 
 
 @router.get("/m/tasks", response_model=FieldTasksOut)
@@ -181,7 +198,9 @@ def field_booths(request: Request, user: User = Depends(field_required), db: Ses
 @router.get("/m/daily", response_model=FieldDailyOut)
 def field_daily(request: Request, booth: int | None = None, user: User = Depends(field_required),
                 db: Session = Depends(get_db)):
-    b = field_service.current_booth(request, user, booth)
+    b = field_service.current_booth(request, user)
+    if booth is not None:
+        b = next((x for x in user.booths if x.id == booth), b)
     d = field_service.daily_summary(db, user, b)
     e = d["existing"]
     return FieldDailyOut(
