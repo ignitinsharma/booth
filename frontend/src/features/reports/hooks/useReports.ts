@@ -1,5 +1,5 @@
 "use client";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { HEALTH } from "@/lib/health";
@@ -19,20 +19,17 @@ export function useReports() {
   const params = useSearchParams();
   const { can } = useMe();
   const range = RANGES.find((r) => r.value === params.get("range"))?.value ?? "7d";
-  // keep the last report on screen while another range loads, so the tables don't flash
-  const { data, isPending, isPlaceholderData, error, refetch } = useQuery({
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: ["reports", range],
     queryFn: () => reportsApi.get(range),
-    placeholderData: keepPreviousData,
   });
 
   return {
     ranges: RANGES,
     range,
     setRange: (next: ReportRange) => router.replace(next === "7d" ? pathname : `${pathname}?range=${next}`, { scroll: false }),
-    subtitle: data ? `${RANGES.find((r) => r.value === range)?.label} · ${data.date}` : "",
+    subtitle: `${RANGES.find((r) => r.value === range)?.label} · ${data?.date ?? (error ? "Unavailable" : "Loading…")}`,
     isLoading: isPending,
-    isSwitching: isPlaceholderData,
     error: error?.message ?? "",
     retry: () => refetch(),
     canExport: can("export_data"),
