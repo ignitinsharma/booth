@@ -37,6 +37,9 @@ sessions. Phone-only recovery means someone who knows a registered number can ch
 endpoint limits repeated attempts and records successful resets in the audit log. Add OTP before treating the
 phone number as proof of ownership.
 
+Run the backend tests with `.venv/bin/pytest -q`. They use a temporary SQLite database by default.
+To use PostgreSQL, set `TEST_DATABASE_URL` to an empty disposable database whose name ends in `_test`.
+
 ## Database settings
 
 The app connects to PostgreSQL using `AP_DB_HOST`, `AP_DB_PORT`, `AP_DB_NAME`, `AP_DB_USER` and
