@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Flame, ListTodo } from "lucide-react";
-import { ANNOUNCE_PRIORITY } from "@/lib/status";
 import type { TaskBucket } from "@/lib/status";
 import { fieldActions, fieldApi } from "../api";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
 import type { FieldHome } from "../types";
+import { useFieldAnnouncementRead } from "./useFieldAnnouncementRead";
 
 /** How long "Marked done" waits for an Undo before it is really sent. */
 const HOLD = 5000;
@@ -16,6 +16,7 @@ export function useFieldHome() {
   const queryClient = useQueryClient();
   const { data, isPending, error, refetch } = useQuery({ queryKey: ["field-home"], queryFn: () => fieldApi.home() });
   const q = useOfflineQueue();
+  const announcementsRead = useFieldAnnouncementRead();
   const [marked, setMarked] = useState<number[]>([]);  // rows sitting in the Undo window
   const timers = useRef(new Map<number, number>());
 
@@ -24,14 +25,6 @@ export function useFieldHome() {
     ...old,
     next_tasks: old.next_tasks.filter((t) => t.id !== id),
     totals: { ...old.totals, open_tasks: Math.max(0, old.totals.open_tasks - 1) },
-  });
-
-  const ack = useMutation({
-    mutationFn: (id: number) => q.sendOrQueue(fieldActions.ack(id)),
-    onSuccess: (res, id) => {
-      if (!res.queued) return queryClient.invalidateQueries({ queryKey: ["field-home"] });
-      queryClient.setQueryData<FieldHome>(["field-home"], (old) => old && { ...old, announcements: old.announcements.filter((a) => a.id !== id) });
-    },
   });
 
   const complete = useMutation({
@@ -130,9 +123,9 @@ export function useFieldHome() {
     issues: data?.recent_issues ?? [],
     week: data?.week ?? [],
 
-    announcements: (data?.announcements ?? []).map((a) => ({ ...a, chip: ANNOUNCE_PRIORITY[a.priority] })),
-    acking: ack.isPending ? ack.variables : null,
-    ackError: ack.error?.message ?? "",
-    acknowledge: (id: number) => ack.mutate(id),
+    announcements: (data?.announcements ?? []).filter((a) => !announcementsRead.queuedReadIds.has(a.id)),
+    acking: announcementsRead.readingId,
+    ackError: announcementsRead.readError,
+    acknowledge: announcementsRead.markRead,
   };
 }

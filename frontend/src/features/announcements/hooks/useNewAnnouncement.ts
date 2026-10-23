@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { plural } from "@/lib/format";
 import { ApiError } from "@/lib/api";
+import { toastManager } from "@/components/ui/toast";
 import { useModalStore } from "@/lib/modal-store";
 import { announcementBoothsQuery } from "../announcement-options";
 import { announcementsApi } from "../api";
@@ -48,6 +49,11 @@ export function useNewAnnouncement(modalId: number) {
       }),
     onSuccess: () => {
       close(modalId);
+      toastManager.add({
+        title: "Announcement published",
+        description: "Your announcement is now live for the selected audience.",
+        type: "success",
+      });
       void queryClient.invalidateQueries({ queryKey: ["announcements"] });
       void queryClient.invalidateQueries({ queryKey: ["field-announcements"] });
       void queryClient.invalidateQueries({ queryKey: ["field-badges"] });
@@ -61,9 +67,9 @@ export function useNewAnnouncement(modalId: number) {
   };
 
   const summary = {
-    everyone: `Goes to ${plural(booths.length, "booth")}`,
-    selected: selected.size ? `Goes to ${plural(selected.size, "booth")}` : "Choose one or more booths",
-    contacts: `Goes to the contacts of ${plural(booths.length, "booth")}`,
+    everyone: `Targets ${plural(booths.length, "booth")}`,
+    selected: selected.size ? `Targets ${plural(selected.size, "booth")}` : "Choose one or more booths",
+    contacts: `Targets contacts at ${plural(booths.length, "booth")}`,
   }[f.audience];
   const hasTarget = f.audience === "selected" ? selected.size > 0 : booths.length > 0;
   const canSave = !save.isPending && !isPending && !error && hasTarget && f.title.trim() !== "" && f.body.trim() !== "";

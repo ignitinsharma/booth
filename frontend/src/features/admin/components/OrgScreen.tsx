@@ -28,12 +28,12 @@ export function OrgScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Three levels, nothing else" title="Organisation" />
+      <PageHeader description="Three levels, nothing else" title="Organisation" />
 
       {o.isForbidden ? (
-        <EmptyState icon={ShieldAlert} title="Admins only" message="Ask an admin if you need to change the organisation." />
+        <EmptyState icon={ShieldAlert} title="Admins only" description="Ask an admin if you need to change the organisation." />
       ) : o.error ? (
-        <EmptyState icon={CloudOff} title="Couldn't load the organisation" message={o.error} action={<Button variant="outline" onClick={o.retry}>Try again</Button>} />
+        <EmptyState icon={CloudOff} title="Couldn't load the organisation" description={o.error} action={<Button variant="outline" onClick={o.retry}>Try again</Button>} />
       ) : o.isLoading || !o.totals ? (
         <OrgSkeleton />
       ) : (

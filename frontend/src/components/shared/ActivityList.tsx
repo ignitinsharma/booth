@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ClipboardList } from "lucide-react";
+import { EmptyState } from "@/components/shared/EmptyState";
 import {
   CircleAlert, CircleCheck, Dot, MessageSquare, PencilLine, Settings, UserPlus, type LucideIcon,
 } from "lucide-react";
@@ -30,7 +32,7 @@ type Props = { items: ActivityItem[]; showBooth?: boolean; empty?: string };
 
 /** Icon + "Booth 14 · action" + "actor · when" rows. */
 export function ActivityList({ items, showBooth = true, empty = "No activity yet." }: Props) {
-  if (items.length === 0) return <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-text-subtle">{empty}</div>;
+  if (items.length === 0) return <EmptyState size="compact" icon={ClipboardList} title={empty} />;
   return (
     <ol className="flex flex-col gap-4">
       {items.map((item) => {

@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { MapPinOff } from "lucide-react";
 import { ConfirmButton } from "@/components/shared/ConfirmButton";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Lozenge } from "@/components/ui/lozenge";
 
@@ -22,7 +24,7 @@ export function PersonBooths({ personName, booths, canManage, busy, onMakeContac
       </CardHeader>
       <CardContent className="px-2">
         {booths.length === 0 ? (
-          <p className="px-3 py-4 text-sm text-danger">Not assigned to any booth yet.</p>
+          <EmptyState size="compact" icon={MapPinOff} title="Not assigned to any booth yet." />
         ) : (
           <ul className="flex flex-col">
             {booths.map((b) => (

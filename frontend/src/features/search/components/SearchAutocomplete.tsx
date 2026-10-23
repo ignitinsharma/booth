@@ -1,6 +1,7 @@
 "use client";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Search, SearchX, WifiOff, X } from "lucide-react";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -130,10 +131,7 @@ export function SearchAutocomplete({ className, autoFocus, onNavigate }: Props) 
                 )}
               </div>
             ) : empty ? (
-              <div className="flex flex-col gap-1 p-4 text-sm">
-                <p className="font-medium text-text">No matches for “{s.query}”</p>
-                <p className="text-text-subtle">Try a booth number, village, person, phone or #issue.</p>
-              </div>
+              <EmptyState size="compact" icon={SearchX} title={`No matches for “${s.query}”`} description="Try a booth number, village, person, phone or #issue." />
             ) : (
               <Autocomplete.List className="max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain p-1 outline-none">
                 {(group: ResultGroup) => (

@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { Construction } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 
 export default function NotFound() {
   return (
@@ -10,8 +9,8 @@ export default function NotFound() {
         className="w-full max-w-md"
         icon={Construction}
         title="This page isn't in the new app yet"
-        message="We're rebuilding BoothOps one page at a time."
-        action={<Button nativeButton={false} render={<Link href="/dashboard" />}>Back to dashboard</Button>}
+        description="We're rebuilding BoothOps one page at a time."
+        action={<ButtonLink href="/dashboard">Back to dashboard</ButtonLink>}
       />
     </div>
   );

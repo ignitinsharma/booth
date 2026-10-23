@@ -23,12 +23,12 @@ export function IssueDetailScreen() {
     return (
       <div className="flex flex-col gap-4">
         {back}
-        <EmptyState icon={SearchX} title="Issue not found" message="It may not exist, or it's in a booth outside your area." />
+        <EmptyState icon={SearchX} title="Issue not found" description="It may not exist, or it's in a booth outside your area." />
       </div>
     );
   }
   if (d.error) {
-    return <EmptyState icon={CloudOff} title="Couldn't load this issue" message={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />;
+    return <EmptyState icon={CloudOff} title="Couldn't load this issue" description={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />;
   }
   if (d.isLoading || !i) {
     return (

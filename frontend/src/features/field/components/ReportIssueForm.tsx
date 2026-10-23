@@ -34,9 +34,10 @@ export function ReportIssueForm({ r, onClose }: Props) {
     return (
       <motion.div variants={fadeUp} initial="hidden" animate="show">
         <EmptyState
+          size="compact"
           icon={r.savedOffline ? WifiOff : CircleCheck}
           title={r.savedOffline ? "Saved on your phone" : `Issue #${r.sentId} sent to your leader`}
-          message={r.savedOffline ? "There's no signal right now. It will be sent to your leader automatically when signal returns." : "They see it straight away. You'll hear back in Messages."}
+          description={r.savedOffline ? "There's no signal right now. It will be sent to your leader automatically when signal returns." : "They see it straight away. You'll hear back in Messages."}
           action={
             <div className="flex w-full flex-col gap-2">
               <Button className={BIG} onClick={onClose}>Back to home</Button>
@@ -49,7 +50,7 @@ export function ReportIssueForm({ r, onClose }: Props) {
   }
 
   if (r.error) {
-    return <EmptyState icon={CloudOff} title="Couldn't load the form" message={r.error} action={<Button variant="outline" onClick={r.retry}>Try again</Button>} />;
+    return <EmptyState size="compact" icon={CloudOff} title="Couldn't load the form" description={r.error} action={<Button variant="outline" onClick={r.retry}>Try again</Button>} />;
   }
   if (r.isLoading) {
     return (
@@ -60,7 +61,7 @@ export function ReportIssueForm({ r, onClose }: Props) {
     );
   }
   if (r.noBooth) {
-    return <EmptyState icon={MapPinOff} title="No booth assigned yet" message="Your leader will add you to a booth. Then you can report from here." />;
+    return <EmptyState size="compact" icon={MapPinOff} title="No booth assigned yet" description="Your leader will add you to a booth. Then you can report from here." />;
   }
 
   return (

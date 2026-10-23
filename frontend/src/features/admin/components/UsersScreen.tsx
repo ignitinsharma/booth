@@ -24,8 +24,8 @@ export function UsersScreen() {
   if (u.isForbidden) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader eyebrow="Three role levels" title="People" />
-        <EmptyState icon={ShieldAlert} title="Admins only" message="Ask an admin if someone needs an account or a new role." />
+        <PageHeader description="Three role levels" title="People" />
+        <EmptyState icon={ShieldAlert} title="Admins only" description="Ask an admin if someone needs an account or a new role." />
       </div>
     );
   }
@@ -33,7 +33,7 @@ export function UsersScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Three role levels"
+        description="Three role levels"
         title="People"
         actions={
           <Button onClick={u.openCreate} disabled={u.isLoading || !!u.error}>
@@ -43,7 +43,7 @@ export function UsersScreen() {
       />
 
       {u.error ? (
-        <EmptyState icon={CloudOff} title="Couldn't load accounts" message={u.error} action={<Button variant="outline" onClick={u.retry}>Try again</Button>} />
+        <EmptyState icon={CloudOff} title="Couldn't load accounts" description={u.error} action={<Button variant="outline" onClick={u.retry}>Try again</Button>} />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -67,7 +67,7 @@ export function UsersScreen() {
             <EmptyState
               icon={UsersRound}
               title="No accounts here"
-              message={u.isFiltered ? "Try another role or search." : "Create the first account to get started."}
+              description={u.isFiltered ? "Try another role or search." : "Create the first account to get started."}
               action={u.isFiltered && <Button variant="outline" onClick={u.clear}>Clear filters</Button>}
             />
           ) : (

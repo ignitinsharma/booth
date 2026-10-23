@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { CircleCheck, ClipboardList, CloudOff, History, MapPin, MessageSquare, UserX, Users } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -9,6 +8,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ListCard } from "@/components/shared/ListCard";
 import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { NewMessageButton } from "@/features/messages/components/NewMessageButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,7 +29,7 @@ export function PersonDetailScreen() {
     return (
       <div className="flex flex-col gap-4">
         {back}
-        <EmptyState icon={UserX} title="Person not found" message="They may not exist, or they work outside your area." />
+        <EmptyState icon={UserX} title="Person not found" description="They may not exist, or they work outside your area." />
       </div>
     );
   }
@@ -38,7 +38,7 @@ export function PersonDetailScreen() {
       <EmptyState
         icon={CloudOff}
         title="Couldn't load this person"
-        message={d.error}
+        description={d.error}
         action={<Button variant="outline" onClick={d.retry}>Try again</Button>}
       />
     );
@@ -63,7 +63,7 @@ export function PersonDetailScreen() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <PageHeader
-          eyebrow={p.subtitle}
+          description={p.subtitle}
           title={
             <span className="flex flex-wrap items-center gap-3">
               {p.name}
@@ -76,9 +76,9 @@ export function PersonDetailScreen() {
                 <MessageSquare /> Message
               </NewMessageButton>
               {d.canManage && (
-                <Button nativeButton={false} render={<Link href={`/assign?person=${p.id}`} />}>
+                <ButtonLink href={`/assign?person=${p.id}`}>
                   <MapPin /> Edit booths
-                </Button>
+                </ButtonLink>
               )}
             </>
           }

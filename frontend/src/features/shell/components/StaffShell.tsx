@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import { LogOut, Smartphone } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { BottomNav } from "@/components/layout/BottomNav";
@@ -9,6 +8,7 @@ import { Topbar } from "@/components/layout/Topbar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { useShell } from "../hooks/useShell";
 
 export function StaffShell({ children }: { children: React.ReactNode }) {
@@ -30,12 +30,12 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
           className="w-full max-w-md"
           icon={Smartphone}
           title="This area is for leaders"
-          message="Your work is in the field app."
+          description="Your work is in the field app."
           action={
             <div className="flex flex-wrap justify-center gap-2">
-              <Button nativeButton={false} render={<Link href="/user" />}>
+              <ButtonLink href="/user">
                 <Smartphone /> Open the field app
-              </Button>
+              </ButtonLink>
               <Button variant="outline" onClick={shell.logout}>
                 <LogOut /> Sign out
               </Button>
@@ -61,6 +61,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
       sidebar={
         <Sidebar
           campaign={shell.user?.campaign}
+          roleLabel={shell.user?.roleLabel}
           items={shell.railItems}
           adminItems={shell.railAdminItems}
           expanded={shell.sidebarExpanded}
@@ -74,6 +75,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
             <SheetTitle className="sr-only">Navigation</SheetTitle>
             <Sidebar
               campaign={shell.user?.campaign}
+              roleLabel={shell.user?.roleLabel}
               items={shell.railItems}
               adminItems={shell.railAdminItems}
               expanded

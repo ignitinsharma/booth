@@ -1,8 +1,9 @@
 "use client";
-import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowLeft, ArrowRightLeft, CloudOff, Loader2, MapPinOff } from "lucide-react";
+import { ArrowRightLeft, CloudOff, Loader2, MapPinOff } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -14,24 +15,18 @@ import { Lozenge } from "@/components/ui/lozenge";
 export function FieldBoothsScreen() {
   const b = useFieldBooths();
   return (
-    <div className="flex flex-col gap-4">
-      <Link href="/user" className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-text-subtle hover:text-text">
-        <ArrowLeft size={16} strokeWidth={1.75} /> Home
-      </Link>
-      <div>
-        <h1 className="text-2xl font-medium tracking-tight text-text">My booths</h1>
-        <p className="text-sm text-text-subtle">Assigned by your leader. You can&apos;t change this yourself.</p>
-      </div>
+    <PageContainer>
+      <PageHeader title="My booths" description="Assigned by your leader. You can't change this yourself." />
 
       {b.switchError && <p role="alert" className="text-sm text-danger">{b.switchError}</p>}
       {b.error ? (
-        <EmptyState icon={CloudOff} title="Couldn't load your booths" message={b.error} action={<Button variant="outline" onClick={b.retry}>Try again</Button>} />
+        <EmptyState icon={CloudOff} title="Couldn't load your booths" description={b.error} action={<Button variant="outline" onClick={b.retry}>Try again</Button>} />
       ) : b.isLoading ? (
         <div aria-busy aria-label="Loading booths" className="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-lg" />)}
         </div>
       ) : b.noBooth ? (
-        <EmptyState icon={MapPinOff} title="No booth assigned yet" message="Your leader will add you to a booth. It will appear here automatically." />
+        <EmptyState icon={MapPinOff} title="No booth assigned yet" description="Your leader will add you to a booth. It will appear here automatically." />
       ) : (
         <motion.ul variants={stagger} initial="hidden" animate="show" className="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {b.booths.map((x) => (
@@ -60,6 +55,6 @@ export function FieldBoothsScreen() {
           ))}
         </motion.ul>
       )}
-    </div>
+    </PageContainer>
   );
 }

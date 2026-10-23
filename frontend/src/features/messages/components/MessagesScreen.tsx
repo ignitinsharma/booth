@@ -15,7 +15,7 @@ export function MessagesScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="One person, one booth team, or many booths at once"
+        description="One person, one booth team, or many booths at once"
         title="Messages"
         actions={
           m.canSend && (
@@ -51,10 +51,10 @@ export function MessagesScreen() {
             />
           ) : (
             <div className="m-auto flex flex-col items-center gap-3 p-6 text-center">
-              <span className="flex size-12 items-center justify-center rounded-md bg-neutral-subtle text-text-subtle">
+              <span className="flex size-12 items-center justify-center rounded-md bg-neutral-subtle text-primary-subtle-text">
                 <MessagesSquare size={22} strokeWidth={1.75} />
               </span>
-              <p className="text-sm text-text-subtle">Pick a conversation, or start a new one.</p>
+              <p className="text-sm font-semibold text-text">Pick a conversation, or start a new one.</p>
             </div>
           )}
         </Card>

@@ -17,8 +17,8 @@ const BIG = "h-12 w-full rounded-md text-base";
 
 /** The task screen itself, shared by the full page and the modal. `back` is page-only chrome. */
 export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTask>; back?: React.ReactNode }) {
-  if (f.notFound) return <div className="flex flex-col gap-4">{back}<EmptyState icon={SearchX} title="Task not found" message="It may have been reassigned to someone else." /></div>;
-  if (f.error) return <div className="flex flex-col gap-4">{back}<EmptyState icon={CloudOff} title="Couldn't load this task" message={f.error} action={<Button variant="outline" onClick={f.retry}>Try again</Button>} /></div>;
+  if (f.notFound) return <div className="flex flex-col gap-4">{back}<EmptyState icon={SearchX} title="Task not found" description="It may have been reassigned to someone else." /></div>;
+  if (f.error) return <div className="flex flex-col gap-4">{back}<EmptyState icon={CloudOff} title="Couldn't load this task" description={f.error} action={<Button variant="outline" onClick={f.retry}>Try again</Button>} /></div>;
   if (f.isLoading || !f.task) {
     return (
       <div aria-busy aria-label="Loading task" className="flex flex-col gap-4">

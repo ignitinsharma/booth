@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Camera, ChevronRight, ClipboardPlus, Link2, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { TaskDetailLink } from "@/features/tasks/components/TaskDetailLink";
 import { Card } from "@/components/ui/card";
@@ -75,9 +76,9 @@ export function IssueCard({
             <ClipboardPlus /> Create task
           </CreateTaskButton>
         )}
-        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={`/issues/${id}`} />} className="ml-auto">
+        <ButtonLink variant="ghost" size="sm" href={`/issues/${id}`} className="ml-auto">
           Open <ChevronRight />
-        </Button>
+        </ButtonLink>
       </div>
     </Card>
   );

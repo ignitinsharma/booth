@@ -8,10 +8,10 @@ import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Textarea } from "@/components/ui/textarea";
 import { ACK_OPTIONS, AUDIENCES, PRIORITIES, type useNewAnnouncement } from "../hooks/useNewAnnouncement";
 
-type Props = { a: ReturnType<typeof useNewAnnouncement> };
+type Props = { a: ReturnType<typeof useNewAnnouncement>; scrollBooths?: boolean };
 
 /** New-announcement form; state lives in useNewAnnouncement. */
-export function AnnouncementForm({ a }: Props) {
+export function AnnouncementForm({ a, scrollBooths = false }: Props) {
   const f = a.fields;
 
   return (
@@ -25,6 +25,7 @@ export function AnnouncementForm({ a }: Props) {
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium text-text">Audience</span>
           <ChoiceGroup label="Audience" items={AUDIENCES} value={f.audience} onChange={a.setAudience} />
+          <p className="text-xs text-text-subtle">Only field workers assigned to targeted booths can see this announcement.</p>
           {a.isLoading && <p className="text-xs text-text-subtle">Loading available booths…</p>}
           {a.loadError && <p role="alert" className="text-xs text-danger">Couldn&apos;t load booths. <Button type="button" variant="link" size="xs" onClick={a.retry}>Try again</Button></p>}
           {a.noBooths && <p className="text-xs text-text-subtle">No booths available. Ask an admin for access.</p>}
@@ -39,6 +40,7 @@ export function AnnouncementForm({ a }: Props) {
               { label: "Select all", onClick: a.selectAll },
               { label: "Clear", onClick: a.clearBooths },
             ]}
+            scrollable={scrollBooths}
           />
         )}
 

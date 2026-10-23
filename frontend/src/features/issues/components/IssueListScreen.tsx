@@ -16,7 +16,7 @@ export function IssueListScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow={list.subtitle || " "} title="Issues" />
+      <PageHeader description={list.subtitle || " "} title="Issues" />
 
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <PageTabs className="xl:shrink-0" label="Filter issues" items={list.filters} value={list.filter} onChange={list.setFilter} />
@@ -29,7 +29,7 @@ export function IssueListScreen() {
         <EmptyState
           icon={CloudOff}
           title="Couldn't load issues"
-          message={list.error}
+          description={list.error}
           action={<Button variant="outline" onClick={list.retry}>Try again</Button>}
         />
       ) : list.isLoading ? (
@@ -40,7 +40,7 @@ export function IssueListScreen() {
         <EmptyState
           icon={CircleCheck}
           title={list.emptyMessage}
-          message={list.isFiltered ? "Try another filter or search." : undefined}
+          description={list.isFiltered ? "Try another filter or search." : undefined}
           action={list.isFiltered && <Button variant="outline" onClick={list.clear}>Clear filters</Button>}
         />
       ) : (

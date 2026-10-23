@@ -13,10 +13,10 @@ export function RoadmapScreen() {
   const r = useRoadmap();
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="What is built, and what comes next" title="Build phases" />
+      <PageHeader description="What is built, and what comes next" title="Build phases" />
 
       {r.isForbidden ? (
-        <EmptyState icon={ShieldAlert} title="Admins only" message="Ask an admin about what's coming next." />
+        <EmptyState icon={ShieldAlert} title="Admins only" description="Ask an admin about what's coming next." />
       ) : r.isLoading ? (
         <div aria-busy aria-label="Loading build phases" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-72 rounded-lg" />)}

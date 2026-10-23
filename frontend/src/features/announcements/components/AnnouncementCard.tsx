@@ -1,5 +1,6 @@
 import { BellRing, CircleCheck } from "lucide-react";
 import { ConfirmButton } from "@/components/shared/ConfirmButton";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { cn } from "@/lib/utils";
@@ -20,17 +21,23 @@ type Props = {
   reminding: boolean;
   remindedCount: number | null;
   onRemind: () => void;
+  isNew: boolean;
+  reading: boolean;
+  onRead: () => void;
 };
 
 export function AnnouncementCard(p: Props) {
   return (
-    <Card className="gap-3 px-5">
+    <Card className={cn("gap-3 px-5", p.isNew && "border-l-2 border-l-primary")}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-text">{p.title}</h2>
           <p className="text-xs text-text-subtle">{p.meta}</p>
         </div>
-        {p.priority && <Lozenge tone={p.priority.tone}>{p.priority.label}</Lozenge>}
+        <div className="flex shrink-0 items-center gap-2">
+          {p.isNew && <Lozenge tone="info">New</Lozenge>}
+          {p.priority && <Lozenge tone={p.priority.tone}>{p.priority.label}</Lozenge>}
+        </div>
       </div>
 
       <p className="text-sm whitespace-pre-wrap text-text">{p.body}</p>
@@ -44,6 +51,9 @@ export function AnnouncementCard(p: Props) {
           {p.progressText}
         </span>
         <span className="ml-auto flex items-center gap-2">
+          {p.isNew && <Button variant="outline" size="sm" onClick={p.onRead} disabled={p.reading}>
+            {p.reading ? "Saving…" : "Mark as read"}
+          </Button>}
           {p.remindedCount !== null && (
             <span className="text-xs text-success">Reminder sent to {p.remindedCount === 1 ? "1 person" : `${p.remindedCount} people`}</span>
           )}

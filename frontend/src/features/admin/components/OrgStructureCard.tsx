@@ -1,6 +1,6 @@
 "use client";
 import { Loader2, MapPinOff, Plus } from "lucide-react";
-import { EmptyCard } from "@/components/shared/EmptyCard";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -40,9 +40,7 @@ export function OrgStructureCard({ mode, o }: Props) {
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium text-text">{isTenant ? "Constituency" : "Constituencies"}</span>
           {o.constituencies.length === 0 ? (
-            <EmptyCard icon={MapPinOff}>
-              {isTenant ? "No constituency is linked to this workspace." : "No constituencies yet. Add one to start importing booths."}
-            </EmptyCard>
+            <EmptyState size="compact" icon={MapPinOff} title={isTenant ? "No constituency is linked to this workspace." : "No constituencies yet."} description={!isTenant ? "Add one to start importing booths." : undefined} />
           ) : (
             <ul className="divide-y divide-border/60">
               {o.constituencies.map((c) => (

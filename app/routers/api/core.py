@@ -30,11 +30,12 @@ router = APIRouter()
 def _me(user: User) -> MeOut:
     org = user.organisation
     phone = mask_phone(user.phone) if user.role == Role.admin else user.phone
+    campaign = org.name if org and org.is_tenant else settings.campaign_name
     return MeOut(id=user.id, name=user.name, phone=phone, email=user.email, role=user.role.value,
                  organisation=OrganisationSummaryOut(id=org.id, name=org.name, is_tenant=org.is_tenant) if org else None,
                  booths=user.booth_numbers,
                  permissions=[key for key, _label, _grants in PERMISSIONS if can(user, key)],
-                 campaign=settings.campaign_name)
+                 campaign=campaign)
 
 
 @router.get("/csrf")

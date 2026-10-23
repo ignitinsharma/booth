@@ -19,7 +19,7 @@ export function ImportBody({ modalId, onBusyChange }: { modalId: number; onBusyC
   useEffect(() => { onBusyChange({ id: modalId, busy: busy.booths || busy.people }); }, [onBusyChange, modalId, busy.booths, busy.people]);
 
   if (p.isForbidden) {
-    return <EmptyState icon={ShieldAlert} title="Admins only" message="Ask an admin to import booths or people." />;
+    return <EmptyState icon={ShieldAlert} title="Admins only" description="Ask an admin to import booths or people." />;
   }
   return (
     <div className="flex flex-col gap-4">

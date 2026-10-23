@@ -18,7 +18,7 @@ type Props = { d: ReturnType<typeof useDailyUpdate>; onCancel: () => void };
 export function DailyUpdateForm({ d, onCancel }: Props) {
   if (d.error) {
     return (
-      <EmptyState icon={CloudOff} title="Couldn't load today's update" message={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />
+      <EmptyState size="compact" icon={CloudOff} title="Couldn't load today's update" description={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />
     );
   }
   if (d.isLoading) {
@@ -29,7 +29,7 @@ export function DailyUpdateForm({ d, onCancel }: Props) {
     );
   }
   if (d.noBooth) {
-    return <EmptyState icon={MapPinOff} title="No booth assigned yet" message="Your leader will add you to a booth. Then you can send daily updates." />;
+    return <EmptyState size="compact" icon={MapPinOff} title="No booth assigned yet" description="Your leader will add you to a booth. Then you can send daily updates." />;
   }
   return (
     <>

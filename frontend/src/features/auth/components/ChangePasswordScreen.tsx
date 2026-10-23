@@ -4,14 +4,14 @@ import { CircleCheck } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "./PasswordInput";
 import { useChangePasswordForm, type PasswordField } from "../hooks/useChangePasswordForm";
 
-const FIELDS: { name: PasswordField; label: string; autoComplete: string }[] = [
-  { name: "current", label: "Current password", autoComplete: "current-password" },
-  { name: "new", label: "New password (at least 8 characters)", autoComplete: "new-password" },
-  { name: "confirm", label: "Repeat new password", autoComplete: "new-password" },
+const FIELDS: { name: PasswordField; label: string; autoComplete: string; placeholder: string }[] = [
+  { name: "current", label: "Current password", autoComplete: "current-password", placeholder: "Enter your current password" },
+  { name: "new", label: "New password (at least 8 characters)", autoComplete: "new-password", placeholder: "Create a new password (8+ characters)" },
+  { name: "confirm", label: "Repeat new password", autoComplete: "new-password", placeholder: "Enter the new password again" },
 ];
 
 /** The change-password form on its own, shared by the leader page and the field app (/user/password). */
@@ -24,10 +24,10 @@ export function ChangePasswordForm({ className, onSuccess, onBusyChange }: { cla
         {FIELDS.map((field) => (
           <div key={field.name} className="flex flex-col gap-2">
             <Label htmlFor={field.name}>{field.label}</Label>
-            <Input
+            <PasswordInput
               id={field.name}
-              type="password"
               autoComplete={field.autoComplete}
+              placeholder={field.placeholder}
               value={form.values[field.name]}
               onChange={(e) => form.setField(field.name, e.target.value)}
               aria-invalid={!!form.error}
@@ -56,7 +56,7 @@ export function ChangePasswordForm({ className, onSuccess, onBusyChange }: { cla
 export function ChangePasswordScreen() {
   return (
     <>
-      <PageHeader eyebrow="Account" title="Change password" />
+      <PageHeader description="Account" title="Change password" />
       <ChangePasswordForm />
     </>
   );

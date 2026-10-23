@@ -10,6 +10,7 @@ export type Announcement = {
   require_ack: boolean;
   acknowledged: number;
   recipients: number;
+  is_new: boolean;
 };
 
 export type Audience = "everyone" | "selected" | "contacts";

@@ -1,3 +1,5 @@
+import { Building2 } from "lucide-react";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -8,7 +10,7 @@ type Props = {
 
 /** Constituency names as pills to tick (same look as the booth chips). */
 export function ConstituencyPicker({ constituencies, selected, onToggle }: Props) {
-  if (constituencies.length === 0) return <p className="text-sm text-text-subtle">Add a constituency on the Organisation page first.</p>;
+  if (constituencies.length === 0) return <EmptyState size="compact" icon={Building2} title="No constituencies yet" description="Add a constituency on the Organisation page first." />;
   return (
     <div className="flex flex-wrap gap-2">
       {constituencies.map((c) => {

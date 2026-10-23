@@ -1,6 +1,6 @@
 "use client";
 import { KeyRound, MapPinOff } from "lucide-react";
-import { EmptyCard } from "@/components/shared/EmptyCard";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ChangePasswordButton } from "./ChangePasswordButton";
@@ -31,7 +31,7 @@ export function AccountScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Account"
+        description="Account"
         title="My account"
         actions={
           <ChangePasswordButton variant="outline">
@@ -70,7 +70,7 @@ export function AccountScreen() {
           </CardHeader>
           <CardContent>
             {me.booths.length === 0 ? (
-              <EmptyCard icon={MapPinOff}>No booths are assigned to you directly.</EmptyCard>
+              <EmptyState size="compact" icon={MapPinOff} title="No booths are assigned to you directly." />
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {me.booths.map((number) => (

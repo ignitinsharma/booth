@@ -17,12 +17,12 @@ export function PermissionsScreen() {
   const p = usePermissions();
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Generated from the code that enforces it" title="Permissions" />
+      <PageHeader description="Generated from the code that enforces it" title="Permissions" />
 
       {p.isForbidden ? (
-        <EmptyState icon={ShieldAlert} title="Admins only" message="Ask an admin if you think your access is wrong." />
+        <EmptyState icon={ShieldAlert} title="Admins only" description="Ask an admin if you think your access is wrong." />
       ) : p.error ? (
-        <EmptyState icon={CloudOff} title="Couldn't load permissions" message={p.error} action={<Button variant="outline" onClick={p.retry}>Try again</Button>} />
+        <EmptyState icon={CloudOff} title="Couldn't load permissions" description={p.error} action={<Button variant="outline" onClick={p.retry}>Try again</Button>} />
       ) : p.isLoading ? (
         <Card aria-busy aria-label="Loading permissions" className="gap-2 px-5">
           {Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}

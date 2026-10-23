@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CheckCheck, ChevronRight } from "lucide-react";
-import { EmptyCard } from "@/components/shared/EmptyCard";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { DonutChart } from "@/components/charts/DonutChart";
 import { ActivityList, type ActivityItem } from "@/components/shared/ActivityList";
 import { Gadget } from "@/components/shared/Gadget";
@@ -61,7 +61,7 @@ export function AttentionGadget({ rows }: { rows: AttentionRow[] }) {
   return (
     <Gadget title="Needs your attention" meta={rows.length || undefined} padding="none" footer={{ href: "/booths?filter=Critical", label: "See critical booths" }} className="md:col-span-6 xl:col-span-8">
       {rows.length === 0 ? (
-        <p className="px-4 pb-2 text-sm text-text-subtle">Every booth is in good shape.</p>
+        <EmptyState size="compact" icon={CheckCheck} title="Every booth is in good shape." className="mx-4 mb-2 w-auto" />
       ) : (
         <ul className="divide-y divide-border border-t border-border">
           {rows.map((r) => (
@@ -111,7 +111,7 @@ export function OverdueTasksGadget({ rows, count, loading }: { rows: OverdueRow[
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}
         </div>
       ) : rows.length === 0 ? (
-        <EmptyCard icon={CheckCheck} className="mx-4 mb-2">Nothing overdue. Nice work.</EmptyCard>
+        <div className="px-4 pb-2"><EmptyState size="compact" icon={CheckCheck} title="Nothing overdue. Nice work." /></div>
       ) : (
         <ul className="divide-y divide-border border-t border-border">
           {rows.map((t) => (

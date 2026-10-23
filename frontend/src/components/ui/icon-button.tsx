@@ -1,6 +1,7 @@
-import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
+import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { cn } from "@/lib/utils";
 
 // Square, rounded-md icon buttons (DESIGN.md §4.1): avatars and dots are the only circles.
@@ -14,7 +15,7 @@ const variants = {
   ghost: "text-text-subtle hover:bg-surface-hover hover:text-text",
 } as const;
 
-type Props = Omit<React.ComponentProps<typeof Button>, "children" | "size" | "variant"> & {
+type Props = Omit<React.ComponentProps<typeof Button>, "children" | "size" | "variant" | "nativeButton" | "render"> & {
   icon: LucideIcon;
   label: string;
   variant?: keyof typeof variants;
@@ -26,19 +27,24 @@ type Props = Omit<React.ComponentProps<typeof Button>, "children" | "size" | "va
 };
 
 export function IconButton({ icon: Icon, label, variant = "ghost", size = "md", href, dot, className, ...props }: Props) {
-  return (
-    <Button
-      aria-label={label}
-      title={label}
-      variant="ghost"
-      size="icon"
-      nativeButton={!href}
-      render={href ? <Link href={href} /> : undefined}
-      className={cn("relative", variants[variant], sizes[size], className)}
-      {...props}
-    >
+  const content = (
+    <>
       <Icon size={size === "lg" ? 20 : 18} strokeWidth={1.75} />
       {dot && <span className="absolute top-1 right-1 size-2 rounded-full bg-danger ring-2 ring-surface" />}
-    </Button>
+    </>
+  );
+  const commonProps = {
+    "aria-label": label,
+    title: label,
+    variant: "ghost" as const,
+    size: "icon" as const,
+    className: cn("relative", variants[variant], sizes[size], className),
+    ...props,
+  };
+
+  return href ? (
+    <ButtonLink {...(commonProps as ComponentProps<typeof ButtonLink>)} href={href}>{content}</ButtonLink>
+  ) : (
+    <Button {...commonProps}>{content}</Button>
   );
 }

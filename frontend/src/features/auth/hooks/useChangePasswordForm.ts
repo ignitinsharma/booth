@@ -2,6 +2,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { authApi } from "../api";
+import { toastManager } from "@/components/ui/toast";
 
 const EMPTY = { current: "", new: "", confirm: "" };
 export type PasswordField = keyof typeof EMPTY;
@@ -11,7 +12,15 @@ export function useChangePasswordForm(onSuccess?: () => void) {
 
   const save = useMutation({
     mutationFn: () => authApi.changePassword(values),
-    onSuccess: () => { setValues(EMPTY); onSuccess?.(); },
+    onSuccess: () => {
+      setValues(EMPTY);
+      toastManager.add({
+        title: "Password changed successfully",
+        description: "Your password has been updated.",
+        type: "success",
+      });
+      onSuccess?.();
+    },
   });
 
   return {

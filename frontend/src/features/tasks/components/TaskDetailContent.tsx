@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { CalendarClock, ChevronDown, CircleCheck, ClipboardX, CloudOff, RotateCcw } from "lucide-react";
+import { CalendarClock, ChevronDown, CircleCheck, ClipboardList, ClipboardX, CloudOff, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -21,13 +21,13 @@ export function TaskDetailContent({ d, back }: { d: ReturnType<typeof useTaskDet
     return (
       <div className="flex flex-col gap-4">
         {back}
-        <EmptyState icon={ClipboardX} title="Task not found" message="It may not exist, or it's in a booth outside your area." />
+        <EmptyState icon={ClipboardX} title="Task not found" description="It may not exist, or it's in a booth outside your area." />
       </div>
     );
   }
   if (d.error) {
     return (
-      <EmptyState icon={CloudOff} title="Couldn't load this task" message={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />
+      <EmptyState icon={CloudOff} title="Couldn't load this task" description={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />
     );
   }
   if (d.isLoading || !t) {
@@ -47,7 +47,7 @@ export function TaskDetailContent({ d, back }: { d: ReturnType<typeof useTaskDet
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <PageHeader
-          eyebrow={`#${t.id} · Booth ${t.booth_number}${t.created_by ? ` · created by ${t.created_by}` : ""}`}
+          description={`#${t.id} · Booth ${t.booth_number}${t.created_by ? ` · created by ${t.created_by}` : ""}`}
           title={
             <span className="flex flex-wrap items-center gap-3">
               {t.title}
@@ -124,7 +124,7 @@ export function TaskDetailContent({ d, back }: { d: ReturnType<typeof useTaskDet
               </CardHeader>
               <CardContent>
                 {d.personItems.length === 0 ? (
-                  <p className="text-sm text-text-subtle">Nobody is assigned to this booth.</p>
+                  <EmptyState size="compact" icon={ClipboardList} title="Nobody is assigned to this booth." />
                 ) : (
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Select items={d.personItems} value={d.assigneeChoice} onValueChange={(v) => d.setReassignTo(v as string | null)}>

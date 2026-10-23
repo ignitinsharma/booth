@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { ClipboardPlus, CloudOff, MapPinOff, MessageSquare, UserPlus } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -7,6 +6,7 @@ import { ActivityList } from "@/components/shared/ActivityList";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ListCard } from "@/components/shared/ListCard";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { NewMessageButton } from "@/features/messages/components/NewMessageButton";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,7 +28,7 @@ export function BoothDetailScreen() {
     return (
       <div className="flex flex-col gap-4">
         {back}
-        <EmptyState icon={MapPinOff} title="Booth not found" message="It may not exist, or it's outside your area." />
+        <EmptyState icon={MapPinOff} title="Booth not found" description="It may not exist, or it's outside your area." />
       </div>
     );
   }
@@ -37,7 +37,7 @@ export function BoothDetailScreen() {
       <EmptyState
         icon={CloudOff}
         title="Couldn't load this booth"
-        message={d.error}
+        description={d.error}
         action={<Button variant="outline" onClick={d.retry}>Try again</Button>}
       />
     );
@@ -60,7 +60,7 @@ export function BoothDetailScreen() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <PageHeader
-          eyebrow={b.subtitle}
+          description={b.subtitle}
           title={
             <span className="flex flex-wrap items-center gap-3">
               Booth {b.number}
@@ -89,17 +89,13 @@ export function BoothDetailScreen() {
       {d.tab === "people" && (
         <ListCard
           rows={b.peopleRows}
-          empty={
-            <>
-              <p className="font-medium text-danger">Nobody is assigned to this booth</p>
-              <p>{b.electors.toLocaleString("en-IN")} electors with no one accountable for them.</p>
-            </>
-          }
+          empty="Nobody is assigned to this booth"
+          emptyDescription={`${b.electors.toLocaleString("en-IN")} electors with no one accountable for them.`}
           footer={
             d.canAssignPeople && (
-              <Button variant="outline" nativeButton={false} render={<Link href={`/assign?booth=${b.id}`} />}>
+              <ButtonLink variant="outline" href={`/assign?booth=${b.id}`}>
                 <UserPlus /> Assign a person
-              </Button>
+              </ButtonLink>
             )
           }
         />

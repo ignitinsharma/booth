@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
 import { CheckCheck, ChevronDown, ClipboardList, CloudOff, MapPinOff } from "lucide-react";
-import { EmptyCard } from "@/components/shared/EmptyCard";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,33 +22,37 @@ const MORE = 10; // longer sections show this many tasks first
 export function FieldTasksScreen() {
   const t = useFieldTasks();
   const spy = useSectionSpy(t.booths.map((b) => `booth-${b.number}`));
+  const header = <PageHeader title="Tasks" description="Your assigned tasks for the booths you cover." />;
 
   if (t.error) {
     return (
-      <EmptyState icon={CloudOff} title="Couldn't load your tasks" message={t.error}
+      <PageContainer>{header}<EmptyState icon={CloudOff} title="Couldn't load your tasks" description={t.error}
                   action={<Button variant="outline" onClick={t.retry}>Try again</Button>} />
+      </PageContainer>
     );
   }
   if (t.isLoading) {
     return (
-      <div aria-busy aria-label="Loading tasks" className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-text">My tasks</h1>
+      <PageContainer>
+        {header}
+        <div aria-busy aria-label="Loading tasks" className="flex flex-col gap-4">
         <Skeleton className="h-7 w-64 rounded-md" />
         <Skeleton className="h-20 rounded-lg" />
         <Skeleton className="h-40 rounded-lg" />
-      </div>
+        </div>
+      </PageContainer>
     );
   }
   if (!t.hasBooths) {
     return (
-      <EmptyState icon={MapPinOff} title="No booth assigned yet"
-                  message="Your leader will add you to a booth. It will appear here automatically." />
+      <PageContainer>{header}<EmptyState icon={MapPinOff} title="No booth assigned yet"
+                  description="Your leader will add you to a booth. It will appear here automatically." /></PageContainer>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight text-text">My tasks</h1>
+    <PageContainer>
+      {header}
 
       <div className="flex flex-wrap items-center gap-2">
         {PILLS.map((k) => (
@@ -77,7 +82,7 @@ export function FieldTasksScreen() {
       )}
 
       {t.booths.map((b) => <BoothSection key={b.id} booth={b} />)}
-    </div>
+    </PageContainer>
   );
 }
 
@@ -105,12 +110,11 @@ function BoothSection({ booth }: { booth: FieldBoardBooth }) {
       </ul>
 
       {open.length === 0 && (
-        <EmptyCard
+        <EmptyState size="compact"
           icon={done.length === 0 ? ClipboardList : CheckCheck}
           title={done.length === 0 ? `No tasks assigned for Booth ${booth.number}` : `All tasks done for Booth ${booth.number}`}
-        >
-          New work will show up here.
-        </EmptyCard>
+          description="New work will show up here."
+        />
       )}
 
       {!showAll && open.length > MORE && (

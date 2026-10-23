@@ -42,7 +42,7 @@ export function ReportsScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={r.subtitle || " "}
+        description={r.subtitle || " "}
         title="Reports"
         actions={
           r.canExport && (
@@ -61,7 +61,7 @@ export function ReportsScreen() {
       <ChoiceGroup label="Date range" items={r.ranges} value={r.range} onChange={r.setRange} />
 
       {r.error ? (
-        <EmptyState icon={CloudOff} title="Couldn't load reports" message={r.error} action={<Button variant="outline" onClick={r.retry}>Try again</Button>} />
+        <EmptyState icon={CloudOff} title="Couldn't load reports" description={r.error} action={<Button variant="outline" onClick={r.retry}>Try again</Button>} />
       ) : (
         <div aria-busy={r.isSwitching} className={cn("flex flex-col gap-8 transition-opacity", r.isSwitching && "opacity-60")}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -81,7 +81,7 @@ export function ReportsScreen() {
             {r.isLoading ? (
               <TableSkeleton label="Loading booth performance" />
             ) : r.booths.length === 0 ? (
-              <EmptyState icon={MapPin} title="No booths yet" message="Booths in your constituencies show up here." />
+              <EmptyState size="compact" icon={MapPin} title="No booths yet" description="Booths in your constituencies show up here." />
             ) : (
               <Card size="sm">
                 <CardContent className="px-2">
@@ -118,7 +118,7 @@ export function ReportsScreen() {
             {r.isLoading ? (
               <TableSkeleton label="Loading people performance" />
             ) : r.people.length === 0 ? (
-              <EmptyState icon={UsersRound} title="No people yet" message="People assigned to your booths show up here." />
+              <EmptyState size="compact" icon={UsersRound} title="No people yet" description="People assigned to your booths show up here." />
             ) : (
               <Card size="sm">
                 <CardContent className="px-2">

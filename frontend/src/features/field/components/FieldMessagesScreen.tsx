@@ -1,6 +1,8 @@
 "use client";
 import { ThreadList } from "@/features/messages/components/ThreadList";
 import { SectionHeader } from "@/components/shared/SectionHeader";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useFieldInbox } from "../hooks/useFieldMessages";
 
 /** Messages page: unread conversations first, then everything — the same sections-and-pills shape as My tasks. */
@@ -10,8 +12,8 @@ export function FieldMessagesScreen() {
   const loaded = !m.loading && !m.error;
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-medium tracking-tight text-text">Messages</h1>
+    <PageContainer>
+      <PageHeader title="Messages" description="Conversations with your leader and booth teams." />
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 text-xs text-text-subtle">
@@ -35,6 +37,6 @@ export function FieldMessagesScreen() {
         <SectionHeader id="messages-all" title="All conversations" count={m.threads.length} />
         <ThreadList threads={m.threads} loading={m.loading} error={m.error} onRetry={m.retry} onOpen={m.open} variant="cards" />
       </section>
-    </div>
+    </PageContainer>
   );
 }

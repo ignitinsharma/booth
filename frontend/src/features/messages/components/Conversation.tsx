@@ -1,8 +1,8 @@
 "use client";
-import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, MessageCircle, SendHorizontal } from "lucide-react";
-import { EmptyCard } from "@/components/shared/EmptyCard";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
@@ -70,9 +70,9 @@ export function Conversation(p: Props) {
           </div>
         )}
         {p.boothLink !== false && p.thread?.booth_id && (
-          <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/booths/${p.thread.booth_id}`} />}>
+          <ButtonLink variant="outline" size="sm" href={`/booths/${p.thread.booth_id}`}>
             Open booth <ArrowUpRight />
-          </Button>
+          </ButtonLink>
         )}
       </div>
 
@@ -91,7 +91,7 @@ export function Conversation(p: Props) {
         ) : (
           <>
             {p.thread?.messages.length === 0 && p.pending.length === 0 && (
-              <li className="m-auto w-full max-w-sm"><EmptyCard icon={MessageCircle}>No messages yet. Say hello.</EmptyCard></li>
+              <li className="m-auto w-full max-w-sm"><EmptyState size="compact" icon={MessageCircle} title="No messages yet." description="Say hello." /></li>
             )}
             {p.thread?.messages.map((m) => (
               <Bubble key={m.id} mine={m.mine} sender={m.mine ? undefined : m.sender} body={m.body} meta={m.when} />

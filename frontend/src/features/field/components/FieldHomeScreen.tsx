@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { CheckCheck, CloudOff, Flag, Loader2, MapPinOff, Megaphone, PenLine } from "lucide-react";
-import { EmptyCard } from "@/components/shared/EmptyCard";
+import { CheckCheck, CloudOff, Flag, MapPinOff, PenLine } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Lozenge } from "@/components/ui/lozenge";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { useFieldHome } from "../hooks/useFieldHome";
 import { ReportIssueButton } from "./ReportIssueButton";
 import { DailyUpdateButton } from "./DailyUpdateButton";
+import { FieldAnnouncementCard } from "./FieldAnnouncementCard";
 import { TaskCard } from "./TaskCard";
 import { WeekChart } from "./WeekChart";
 
@@ -24,8 +25,6 @@ const LINK = "rounded-sm font-medium text-primary hover:underline focus-visible:
 function HomeSkeleton() {
   return (
     <div aria-busy aria-label="Loading home" className="flex flex-col gap-4">
-      <Skeleton className="h-7 w-40 rounded-md" />
-      <Skeleton className="h-4 w-56 rounded-md" />
       <Skeleton className="h-16 rounded-lg" />
       <div className="grid gap-4 sm:grid-cols-3">
         <Skeleton className="h-20 rounded-lg" />
@@ -41,56 +40,42 @@ function HomeSkeleton() {
 export function FieldHomeScreen() {
   const h = useFieldHome();
   const weekTotal = h.week.reduce((n, d) => n + d.count, 0);
+  const header = (
+    <PageHeader
+      title="My work"
+      description={<>{h.hello}{h.covers && <> · {h.covers}</>}{h.status && <span className="block font-medium">{h.status}</span>}</>}
+      actions={
+        <>
+          <ReportIssueButton variant="outline"><Flag /> Report an issue</ReportIssueButton>
+          <DailyUpdateButton variant="outline"><PenLine /> Daily update</DailyUpdateButton>
+        </>
+      }
+      className="bg-grid-pattern"
+    />
+  );
 
   if (h.error) {
-    return <EmptyState icon={CloudOff} title="Couldn't load your work" message={h.error} action={<Button variant="outline" onClick={h.retry}>Try again</Button>} />;
+    return <PageContainer>{header}<EmptyState icon={CloudOff} title="Couldn't load your work" description={h.error} action={<Button variant="outline" onClick={h.retry}>Try again</Button>} /></PageContainer>;
   }
-  if (h.isLoading) return <HomeSkeleton />;
+  if (h.isLoading) return <PageContainer>{header}<HomeSkeleton /></PageContainer>;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="bg-grid-pattern flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-text">My work</h1>
-          <p className="mt-1 text-sm text-text-subtle">
-            {h.hello}
-            {h.covers && <> · {h.covers}</>}
-          </p>
-          {h.status && <p className="mt-1 text-sm font-medium text-text-subtle">{h.status}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ReportIssueButton variant="outline">
-            <Flag /> Report an issue
-          </ReportIssueButton>
-          <DailyUpdateButton variant="outline">
-            <PenLine /> Daily update
-          </DailyUpdateButton>
-        </div>
-      </div>
+    <PageContainer>
+      {header}
 
       {h.noBooth ? (
-        <EmptyState icon={MapPinOff} title="No booth assigned yet" message="Your leader will add you to a booth. It will appear here automatically." />
+        <EmptyState icon={MapPinOff} title="No booth assigned yet" description="Your leader will add you to a booth. It will appear here automatically." />
       ) : (
         <motion.div variants={stagger} initial="hidden" animate="show" className="flex flex-col gap-4">
           {h.ackError && <p role="alert" className="text-sm text-danger">{h.ackError}</p>}
+          {h.announcements.length > 0 && (
+            <SectionHeader title="New announcements"
+                           action={<Link href="/user/announcements" className={cn(LINK, "text-sm")}>View all announcements</Link>} />
+          )}
           <AnimatePresence initial={false}>
             {h.announcements.map((a) => (
               <motion.div key={a.id} layout exit={{ opacity: 0, height: 0, marginTop: -16 }} transition={{ duration: 0.25 }}>
-                <Card className="gap-2 border-l-2 border-l-warning px-5">
-                  <div className="flex items-center gap-2 text-xs font-medium text-warning-subtle-text">
-                    <Megaphone size={14} strokeWidth={1.75} /> Announcement
-                    {a.chip && <Lozenge tone={a.chip.tone}>{a.chip.label}</Lozenge>}
-                    <span className="ml-auto font-normal text-text-subtle">{a.when}</span>
-                  </div>
-                  <p className="text-sm font-semibold text-text">{a.title}</p>
-                  <p className="text-sm whitespace-pre-wrap text-text">{a.body}</p>
-                  {a.require_ack && (
-                    <Button variant="outline" size="sm" className="self-start" onClick={() => h.acknowledge(a.id)} disabled={h.acking === a.id}>
-                      {h.acking === a.id && <Loader2 className="animate-spin" />}
-                      I have read this
-                    </Button>
-                  )}
-                </Card>
+                <FieldAnnouncementCard announcement={a} onRead={h.acknowledge} reading={h.acking === a.id} />
               </motion.div>
             ))}
           </AnimatePresence>
@@ -104,7 +89,7 @@ export function FieldHomeScreen() {
               action={<Link href="/user/tasks" className={cn(LINK, "text-sm")}>See all my tasks</Link>}
             />
             {h.upNext.length === 0 ? (
-              <EmptyCard icon={CheckCheck} title="Nothing needs you right now">New work will show up here.</EmptyCard>
+              <EmptyState size="compact" icon={CheckCheck} title="Nothing needs you right now" description="New work will show up here." />
             ) : (
               <ul className="flex flex-col gap-2">
                 {h.upNext.map((t) => (
@@ -195,6 +180,6 @@ export function FieldHomeScreen() {
           </motion.section>
         </motion.div>
       )}
-    </div>
+    </PageContainer>
   );
 }

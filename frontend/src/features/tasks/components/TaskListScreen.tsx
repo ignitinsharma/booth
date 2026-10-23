@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { ClipboardPlus, ClipboardX, CloudOff } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -18,7 +17,7 @@ export function TaskListScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={list.subtitle || " "}
+        description={list.subtitle || " "}
         title="Tasks"
         actions={
           list.canCreate && (
@@ -38,7 +37,7 @@ export function TaskListScreen() {
         <EmptyState
           icon={CloudOff}
           title="Couldn't load tasks"
-          message={list.error}
+          description={list.error}
           action={<Button variant="outline" onClick={list.retry}>Try again</Button>}
         />
       ) : list.isLoading ? (
@@ -49,7 +48,7 @@ export function TaskListScreen() {
         <EmptyState
           icon={ClipboardX}
           title="No tasks here"
-          message={list.isFiltered ? "Try another filter or search." : "Tasks you create for your booths show up here."}
+          description={list.isFiltered ? "Try another filter or search." : "Tasks you create for your booths show up here."}
           action={list.isFiltered && <Button variant="outline" onClick={list.clear}>Clear filters</Button>}
         />
       ) : (

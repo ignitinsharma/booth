@@ -25,7 +25,8 @@ export function BottomNav({ items, moreItems }: Props) {
       ))}
       {moreItems.length > 0 && (
         <Sheet>
-          <SheetTrigger render={<TabBarItem label="More" icon={Ellipsis} active={moreItems.some((i) => i.active)} />} />
+          <SheetTrigger render={<TabBarItem label="More" icon={Ellipsis} active={moreItems.some((i) => i.active)}
+                                            count={moreItems.reduce((total, item) => total + item.count, 0)} />} />
           <SheetContent side="bottom" className="rounded-t-lg pb-8">
             <SheetTitle className="px-5 pt-5">More</SheetTitle>
             <div className="grid gap-0.5 px-3">

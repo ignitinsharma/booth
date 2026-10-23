@@ -10,11 +10,11 @@ export function NewAnnouncementDialog({ modalId, onBusyChange }: { modalId: numb
   useEffect(() => { onBusyChange({ id: modalId, busy: a.isSaving }); }, [onBusyChange, modalId, a.isSaving]);
   return (
     <>
-        <DialogHeader>
-          <DialogTitle>New announcement</DialogTitle>
-          <DialogDescription>Goes to booth phones and can ask people to acknowledge it</DialogDescription>
-        </DialogHeader>
-        <AnnouncementForm a={a} />
+      <DialogHeader>
+        <DialogTitle>New announcement</DialogTitle>
+        <DialogDescription>Goes to booth phones and can ask people to acknowledge it</DialogDescription>
+      </DialogHeader>
+      <AnnouncementForm a={a} scrollBooths />
     </>
   );
 }

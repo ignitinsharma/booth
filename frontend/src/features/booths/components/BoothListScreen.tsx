@@ -1,10 +1,10 @@
 "use client";
-import Link from "next/link";
 import { motion } from "motion/react";
 import { CloudOff, MapPinOff, Upload, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { ImportButton } from "@/features/admin/components/ImportButton";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
@@ -19,7 +19,7 @@ export function BoothListScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={list.subtitle || " "}
+        description={list.subtitle || " "}
         title="Booths"
         actions={
           <>
@@ -29,9 +29,9 @@ export function BoothListScreen() {
               </ImportButton>
             )}
             {list.canAssign && (
-              <Button nativeButton={false} render={<Link href="/assign" />}>
+              <ButtonLink href="/assign">
                 <UserPlus /> Assign person
-              </Button>
+              </ButtonLink>
             )}
           </>
         }
@@ -46,7 +46,7 @@ export function BoothListScreen() {
         <EmptyState
           icon={CloudOff}
           title="Couldn't load booths"
-          message={list.error}
+          description={list.error}
           action={<Button variant="outline" onClick={list.retry}>Try again</Button>}
         />
       ) : list.isLoading ? (
@@ -57,7 +57,7 @@ export function BoothListScreen() {
         <EmptyState
           icon={MapPinOff}
           title="No booths match"
-          message="Try another filter or search."
+          description="Try another filter or search."
           action={list.isFiltered && <Button variant="outline" onClick={list.clear}>Clear filters</Button>}
         />
       ) : (

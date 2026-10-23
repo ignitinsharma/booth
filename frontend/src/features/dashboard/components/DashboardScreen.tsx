@@ -1,9 +1,9 @@
 "use client";
-import Link from "next/link";
 import { ClipboardPlus, CloudOff, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { useDashboard } from "../hooks/useDashboard";
 import { DashboardSkeleton } from "./DashboardSkeleton";
@@ -13,15 +13,10 @@ import { ActivityGadget, AttentionGadget, HealthGadget, IssuesGadget, OverdueTas
 export function DashboardScreen() {
   const d = useDashboard();
 
-  if (d.error && !d.health) {
-    return <EmptyState icon={CloudOff} title="Couldn't load the dashboard" message={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />;
-  }
-  if (d.isLoading || !d.health) return <DashboardSkeleton />;
-
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={d.subtitle}
+        description={d.subtitle}
         title={d.title}
         actions={
           <>
@@ -31,14 +26,19 @@ export function DashboardScreen() {
               </CreateTaskButton>
             )}
             {d.canAssignPeople && (
-              <Button nativeButton={false} render={<Link href="/assign" />}>
+              <ButtonLink href="/assign">
                 <UserPlus /> Assign person
-              </Button>
+              </ButtonLink>
             )}
           </>
         }
       />
 
+      {d.error && !d.health ? (
+        <EmptyState icon={CloudOff} title="Couldn't load the dashboard" description={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />
+      ) : d.isLoading || !d.health ? (
+        <DashboardSkeleton />
+      ) : (
       <div className="grid grid-cols-12 items-start gap-4">
         <OverviewGadget items={d.overview} />
         <HealthGadget {...d.health} />
@@ -47,6 +47,7 @@ export function DashboardScreen() {
         {d.showOverdue && <OverdueTasksGadget rows={d.overdue} count={d.overdueCount} loading={d.overdueLoading} />}
         <ActivityGadget items={d.feed} />
       </div>
+      )}
     </div>
   );
 }
