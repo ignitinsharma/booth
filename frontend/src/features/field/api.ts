@@ -1,6 +1,6 @@
 import type { TaskDetail } from "@/features/tasks/types";
 import { api } from "@/lib/api";
-import type { DailyInput, FieldBooths, FieldDaily, FieldHome, FieldMe, FieldTaskBoard, ReportInput, ReportOptions } from "./types";
+import type { DailyInput, FieldAnnouncement, FieldBooths, FieldDaily, FieldHome, FieldMe, FieldTaskBoard, ReportInput, ReportOptions } from "./types";
 
 export const fieldApi = {
   /** Passing a booth makes it the current booth (kept in the session, shared with the old /m app). */
@@ -13,7 +13,9 @@ export const fieldApi = {
   /** Passing a booth shows that booth's update; it also becomes the current one (kept in the session). */
   daily: (booth?: number) => api.get<FieldDaily>(`/m/daily${booth ? `?booth=${booth}` : ""}`),
   me: () => api.get<FieldMe>("/m/me"),
-  badges: () => api.get<{ unread: number }>("/m/badges"),
+  badges: () => api.get<{ unread: number; announcements: number }>("/m/badges"),
+  announcements: (status: "new" | "read", before?: number) =>
+    api.get<FieldAnnouncement[]>(`/m/announcements?status=${status}${before ? `&before=${before}` : ""}`),
 };
 
 /**
@@ -21,7 +23,10 @@ export const fieldApi = {
  * which posts it now or keeps it on the phone. `label` is what the Me page shows while it waits.
  */
 export const fieldActions = {
-  ack: (id: number) => ({ label: "Announcement marked as read", path: `/m/announcements/${id}/ack` }),
+  ack: (id: number, isNew: boolean) => ({
+    label: isNew ? "New announcement read" : "Announcement acknowledged",
+    path: `/announcements/${id}/read`,
+  }),
   startTask: (id: number) => ({ label: `Started task #${id}`, path: `/m/tasks/${id}/start` }),
   taskUpdate: (id: number, note: string, photo: File | null, uploadId?: number) => {
     const form = new FormData();

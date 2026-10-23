@@ -292,6 +292,14 @@ class Announcement(Base):
     acknowledgements: Mapped[list["Acknowledgement"]] = relationship(cascade="all, delete-orphan")
 
 
+class AnnouncementRead(Base):
+    """A recipient at publication time; absence means an older, already-read history item."""
+    __tablename__ = "announcement_reads"
+    announcement_id: Mapped[int] = mapped_column(ForeignKey("announcements.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
 class Acknowledgement(Base):
     __tablename__ = "acknowledgements"
     announcement_id: Mapped[int] = mapped_column(ForeignKey("announcements.id", ondelete="CASCADE"), primary_key=True)

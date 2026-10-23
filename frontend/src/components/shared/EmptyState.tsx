@@ -5,25 +5,32 @@ import { cn } from "@/lib/utils";
 type Props = {
   icon: LucideIcon;
   title: string;
+  description?: React.ReactNode;
+  /** Kept for screens that have not moved to the description prop yet. */
   message?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
+  size?: "default" | "compact";
 };
 
-/** Icon + message + optional call to action, for empty lists and placeholder pages. */
-export function EmptyState({ icon: Icon, title, message, action, className }: Props) {
+/**
+ * Shared empty, unavailable, and no-results presentation. Pass an icon, title, optional description/action;
+ * use compact for empty results inside an existing card, form, list, or popover.
+ */
+export function EmptyState({ icon: Icon, title, description, message, action, className, size = "default" }: Props) {
+  const compact = size === "compact";
   return (
-    <Card className={cn("items-center px-6 py-12 text-center", className)}>
-      <span className="relative mb-1 flex size-16 items-center justify-center" aria-hidden>
+    <Card className={cn("w-full items-center justify-center rounded-xl border-border bg-surface text-center", compact ? "gap-3 p-4" : "min-h-64 gap-4 p-6", className)}>
+      <span className={cn("relative flex items-center justify-center", compact ? "size-12" : "size-16")} aria-hidden>
         <span className="absolute inset-0 rounded-full bg-primary-subtle" />
         <span className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border border-border bg-surface text-primary-subtle-text">
           <Sparkles size={10} strokeWidth={1.75} />
         </span>
-        <Icon size={24} strokeWidth={1.75} className="relative -rotate-6 text-primary-subtle-text" />
+        <Icon size={compact ? 20 : 24} strokeWidth={1.75} className="relative -rotate-6 text-primary-subtle-text" />
       </span>
       <div className="space-y-1">
-        <h2 className="text-lg font-medium text-text">{title}</h2>
-        {message && <p className="text-sm text-text-subtle">{message}</p>}
+        <h2 className={cn("font-semibold leading-normal text-text", compact ? "text-sm" : "text-base")}>{title}</h2>
+        {(description ?? message) && <p className="text-sm leading-relaxed text-text-subtle">{description ?? message}</p>}
       </div>
       {action}
     </Card>

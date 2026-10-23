@@ -26,6 +26,7 @@ class NavCountsOut(BaseModel):
     tasks: int     # overdue
     issues: int    # open
     messages: int
+    announcements: int
 
 
 class AttentionOut(BaseModel):
@@ -433,6 +434,7 @@ class AnnouncementOut(BaseModel):
     require_ack: bool
     acknowledged: int
     recipients: int
+    is_new: bool
 
 
 class AnnouncementIn(BaseModel):
@@ -673,6 +675,9 @@ class FieldAnnouncementOut(BaseModel):
     priority: str  # normal | high | urgent
     require_ack: bool
     when: str
+    is_new: bool
+    acknowledged: bool
+    created_by: str | None
 
 
 class FieldHomeTotalsOut(BaseModel):
@@ -839,6 +844,7 @@ class FieldMeOut(BaseModel):
 
 class FieldBadgesOut(BaseModel):
     unread: int
+    announcements: int
 
 
 class NameIn(BaseModel):

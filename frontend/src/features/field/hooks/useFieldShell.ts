@@ -8,6 +8,7 @@ import { ROLE_LABEL } from "@/features/auth/types";
 import { messagesApi } from "@/features/messages/api";
 import { fieldNav, type NavLink } from "@/config/nav";
 import { useStoredFlag } from "@/hooks/useStoredFlag";
+import { useOfflineQueue } from "../offline/useOfflineQueue";
 import { fieldApi } from "../api";
 
 /** The field app frame: who is signed in, the nav (sidebar + bottom bar) and its unread badge. Staff are sent to their dashboard. */
@@ -20,6 +21,8 @@ export function useFieldShell(onMessages?: (el: HTMLElement) => void) {
   const isField = me?.role === "field";
   const [sidebarExpanded, toggleSidebar] = useStoredFlag("boothops:sidebar-expanded");
   const { data } = useQuery({ queryKey: ["field-badges"], queryFn: fieldApi.badges, enabled: isField, refetchInterval: 60_000 });
+  const queue = useOfflineQueue();
+  const queuedNew = queue.items.filter((item) => item.label === "New announcement read").length;
 
   useEffect(() => {
     if (me && !isField) router.replace("/dashboard");
@@ -34,7 +37,7 @@ export function useFieldShell(onMessages?: (el: HTMLElement) => void) {
     ...item,
     onSelect: item.href === "/user/messages" ? onMessages : undefined,
     active: item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`) || !!item.also?.includes(pathname),
-    count: item.badge ? (data?.unread ?? 0) : 0,
+    count: item.badge === "messages" ? (data?.unread ?? 0) : item.badge === "announcements" ? Math.max(0, (data?.announcements ?? 0) - queuedNew) : 0,
   }));
 
   const bottom = items.filter((item) => item.bottom);
