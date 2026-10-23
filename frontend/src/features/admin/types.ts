@@ -13,6 +13,10 @@ export type Org = {
     coverage_percent: number | null;
     people: number;
     assignments: number;
+    active_field_people: number;
+    inactive_field_people: number;
+    unassigned_field_people: number;
+    supervisors: number;
   };
 };
 

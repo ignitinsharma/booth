@@ -39,6 +39,9 @@ def overview(db: Session, user: User) -> dict:
                         .where(Assignment.booth_id.in_(booth_ids), scope.org_filter(User, user),
                                User.role == Role.field, User.is_active.is_(True))) or 0
     total_booths = db.scalar(select(func.count()).select_from(Booth).where(Booth.id.in_(booth_ids))) or 0
+    active_field = select(User.id).where(scope.org_filter(User, user), User.role == Role.field,
+                                         User.is_active.is_(True)).subquery()
+    assigned_field_ids = select(Assignment.user_id).where(Assignment.booth_id.in_(booth_ids))
     totals = {
         "constituencies": len(rows),
         "booths": total_booths,
@@ -49,6 +52,13 @@ def overview(db: Session, user: User) -> dict:
             Assignment.booth_id.in_(booth_ids))),
         "people": db.scalar(select(func.count()).select_from(User).where(
             User.role == Role.field, scope.org_filter(User, user))),
+        "active_field_people": db.scalar(select(func.count()).select_from(active_field)),
+        "inactive_field_people": db.scalar(select(func.count()).select_from(User).where(
+            User.role == Role.field, User.is_active.is_(False), scope.org_filter(User, user))),
+        "unassigned_field_people": db.scalar(select(func.count()).select_from(active_field).where(
+            active_field.c.id.not_in(assigned_field_ids))),
+        "supervisors": db.scalar(select(func.count()).select_from(User).where(
+            User.role == Role.leader, scope.org_filter(User, user))),
     }
     return {"org": org, "rows": rows, "totals": totals}
 

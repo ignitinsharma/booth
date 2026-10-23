@@ -79,6 +79,9 @@ export function OrgStructureCard({ mode, o }: Props) {
             {o.addError && <p role="alert" className="text-sm text-danger">{o.addError}</p>}
           </form>
         )}
+        <p className="border-t border-border pt-4 text-xs text-text-subtle">
+          Assign field people to booths on the People page. Supervisors see booths in their assigned constituencies.
+        </p>
       </CardContent>
     </Card>
   );

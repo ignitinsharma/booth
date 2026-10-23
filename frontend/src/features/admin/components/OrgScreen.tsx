@@ -4,9 +4,9 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOrg } from "../hooks/useOrg";
+import { OrgStaffingCard } from "./OrgStaffingCard";
 import { OrgStructureCard } from "./OrgStructureCard";
 
 function OrgSkeleton() {
@@ -48,19 +48,7 @@ export function OrgScreen() {
 
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
             <OrgStructureCard mode={o.isTenant ? "tenant" : "legacy"} o={o} />
-
-            <Card>
-              <CardHeader>
-                <CardTitle>How the model works</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3 text-sm text-text-subtle">
-                <p>
-                  A person and a booth are linked by an assignment, and a person can hold as many assignments as needed. Booth number is unique
-                  within a constituency and is the identifier used everywhere.
-                </p>
-                <p>Leaders see the booths of the constituencies they are given on the People page. Field people see only the booths they are assigned to.</p>
-              </CardContent>
-            </Card>
+            <OrgStaffingCard totals={o.totals} />
           </div>
         </>
       )}
