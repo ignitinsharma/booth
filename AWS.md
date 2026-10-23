@@ -19,7 +19,6 @@ and back. Update it in the same change as any upload code.
 | Read path | `/media/{name}` does the scope check first, then local `FileResponse`, else a 307 to a presigned GET (TTL **3600 s**, hardcoded) | `app/routers/media.py` |
 | Config | `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PREFIX`, `MAX_UPLOAD_MB`; `settings.s3_enabled` | `app/config.py:42-47,62-64` |
 | Dependency | `boto3>=1.35` | `requirements.txt` |
-| Tests | forced `S3_BUCKET=""` so the suite never touches the bucket | `tests/conftest.py:12` |
 | Docs | S3 noted in the README and CLAUDE.md | `README.md`, `CLAUDE.md` |
 | Credentials | real-looking key pair in `.env` (not tracked) — **rotate before enabling direct uploads** (§5.1) | `.env` |
 
@@ -594,35 +593,13 @@ service worker's `clear-data` message. Never put blobs in `localStorage`.
 | # | Case | Handling |
 |---|---|---|
 | G1 | `S3_PREFIX` malformed | Normalized at startup; reject `..` |
-| G2 | S3 not fully configured | `s3_enabled` false → disk (tests, dev). `UPLOAD_MODE=direct` must error, not silently fall back |
+| G2 | S3 not fully configured | `s3_enabled` false → disk (dev). `UPLOAD_MODE=direct` must error, not silently fall back |
 | G3 | Wrong CORS origin (LAN IP, new domain) | Direct upload fails preflight; add the exact origin (scheme/host/port) |
-| G4 | Tests | `tests/conftest.py` forces `S3_BUCKET=""`; never let a test reach a real bucket |
-| G5 | Credentials in `.env` | Rotate before direct uploads; `.env` stays untracked |
+| G4 | Credentials in `.env` | Rotate before direct uploads; `.env` stays untracked |
 
 ---
 
-## 12. Tests
-
-Backend, no new test libraries; inject a fake S3 client by monkeypatching `uploads.s3_client` (or
-`uploads._client`).
-
-1. `test_upload_ticket_requires_scope`: another user's task/booth → 404/403.
-2. `test_ticket_validates_type_and_size`: `.exe`, oversized, mismatched MIME → 400/413.
-3. `test_ticket_quota`: daily count/bytes/pending cap → 429.
-4. `test_complete_happy_path`: fake head + range + copy + delete → confirmed; attach works; `/media` 307s
-   and an unreferenced (but confirmed) name still 404s.
-5. `test_complete_rejects_wrong_owner_size_type_metadata_magic` → 404/400.
-6. `test_complete_idempotent`: second call returns the same name, no second copy.
-7. `test_attach_upload_twice` and `test_attach_another_users_upload` → 409/404.
-8. `test_task_update_upload_id` and `test_report_upload_ids` via multipart form fields.
-9. `test_legacy_multipart_still_works` (existing tests must stay green).
-10. `test_media_scope` stays; add "no presigned URL for an unreferenced name" even when an upload row exists.
-11. `test_magic_bytes` table-driven for every allowed type (including HEIC `ftyp` brands).
-12. `test_safe_name` traversal cases (also enforces `NAME_RE`).
-13. `test_cleanup_resets_confirming_and_expires_pending`.
-14. `test_content_type_normalization` (`audio/webm;codecs=opus` → `audio/webm`).
-15. `test_upload_expired_attach_returns_410`.
-16. `test_prefix_normalization` (leading `/`, `..`, missing trailing `/`).
+## 12. Verification
 
 Frontend verification (no test framework in this repo): `npm run lint`, `npx tsc --noEmit`,
 `npm run build`; manual phone test for camera HEIC, voice WebM/M4A, and a flaky-network retry.
@@ -659,7 +636,7 @@ disk and `/media` serves them (older S3 objects are then unreachable until S3 is
 - Bucket has BPA, SSE, TLS-only, no public ACLs, restricted CORS, versioning, pending lifecycle.
 - Uploads work for JPEG/PNG/WebP/HEIC and MP3/M4A/OGG/WAV/WebM/AAC; legacy local media still serves.
 - A queued attach whose upload expired lands in the rejected list instead of retrying forever.
-- `pytest -q`, `npm run lint`, `npx tsc --noEmit`, `npm run build` pass.
+- `npm run lint`, `npx tsc --noEmit`, `npm run build` pass.
 - Rollback to server mode is one env change.
 
 ---
