@@ -51,7 +51,7 @@ function TableSkeleton({ columns }: { columns: string }) {
 function SummarySkeleton() {
   return Array.from({ length: 4 }, (_, i) => (
     <Card key={i} size="sm" aria-hidden="true" className="flex-row items-center gap-4 px-5">
-      <Skeleton className="size-11 shrink-0" />
+      <span className="flex size-11 shrink-0 items-center justify-center"><Skeleton className="size-5" /></span>
       <div className="flex flex-col gap-2">
         <Skeleton className="h-7 w-12" />
         <Skeleton className="h-3 w-24" />
