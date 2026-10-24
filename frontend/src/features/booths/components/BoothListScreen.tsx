@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { ImportButton } from "@/features/admin/components/ImportButton";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useBoothList } from "../hooks/useBoothList";
 import { BoothCard } from "./BoothCard";
+import { BoothCardSkeleton } from "./BoothLoadingSkeletons";
 
 export function BoothListScreen() {
   const list = useBoothList();
@@ -50,8 +50,8 @@ export function BoothListScreen() {
           action={<Button variant="outline" onClick={list.retry}>Try again</Button>}
         />
       ) : list.isLoading ? (
-        <div aria-busy aria-label="Loading booths" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-40 rounded-lg" />)}
+        <div role="status" aria-busy="true" aria-label="Loading booths" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => <BoothCardSkeleton key={i} />)}
         </div>
       ) : list.booths.length === 0 ? (
         <EmptyState
