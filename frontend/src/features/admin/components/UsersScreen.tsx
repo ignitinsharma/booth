@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
+import { SkeletonStatCard } from "@/components/skeleton/SkeletonStatCard";
+import { SkeletonTable } from "@/components/skeleton/SkeletonTable";
 import { useUsers } from "../hooks/useUsers";
 import { ACCOUNT_COLUMNS, AccountRow } from "./AccountRow";
 import { ConstituenciesDialog } from "./ConstituenciesDialog";
@@ -48,7 +51,7 @@ export function UsersScreen() {
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {u.isLoading
-              ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)
+              ? [0, 1, 2].map((i) => <SkeletonStatCard key={i} />)
               : u.roleTiles.map((t) => <StatTile key={t.role} label={t.label} value={t.value} icon={ROLE_ICON[t.role]} href={t.href} />)}
           </div>
 
@@ -60,9 +63,29 @@ export function UsersScreen() {
           {u.actionError && !u.editing && <p role="alert" className="text-sm text-danger">{u.actionError}</p>}
 
           {u.isLoading ? (
-            <Card aria-busy aria-label="Loading accounts" className="gap-2 px-5">
-              {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-12 rounded-md" />)}
-            </Card>
+            <SkeletonRegion label="Loading accounts">
+              <SkeletonTable
+                columns={ACCOUNT_COLUMNS}
+                rows={8}
+                stats={3}
+                rowClassName="flex items-start gap-3"
+                header={
+                  <div className={`hidden px-3 pb-2 ${ACCOUNT_COLUMNS}`}>
+                    <SkeletonLine className="h-3 w-12" />
+                    <SkeletonLine className="h-3 w-10" />
+                    <SkeletonLine className="h-3 w-16" />
+                    <SkeletonLine className="h-3 w-16" />
+                    <span />
+                  </div>
+                }
+                first={
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <SkeletonLine className="h-3.5 w-32 max-w-full" />
+                    <SkeletonLine className="h-3 w-24" />
+                  </div>
+                }
+              />
+            </SkeletonRegion>
           ) : u.accounts.length === 0 ? (
             <EmptyState
               icon={UsersRound}

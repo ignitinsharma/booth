@@ -7,7 +7,10 @@ import { CreateTaskButton } from "./CreateTaskButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCircle } from "@/components/skeleton/SkeletonCircle";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
+import { SkeletonTable } from "@/components/skeleton/SkeletonTable";
 import { useTaskList } from "../hooks/useTaskList";
 import { TASK_COLUMNS, TaskRow } from "./TaskRow";
 
@@ -41,9 +44,31 @@ export function TaskListScreen() {
           action={<Button variant="outline" onClick={list.retry}>Try again</Button>}
         />
       ) : list.isLoading ? (
-        <Card aria-busy aria-label="Loading tasks" className="gap-2 px-5">
-          {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}
-        </Card>
+        <SkeletonRegion label="Loading tasks">
+          <SkeletonTable
+            columns={TASK_COLUMNS}
+            rows={8}
+            stats={5}
+            rowClassName="flex flex-col gap-2"
+            header={
+              <div className={`hidden px-3 pb-2 ${TASK_COLUMNS}`}>
+                <div className="pl-5"><SkeletonLine className="h-3 w-12" /></div>
+                <SkeletonLine className="h-3 w-10" />
+                <SkeletonLine className="h-3 w-16" />
+                <SkeletonLine className="h-3 w-12" />
+                <SkeletonLine className="h-3 w-10" />
+                <SkeletonLine className="h-3 w-12" />
+                <span />
+              </div>
+            }
+            first={
+              <span className="flex min-w-0 items-center gap-3">
+                <SkeletonCircle className="size-2" />
+                <SkeletonLine className="h-4 w-48 max-w-full" />
+              </span>
+            }
+          />
+        </SkeletonRegion>
       ) : list.tasks.length === 0 ? (
         <EmptyState
           icon={ClipboardX}

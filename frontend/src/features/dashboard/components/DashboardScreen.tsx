@@ -14,9 +14,21 @@ export function DashboardScreen() {
   const d = useDashboard();
 
   if (d.error && !d.health) {
-    return <EmptyState icon={CloudOff} title="Couldn't load the dashboard" message={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />;
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Dashboard" description="Your campaign at a glance" />
+        <EmptyState icon={CloudOff} title="Couldn't load the dashboard" message={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />
+      </div>
+    );
   }
-  if (d.isLoading || !d.health) return <DashboardSkeleton />;
+  if (d.isLoading || !d.health) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Dashboard" description="Your campaign at a glance" />
+        <DashboardSkeleton />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">

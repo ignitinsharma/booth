@@ -11,7 +11,9 @@ import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { NewMessageButton } from "@/features/messages/components/NewMessageButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageTabs } from "@/components/ui/page-tabs";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonDetail } from "@/components/skeleton/SkeletonDetail";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { useBoothDetail } from "../hooks/useBoothDetail";
 import { BoothOverview } from "./BoothOverview";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -44,15 +46,16 @@ export function BoothDetailScreen() {
   }
   if (d.isLoading || !b) {
     return (
-      <div aria-busy aria-label="Loading booth" className="flex flex-col gap-6">
-        <Skeleton className="h-4 w-20 rounded-md" />
-        <Skeleton className="h-16 w-80 rounded-md" />
-        <Skeleton className="h-9 w-96 max-w-full rounded-md" />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-80 rounded-lg" />
-          <Skeleton className="h-80 rounded-lg" />
+      <SkeletonRegion label="Loading booth" className="flex flex-col gap-6">
+        <PageHeader title="Booth" description="Loading booth details" />
+        <div className="flex gap-2">
+          <SkeletonPill className="w-20" />
+          <SkeletonPill className="w-20" />
+          <SkeletonPill className="w-20" />
+          <SkeletonPill className="w-20" />
         </div>
-      </div>
+        <SkeletonDetail cards={2} rows={5} />
+      </SkeletonRegion>
     );
   }
 

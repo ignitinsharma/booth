@@ -11,6 +11,7 @@ type Props = {
   firstBarClassName?: string;
   statBarClassName?: string;
   header?: React.ReactNode;
+  first?: React.ReactNode;
 };
 
 export function SkeletonTable({
@@ -22,6 +23,7 @@ export function SkeletonTable({
   firstBarClassName,
   statBarClassName,
   header,
+  first,
 }: Props) {
   return (
     <Card size="sm" aria-hidden="true">
@@ -34,7 +36,7 @@ export function SkeletonTable({
         )}
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className={cn("min-h-12 px-3 py-3", columns, rowClassName)}>
-            <SkeletonLine className={cn("h-5 w-36 max-w-full", firstBarClassName)} />
+            {first ?? <SkeletonLine className={cn("h-5 w-36 max-w-full", firstBarClassName)} />}
             <div className="flex flex-wrap gap-3 md:contents">
               {Array.from({ length: stats }, (_, j) => (
                 <SkeletonLine key={j} className={cn("h-4 w-12", statBarClassName)} />
