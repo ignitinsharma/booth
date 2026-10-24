@@ -27,7 +27,6 @@ Gaps between that code and this spec:
 - `presigned_url()` hardcodes 3600 s; this spec uses `S3_GET_EXPIRY_SECONDS=300`.
 - `save()` has no magic-byte check and only accepts an `UploadFile` (no ticket/complete flow).
 - `S3_PREFIX` is not normalized or validated at startup.
-- `.env.example` is absent; restore it as the tracked template (done alongside this doc).
 
 ### 0.2 Not built yet
 
@@ -277,7 +276,7 @@ Migration uses batch mode for SQLite (already configured in `alembic/env.py`).
 
 ---
 
-## 7. Config additions (`app/config.py`, `.env`, `.env.example`)
+## 7. Config additions (`app/config.py`, `.env`)
 
 ```
 UPLOAD_MODE=auto                 # auto | direct | server
@@ -295,7 +294,7 @@ UPLOAD_MAX_PENDING_PER_HOUR=20
 - `direct` without S3 configured must **fail at startup or ticket time** (400/503) rather than silently
   falling back — an operator who chose `direct` wants to know storage is misconfigured.
 - Normalize `S3_PREFIX` in `Settings.__init__`: strip leading `/`, reject `..`, ensure exactly one trailing `/`.
-- `.env.example` is a tracked template and is **not** read by code; only `.env` is. Keep both in sync.
+- `.env` is the only environment file, is untracked, and is not read from Git. Keep its local values in sync with `app/config.py`.
 
 ---
 
@@ -662,4 +661,4 @@ disk and `/media` serves them (older S3 objects are then unreachable until S3 is
 2. **Versioning:** on; noncurrent versions expire after 30 days.
 3. **Media retention:** unreferenced media older than 7 days is deleted; attached media is kept.
 4. **Offline media:** deferred (v1 keeps media online-only).
-5. **`.env.example`:** kept as the tracked template, restored with blank `S3_*`/`UPLOAD_*` placeholders.
+5. **`.env`:** local and server only, untracked; optional `S3_*`/`UPLOAD_*` values stay local.

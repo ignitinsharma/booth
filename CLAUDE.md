@@ -39,7 +39,7 @@ still a Jinja PWA with an offline queue for text forms.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-cp .env.example .env                       # set SECRET_KEY and AP_DB_* (PostgreSQL)
+touch .env                                 # set SECRET_KEY and DATABASE_URL or AP_DB_*
 .venv/bin/python -m app.cli init-db        # runs Alembic migrations
 .venv/bin/python -m app.cli seed-demo      # demo data; password demo1234 for all demo accounts
 .venv/bin/python -m app.cli create-admin   # real deployments instead of seed-demo

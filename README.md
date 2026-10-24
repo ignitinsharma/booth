@@ -11,12 +11,14 @@ The field app is a mobile web app (PWA) at `/m` that keeps working offline for t
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
-cp .env.example .env                 # then set SECRET_KEY and the AP_DB_* PostgreSQL settings
+touch .env                           # then set SECRET_KEY and DATABASE_URL or AP_DB_*
 createdb booth_db                    # if the database does not exist yet
 .venv/bin/python -m app.cli init-db  # create tables (Alembic migrations)
 .venv/bin/python -m app.cli seed-demo   # optional sample data
 .venv/bin/uvicorn app.main:app --reload
 ```
+
+`.env` is untracked; see `app/config.py` for every supported setting.
 
 Open http://localhost:8000. Demo accounts (password `demo1234`):
 
@@ -88,7 +90,7 @@ more is *Good*, 50–74 is *Attention*, and below 50 is *Critical*.
 - `docker compose up --build` runs the app with PostgreSQL. Set a real `SECRET_KEY` and `DEBUG=0`.
 - Put it behind HTTPS (nginx, Caddy, or a platform load balancer). With `DEBUG=0`, session cookies are
   HTTPS-only.
-- Uploaded photos and voice notes go to S3 when `S3_BUCKET` + keys are set (see `.env.example`),
+- Uploaded photos and voice notes go to S3 when `S3_BUCKET` + keys are set (see `AWS.md`),
   otherwise to `MEDIA_DIR`. On a single server, put `MEDIA_DIR` on a persistent volume.
 - Login throttling is in memory, one counter per process. With several workers or servers, move it to
   Redis.
