@@ -10,7 +10,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Lozenge } from "@/components/ui/lozenge";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
+import { SkeletonCardGrid } from "@/components/skeleton/SkeletonCardGrid";
+import { SkeletonChart } from "@/components/skeleton/SkeletonChart";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonList } from "@/components/skeleton/SkeletonList";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
+import { SkeletonStatCard } from "@/components/skeleton/SkeletonStatCard";
 import { fadeUp, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useFieldHome } from "../hooks/useFieldHome";
@@ -23,18 +30,86 @@ const LINK = "rounded-sm font-medium text-primary hover:underline focus-visible:
 
 function HomeSkeleton() {
   return (
-    <div aria-busy aria-label="Loading home" className="flex flex-col gap-4">
-      <Skeleton className="h-7 w-40 rounded-md" />
-      <Skeleton className="h-4 w-56 rounded-md" />
-      <Skeleton className="h-16 rounded-lg" />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Skeleton className="h-20 rounded-lg" />
-        <Skeleton className="h-20 rounded-lg" />
-        <Skeleton className="h-20 rounded-lg" />
+    <SkeletonRegion label="Loading home" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-2">
+          <SkeletonLine className="h-7 w-40" />
+          <SkeletonLine className="h-4 w-56" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <SkeletonPill className="h-10 w-32" />
+          <SkeletonPill className="h-10 w-32" />
+        </div>
       </div>
-      <Skeleton className="h-36 rounded-lg" />
-      <Skeleton className="h-24 rounded-lg" />
-    </div>
+
+      <SkeletonCard className="gap-2 border-l-2 border-l-warning px-5">
+        <div className="flex items-center gap-2">
+          <SkeletonLine className="h-3 w-24" />
+          <SkeletonPill className="ml-auto h-4 w-16" />
+        </div>
+        <SkeletonLine className="h-4 w-3/4" />
+        <SkeletonLine className="h-3.5 w-full" />
+        <SkeletonPill className="h-8 w-32" />
+      </SkeletonCard>
+
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <SkeletonLine className="h-5 w-24" />
+          <SkeletonLine className="h-3 w-24" />
+        </div>
+        <SkeletonList count={2} rowClassName="h-16" />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => <SkeletonStatCard key={i} />)}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <SkeletonLine className="h-5 w-24" />
+        <SkeletonCard size="default" className="gap-0 px-0 py-0">
+          {[0, 1].map((i) => (
+            <div key={i} className="flex items-start gap-2 px-4 py-3">
+              <SkeletonLine className="mt-1.5 size-2 shrink-0 rounded-full" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <SkeletonLine className="h-3.5 w-3/4" />
+                <SkeletonLine className="h-3 w-1/2" />
+              </div>
+              <SkeletonLine className="h-3 w-10 shrink-0" />
+            </div>
+          ))}
+        </SkeletonCard>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <SkeletonLine className="h-5 w-28" />
+        <SkeletonCardGrid count={3} columns="grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {() => (
+            <SkeletonCard className="h-40 px-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <SkeletonLine className="h-4 w-20" />
+                <SkeletonLine className="h-3 w-16" />
+              </div>
+              <SkeletonLine className="h-1.5 w-full rounded-full" />
+              <SkeletonLine className="h-3 w-24" />
+              <div className="mt-auto flex items-center justify-between gap-2">
+                <SkeletonLine className="h-3 w-16" />
+                <SkeletonLine className="h-3 w-12" />
+              </div>
+            </SkeletonCard>
+          )}
+        </SkeletonCardGrid>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <SkeletonLine className="h-5 w-24" />
+          <SkeletonLine className="h-3 w-32" />
+        </div>
+        <SkeletonCard size="default" className="p-4">
+          <SkeletonChart />
+        </SkeletonCard>
+      </div>
+    </SkeletonRegion>
   );
 }
 

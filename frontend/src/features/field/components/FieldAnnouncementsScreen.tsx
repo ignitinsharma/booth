@@ -5,7 +5,10 @@ import { PageContainer } from "@/components/layout/PageContainer";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { useFieldAnnouncements } from "../hooks/useFieldAnnouncements";
 import { FieldAnnouncementCard } from "./FieldAnnouncementCard";
 import { NewAnnouncementButton } from "@/features/announcements/components/NewAnnouncementButton";
@@ -19,9 +22,30 @@ export function FieldAnnouncementsScreen() {
                        action={<Button variant="outline" onClick={a.retry}>Try again</Button>} /></PageContainer>;
   }
   if (a.isLoading) {
-    return <PageContainer className="gap-6">{header}<div aria-busy aria-label="Loading announcements" className="flex max-w-3xl flex-col gap-4">
-      {[0, 1, 2].map((i) => <Skeleton key={i} className="h-44 rounded-lg" />)}
-    </div></PageContainer>;
+    return <PageContainer className="gap-6">{header}<SkeletonRegion label="Loading announcements" className="flex max-w-3xl flex-col gap-4">
+      {[0, 1, 2].map((i) => (
+        <SkeletonCard key={i} className="gap-3 px-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <SkeletonLine className="h-5 w-48 max-w-full" />
+              <SkeletonLine className="h-3 w-32" />
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <SkeletonPill />
+              <SkeletonPill />
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <SkeletonLine className="h-3.5 w-full" />
+            <SkeletonLine className="h-3.5 w-5/6" />
+            <SkeletonLine className="h-3.5 w-2/3" />
+          </div>
+          <div className="flex min-h-8 items-center justify-end border-t border-border/60 pt-3">
+            <SkeletonPill className="h-8 w-28" />
+          </div>
+        </SkeletonCard>
+      ))}
+    </SkeletonRegion></PageContainer>;
   }
 
   return (
