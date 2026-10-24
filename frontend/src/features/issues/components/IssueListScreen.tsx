@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { CircleCheck, CloudOff } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
@@ -34,7 +35,17 @@ export function IssueListScreen() {
         />
       ) : list.isLoading ? (
         <div aria-busy aria-label="Loading issues" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-44 rounded-lg" />)}
+          {Array.from({ length: 4 }, (_, i) => (
+            <Card key={i} aria-hidden="true" className="gap-3 px-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Skeleton className="h-4 w-48 max-w-full" />
+                <div className="flex gap-1.5"><Skeleton className="h-5 w-14 rounded-full" /><Skeleton className="h-5 w-16 rounded-full" /></div>
+              </div>
+              <div className="flex flex-col gap-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-4/5" /></div>
+              <Skeleton className="h-3 w-40 max-w-full" />
+              <div className="flex items-center gap-2"><Skeleton className="h-8 w-24" /><Skeleton className="h-8 w-28" /><Skeleton className="ml-auto h-8 w-16" /></div>
+            </Card>
+          ))}
         </div>
       ) : list.issues.length === 0 ? (
         <EmptyState

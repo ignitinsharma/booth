@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight, ClipboardPlus, CloudOff, SearchX } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { SkeletonCard } from "@/components/shared/LoadingSkeletons";
 import { MediaImage } from "@/components/shared/MediaImage";
 import { Button } from "@/components/ui/button";
 import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
@@ -33,11 +34,25 @@ export function IssueDetailScreen() {
   if (d.isLoading || !i) {
     return (
       <div aria-busy aria-label="Loading issue" className="flex flex-col gap-6">
-        <Skeleton className="h-4 w-20 rounded-md" />
-        <Skeleton className="h-28 w-full max-w-3xl rounded-md" />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-72 rounded-lg" />
-          <Skeleton className="h-72 rounded-lg" />
+        {back}
+        <div aria-hidden="true" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2"><Skeleton className="h-4 w-44" /><Skeleton className="h-5 w-16 rounded-full" /></div>
+          <Skeleton className="h-7 w-full max-w-2xl" />
+          <Skeleton className="h-7 w-2/3 max-w-xl" />
+          <Skeleton className="h-4 w-52 max-w-full" />
+        </div>
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <SkeletonCard contentClassName="flex flex-col gap-4">
+            {Array.from({ length: 5 }, (_, index) => (
+              <div key={index} className="flex items-center justify-between gap-4 border-b border-border/60 py-2.5">
+                <Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-24" />
+              </div>
+            ))}
+          </SkeletonCard>
+          {d.canResolve && <div className="flex flex-col gap-4">
+            <SkeletonCard contentClassName="flex flex-col gap-3"><Skeleton className="h-20 w-full" /><Skeleton className="ml-auto h-9 w-28" /></SkeletonCard>
+            <SkeletonCard contentClassName="flex flex-col gap-3"><Skeleton className="h-20 w-full" /><Skeleton className="ml-auto h-9 w-24" /></SkeletonCard>
+          </div>}
         </div>
       </div>
     );

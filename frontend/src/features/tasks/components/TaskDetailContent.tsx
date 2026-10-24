@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarClock, ChevronDown, CircleCheck, ClipboardX, CloudOff, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { SkeletonCard } from "@/components/shared/LoadingSkeletons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -33,11 +34,32 @@ export function TaskDetailContent({ d, back }: { d: ReturnType<typeof useTaskDet
   if (d.isLoading || !t) {
     return (
       <div aria-busy aria-label="Loading task" className="flex flex-col gap-6">
-        <Skeleton className="h-4 w-20 rounded-md" />
-        <Skeleton className="h-16 w-96 max-w-full rounded-md" />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-80 rounded-lg" />
-          <Skeleton className="h-80 rounded-lg" />
+        {back}
+        <div aria-hidden="true" className="flex flex-col gap-3">
+          <Skeleton className="h-3 w-40" />
+          <div className="flex flex-wrap items-center gap-3">
+            <Skeleton className="h-7 w-64 max-w-full" />
+            <Skeleton className="h-5 w-20 rounded-full" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <div className="flex flex-col gap-4">
+            <SkeletonCard contentClassName="flex flex-col gap-4">
+              {Array.from({ length: 5 }, (_, index) => (
+                <div key={index} className="flex items-center justify-between gap-4 border-b border-border/60 py-2.5">
+                  <Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-28" />
+                </div>
+              ))}
+              <Skeleton className="h-4 w-24" /><Skeleton className="h-4 w-3/4" />
+            </SkeletonCard>
+            {d.canManage && <SkeletonCard><Skeleton className="h-10 w-full" /></SkeletonCard>}
+          </div>
+          <SkeletonCard contentClassName="flex flex-col gap-4">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-4 w-3/4" />
+            <div className="border-t border-border/60 pt-4"><Skeleton className="h-20 w-full" /></div>
+          </SkeletonCard>
         </div>
       </div>
     );
