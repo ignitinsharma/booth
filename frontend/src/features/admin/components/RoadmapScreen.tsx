@@ -19,7 +19,27 @@ export function RoadmapScreen() {
         <EmptyState icon={ShieldAlert} title="Admins only" message="Ask an admin about what's coming next." />
       ) : r.isLoading ? (
         <div aria-busy aria-label="Loading build phases" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-72 rounded-lg" />)}
+          <p role="status" className="sr-only">Loading build phases</p>
+          {[0, 1, 2].map((i) => (
+            <Card key={i} aria-hidden="true" className="border-t-4 border-t-border">
+              <CardHeader>
+                <div className="flex items-baseline justify-between gap-3">
+                  <Skeleton className="h-5 w-28" />
+                  <Skeleton className="h-3 w-10" />
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-col gap-2.5">
+                  {Array.from({ length: 5 }, (_, row) => (
+                    <div key={row} className="flex items-start gap-2.5">
+                      <Skeleton className="mt-1.5 size-1.5 shrink-0 rounded-full" />
+                      <Skeleton className={cn("h-4 max-w-full", row % 2 === 0 ? "w-44" : "w-32")} />
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       ) : (
         <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
