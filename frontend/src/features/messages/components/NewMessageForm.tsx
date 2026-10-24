@@ -1,12 +1,14 @@
 "use client";
 import { Loader2, SendHorizontal } from "lucide-react";
 import { BoothChipPicker } from "@/components/shared/BoothChipPicker";
+import { BoothSelectionSkeleton, RecipientSelectSkeleton } from "@/components/shared/SelectionSkeletons";
 import { ConfirmButton } from "@/components/shared/ConfirmButton";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AUDIENCES, type useNewMessage } from "../hooks/useNewMessage";
 
 type Props = { m: ReturnType<typeof useNewMessage> };
@@ -28,7 +30,7 @@ export function NewMessageForm({ m }: Props) {
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium text-text">Send to</span>
           <ChoiceGroup label="Send to" items={AUDIENCES} value={f.to} onChange={m.setTo} />
-          {m.isLoading && <p className="text-xs text-text-subtle">Loading available recipients…</p>}
+          {m.isLoading && f.to === "everyone" && <div role="status" aria-label="Loading available recipients" aria-busy="true"><Skeleton aria-hidden="true" className="h-3 w-36" /></div>}
           {m.loadError && <p role="alert" className="text-xs text-danger">Couldn&apos;t load recipients. <Button type="button" variant="link" size="xs" onClick={m.retry}>Try again</Button></p>}
           {m.noTargets && <p className="text-xs text-text-subtle">No booths or people to message yet.</p>}
         </div>
@@ -36,7 +38,7 @@ export function NewMessageForm({ m }: Props) {
         {f.to === "person" && (
           <div className="flex flex-col gap-2">
             <Label htmlFor="person">Person</Label>
-            <Select items={m.personItems} value={f.personId} onValueChange={(v) => m.setPerson(v as string | null)} disabled={m.isSending || m.isLoading || !!m.loadError}>
+            {m.isLoading ? <RecipientSelectSkeleton label="Loading available people" /> : <Select items={m.personItems} value={f.personId} onValueChange={(v) => m.setPerson(v as string | null)} disabled={m.isSending || !!m.loadError}>
               <SelectTrigger id="person" className="w-full">
                 <SelectValue placeholder="Choose a person" />
               </SelectTrigger>
@@ -47,14 +49,14 @@ export function NewMessageForm({ m }: Props) {
                   </SelectItem>
                 ))}
               </SelectContent>
-            </Select>
+            </Select>}
           </div>
         )}
 
         {f.to === "booth" && (
           <div className="flex flex-col gap-2">
             <Label htmlFor="booth">Booth</Label>
-            <Select items={m.boothItems} value={f.boothId} onValueChange={(v) => m.setBooth(v as string | null)} disabled={m.isSending || m.isLoading || !!m.loadError}>
+            {m.isLoading ? <RecipientSelectSkeleton label="Loading available booths" /> : <Select items={m.boothItems} value={f.boothId} onValueChange={(v) => m.setBooth(v as string | null)} disabled={m.isSending || !!m.loadError}>
               <SelectTrigger id="booth" className="w-full">
                 <SelectValue placeholder="Choose a booth" />
               </SelectTrigger>
@@ -65,10 +67,11 @@ export function NewMessageForm({ m }: Props) {
                   </SelectItem>
                 ))}
               </SelectContent>
-            </Select>
+            </Select>}
           </div>
         )}
 
+        {f.to === "several" && m.isLoading && <BoothSelectionSkeleton />}
         {f.to === "several" && !m.isLoading && !m.loadError && (
           <BoothChipPicker
             booths={m.chipBooths}

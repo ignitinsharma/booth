@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RecipientSelectSkeleton } from "@/components/shared/SelectionSkeletons";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,7 +27,7 @@ export function TaskForm({ t }: Props) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Label htmlFor="booth">Booth</Label>
-            <Select items={t.boothItems} value={f.boothId} onValueChange={(v) => t.setBooth(v as string | null)} disabled={t.isSaving || t.isLoading || !!t.loadError}>
+            {t.isLoading ? <RecipientSelectSkeleton label="Loading booths" /> : <Select items={t.boothItems} value={f.boothId} onValueChange={(v) => t.setBooth(v as string | null)} disabled={t.isSaving || !!t.loadError}>
               <SelectTrigger id="booth" className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -37,14 +38,13 @@ export function TaskForm({ t }: Props) {
                   </SelectItem>
                 ))}
               </SelectContent>
-            </Select>
-            {t.isLoading && <p className="text-xs text-text-subtle">Loading booths…</p>}
+            </Select>}
             {t.loadError && <p role="alert" className="text-xs text-danger">Couldn’t load booths. <Button type="button" variant="link" size="xs" onClick={t.retry}>Try again</Button></p>}
             {t.noBooths && <p className="text-xs text-text-subtle">No booths available. Ask an admin for access.</p>}
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="assignee">Assign to</Label>
-            <Select items={t.personItems} value={f.assigneeId} onValueChange={(v) => t.setAssignee(v as string | null)} disabled={t.isSaving || t.isLoading || !!t.loadError}>
+            {t.isLoading ? <RecipientSelectSkeleton label="Loading assignees" /> : <Select items={t.personItems} value={f.assigneeId} onValueChange={(v) => t.setAssignee(v as string | null)} disabled={t.isSaving || !!t.loadError}>
               <SelectTrigger id="assignee" className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -55,8 +55,7 @@ export function TaskForm({ t }: Props) {
                   </SelectItem>
                 ))}
               </SelectContent>
-            </Select>
-            {t.isLoading && <p className="text-xs text-text-subtle">Loading assignees…</p>}
+            </Select>}
             {t.nobodyAtBooth && <p className="text-xs text-text-subtlest">Nobody is assigned to this booth yet.</p>}
           </div>
         </div>
