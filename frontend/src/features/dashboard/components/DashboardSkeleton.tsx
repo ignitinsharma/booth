@@ -1,10 +1,31 @@
-import { Gadget } from "@/components/shared/Gadget";
+import { GADGET_CARD, GADGET_GRID, gadgetBodyClass } from "@/components/shared/Gadget";
+import { SkeletonCardFooter } from "@/components/skeleton/SkeletonCardFooter";
+import { SkeletonCardHeader } from "@/components/skeleton/SkeletonCardHeader";
 import { SkeletonCircle } from "@/components/skeleton/SkeletonCircle";
 import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
 import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
+import { cn } from "@/lib/utils";
 
 const ROW = "flex min-h-10 items-center gap-3 px-4 py-2";
+
+type WidgetProps = {
+  className?: string;
+  padding?: "md" | "none";
+  titleWidth: string;
+  footerWidth?: string;
+  children: React.ReactNode;
+};
+
+function DashboardWidget({ className, padding = "none", titleWidth, footerWidth, children }: WidgetProps) {
+  return (
+    <section className={cn(GADGET_CARD, className)} aria-hidden="true">
+      <SkeletonCardHeader width={titleWidth} />
+      <div className={gadgetBodyClass(padding)}>{children}</div>
+      {footerWidth && <SkeletonCardFooter width={footerWidth} />}
+    </section>
+  );
+}
 
 function LegendRow() {
   return (
@@ -40,8 +61,8 @@ function TaskRowSkeleton() {
 export function DashboardSkeleton() {
   return (
     <SkeletonRegion label="Loading dashboard">
-      <div className="grid grid-cols-12 items-start gap-4">
-        <Gadget title="Overview" padding="none" className="xl:col-span-12">
+      <div className={GADGET_GRID}>
+        <DashboardWidget titleWidth="w-28" className="xl:col-span-12">
           <div className="grid grid-cols-2 divide-border md:grid-cols-4 md:divide-x">
             {Array.from({ length: 4 }, (_, i) => (
               <div key={i} className="flex flex-col gap-2 px-4 py-3">
@@ -50,20 +71,20 @@ export function DashboardSkeleton() {
               </div>
             ))}
           </div>
-        </Gadget>
+        </DashboardWidget>
 
-        <Gadget title="Booth health" footer={{ href: "/booths", label: "See all booths" }} className="md:col-span-6 xl:col-span-4">
+        <DashboardWidget titleWidth="w-32" footerWidth="w-24" className="md:col-span-6 xl:col-span-4">
           <div className="flex flex-col gap-4">
             <div className="flex justify-center">
               <SkeletonCircle className="size-38" />
             </div>
             <div className="flex flex-col gap-2">
-              {Array.from({ length: 4 }, (_, i) => <LegendRow key={i} />)}
+              {Array.from({ length: 3 }, (_, i) => <LegendRow key={i} />)}
             </div>
           </div>
-        </Gadget>
+        </DashboardWidget>
 
-        <Gadget title="Needs your attention" padding="none" footer={{ href: "/booths?filter=Critical", label: "See critical booths" }} className="md:col-span-6 xl:col-span-8">
+        <DashboardWidget titleWidth="w-36" footerWidth="w-32" className="md:col-span-6 xl:col-span-8">
           <ul className="divide-y divide-border border-t border-border">
             {Array.from({ length: 3 }, (_, i) => (
               <li key={i} className={ROW}>
@@ -77,21 +98,21 @@ export function DashboardSkeleton() {
               </li>
             ))}
           </ul>
-        </Gadget>
+        </DashboardWidget>
 
-        <Gadget title="Open issues" padding="none" footer={{ href: "/issues", label: "See all issues" }} className="md:col-span-6 xl:col-span-4">
+        <DashboardWidget titleWidth="w-28" footerWidth="w-28" className="md:col-span-6 xl:col-span-4">
           <ul className="divide-y divide-border border-t border-border">
             {Array.from({ length: 3 }, (_, i) => <li key={i}><IssueRow /></li>)}
           </ul>
-        </Gadget>
+        </DashboardWidget>
 
-        <Gadget title="Overdue tasks" padding="none" footer={{ href: "/tasks?status=overdue", label: "See all overdue tasks" }} className="md:col-span-6 xl:col-span-4">
+        <DashboardWidget titleWidth="w-32" footerWidth="w-32" className="md:col-span-6 xl:col-span-4">
           <ul className="divide-y divide-border border-t border-border">
             {Array.from({ length: 3 }, (_, i) => <li key={i}><TaskRowSkeleton /></li>)}
           </ul>
-        </Gadget>
+        </DashboardWidget>
 
-        <Gadget title="Activity stream" className="md:col-span-6 xl:col-span-4">
+        <DashboardWidget titleWidth="w-36" className="md:col-span-6 xl:col-span-4">
           <div className="flex flex-col gap-4">
             {Array.from({ length: 4 }, (_, i) => (
               <div key={i} className="flex items-start gap-3">
@@ -103,7 +124,7 @@ export function DashboardSkeleton() {
               </div>
             ))}
           </div>
-        </Gadget>
+        </DashboardWidget>
       </div>
     </SkeletonRegion>
   );

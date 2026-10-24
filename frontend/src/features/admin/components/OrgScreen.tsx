@@ -6,38 +6,72 @@ import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
 import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
 import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { SkeletonStatGrid } from "@/components/skeleton/SkeletonStatGrid";
 import { useOrg } from "../hooks/useOrg";
 import { OrgStaffingCard } from "./OrgStaffingCard";
 import { OrgStructureCard } from "./OrgStructureCard";
 
+const ORG_CARD_GRID = "grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2";
+
 function OrgSkeleton() {
   return (
     <SkeletonRegion label="Loading organisation" className="flex flex-col gap-6">
       <SkeletonStatGrid />
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <SkeletonCard className="min-h-80 gap-4 px-5 py-5">
-          <SkeletonLine className="h-5 w-32" />
-          <div className="grid gap-4 sm:grid-cols-2">
-            {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="flex flex-col gap-2">
-                <SkeletonLine className="h-3 w-20" />
-                <SkeletonLine className="h-10 w-full rounded-lg" />
+      <div className={ORG_CARD_GRID}>
+        <SkeletonCard className="h-full gap-4 px-5 py-5">
+          <SkeletonLine className="h-5 w-24" />
+          <div className="flex flex-1 flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <SkeletonLine className="h-3 w-28" />
+              <SkeletonLine className="h-4 w-40" />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <SkeletonLine className="h-3 w-24" />
+              <div className="divide-y divide-border/60">
+                {[0, 1].map((i) => (
+                  <div key={i} className="flex items-center justify-between gap-4 py-2.5">
+                    <SkeletonLine className="h-3.5 w-32 max-w-full" />
+                    <SkeletonPill className="h-5 w-14 rounded-full" />
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <SkeletonLine className="h-3 w-32" />
+              <SkeletonLine className="h-10 w-full rounded-lg" />
+            </div>
+
+            <div className="mt-auto flex flex-col gap-2 border-t border-border pt-4">
+              <SkeletonLine className="h-3 w-full" />
+              <SkeletonLine className="h-3 w-2/3" />
+            </div>
           </div>
-          <SkeletonLine className="h-3 w-2/3" />
         </SkeletonCard>
-        <SkeletonCard className="min-h-48 gap-4 px-5 py-5">
-          <SkeletonLine className="h-5 w-32" />
-          <div className="flex flex-col gap-4">
-            {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="flex items-center justify-between gap-3">
-                <SkeletonLine className="h-3 w-24" />
-                <SkeletonLine className="h-3 w-10" />
+
+        <SkeletonCard className="h-full gap-4 px-5 py-5">
+          <SkeletonLine className="h-5 w-24" />
+          <div className="flex flex-1 flex-col gap-6">
+            <div className="grid grid-cols-2 gap-4">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="flex flex-col gap-2">
+                  <SkeletonLine className="h-3 w-24" />
+                  <SkeletonLine className="h-6 w-10" />
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-auto border-t border-border pt-4">
+              <SkeletonLine className="h-4 w-24" />
+              <div className="mt-3 flex flex-col gap-3">
+                <SkeletonLine className="h-3 w-full" />
+                <SkeletonLine className="h-3 w-2/3" />
+                <SkeletonPill className="h-10 w-48" />
               </div>
-            ))}
+            </div>
           </div>
         </SkeletonCard>
       </div>
@@ -68,7 +102,7 @@ export function OrgScreen() {
               icon={ChartNoAxesCombined} iconStyle="primary" hint={o.totals.coverage_percent === null ? "Add booths to begin tracking coverage" : undefined} />
           </div>
 
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <div className={ORG_CARD_GRID}>
             <OrgStructureCard mode={o.isTenant ? "tenant" : "legacy"} o={o} />
             <OrgStaffingCard totals={o.totals} />
           </div>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { useDashboard } from "../hooks/useDashboard";
 import { DashboardSkeleton } from "./DashboardSkeleton";
+import { GADGET_GRID } from "@/components/shared/Gadget";
 import { ActivityGadget, AttentionGadget, HealthGadget, IssuesGadget, OverdueTasksGadget, OverviewGadget } from "./Gadgets";
 
 /** Jira-style dashboard: gadgets on a 12-column grid (DESIGN.md §3, §7). */
@@ -51,7 +52,7 @@ export function DashboardScreen() {
         }
       />
 
-      <div className="grid grid-cols-12 items-start gap-4">
+      <div className={GADGET_GRID}>
         <OverviewGadget items={d.overview} />
         <HealthGadget {...d.health} />
         <AttentionGadget rows={d.attention} />

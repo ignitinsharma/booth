@@ -12,11 +12,11 @@ export function OrgStaffingCard({ totals }: Props) {
   const hasGaps = totals.uncovered_booths > 0 || totals.unassigned_field_people > 0;
 
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader>
         <CardTitle>Staffing</CardTitle>
       </CardHeader>
-      <CardContent className="flex flex-col gap-6">
+      <CardContent className="flex flex-1 flex-col gap-6">
         <dl className="grid grid-cols-2 gap-4">
           <div>
             <dt className="text-xs text-text-subtle">Active field people</dt>
@@ -36,7 +36,7 @@ export function OrgStaffingCard({ totals }: Props) {
           </div>
         </dl>
 
-        <div className="border-t border-border pt-4">
+        <div className="mt-auto border-t border-border pt-4">
           <h3 className="font-semibold text-text">Next actions</h3>
           {!hasBooths ? (
             <p className="mt-2 text-sm text-text-subtle">
