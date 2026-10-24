@@ -6,12 +6,12 @@ import { TaskHistory } from "@/features/tasks/components/TaskHistory";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { useFieldTask } from "../hooks/useFieldTask";
 import { Lozenge } from "@/components/ui/lozenge";
 import { ReportIssueButton } from "./ReportIssueButton";
+import { FieldTaskDetailSkeleton } from "./FieldLoadingSkeletons";
 
 const BIG = "h-12 w-full rounded-md text-base";
 
@@ -20,14 +20,7 @@ export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTas
   if (f.notFound) return <div className="flex flex-col gap-4">{back}<EmptyState icon={SearchX} title="Task not found" message="It may have been reassigned to someone else." /></div>;
   if (f.error) return <div className="flex flex-col gap-4">{back}<EmptyState icon={CloudOff} title="Couldn't load this task" message={f.error} action={<Button variant="outline" onClick={f.retry}>Try again</Button>} /></div>;
   if (f.isLoading || !f.task) {
-    return (
-      <div aria-busy aria-label="Loading task" className="flex flex-col gap-4">
-        {back}
-        <Skeleton className="h-48 rounded-lg" />
-        <Skeleton className="h-12 rounded-md" />
-        <Skeleton className="h-40 rounded-lg" />
-      </div>
-    );
+    return <FieldTaskDetailSkeleton back={back} />;
   }
   const t = f.task;
 

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { UPDATE_OPTIONS, useImport } from "../hooks/useImport";
 import type { ImportKind } from "../types";
 import { ImportResultCard } from "./ImportResultCard";
@@ -38,19 +39,26 @@ export function ImportCard({ kind, title, constituencyLabel, sample, note, const
           <fieldset disabled={i.isRunning} className="flex min-w-0 flex-col gap-5">
             <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-const`}>{constituencyLabel}</Label>
-              <Select items={i.constituencyItems} value={i.constituency} onValueChange={(v) => i.setConstituency(v as string | null)} disabled={optionsLoading || !!optionsError || constituencies.length === 0}>
-                <SelectTrigger id={`${id}-const`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {i.constituencyItems.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {optionsLoading && <p className="text-xs text-text-subtle">Loading constituencies…</p>}
+              {optionsLoading ? (
+                <div aria-busy="true" aria-label="Loading constituency options" className="flex h-10 items-center justify-between rounded-lg border border-border bg-surface px-3">
+                  <span role="status" className="sr-only">Loading constituency options</span>
+                  <Skeleton aria-hidden="true" className="h-4 w-32" />
+                  <Skeleton aria-hidden="true" className="size-4" />
+                </div>
+              ) : (
+                <Select items={i.constituencyItems} value={i.constituency} onValueChange={(v) => i.setConstituency(v as string | null)} disabled={!!optionsError || constituencies.length === 0}>
+                  <SelectTrigger id={`${id}-const`} className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {i.constituencyItems.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>
+                        {o.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               {optionsError && <p role="alert" className="text-xs text-danger">Couldn&apos;t load constituencies. <Button type="button" variant="link" size="xs" onClick={onRetryOptions}>Try again</Button></p>}
               {!optionsLoading && !optionsError && constituencies.length === 0 && <p className="text-xs text-text-subtle">Add a constituency first. <Button type="button" variant="link" size="xs" nativeButton={false} render={<Link href="/admin" />}>Go to Organisation</Button></p>}
             </div>

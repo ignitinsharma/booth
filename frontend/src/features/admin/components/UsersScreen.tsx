@@ -3,6 +3,7 @@ import { CloudOff, ShieldAlert, ShieldCheck, UserCog, UserPlus, UserRound, Users
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { StatTileSkeleton } from "@/components/shared/LoadingSkeletons";
 import { StatTile } from "@/components/shared/StatTile";
 import { TempPasswordDialog } from "@/components/shared/TempPasswordDialog";
 import { Button } from "@/components/ui/button";
@@ -46,9 +47,10 @@ export function UsersScreen() {
         <EmptyState icon={CloudOff} title="Couldn't load accounts" message={u.error} action={<Button variant="outline" onClick={u.retry}>Try again</Button>} />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {u.isLoading && <p role="status" className="sr-only">Loading accounts</p>}
+          <div aria-busy={u.isLoading} aria-label={u.isLoading ? "Loading account totals" : undefined} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {u.isLoading
-              ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)
+              ? [0, 1, 2].map((i) => <StatTileSkeleton key={i} />)
               : u.roleTiles.map((t) => <StatTile key={t.role} label={t.label} value={t.value} icon={ROLE_ICON[t.role]} href={t.href} />)}
           </div>
 
@@ -60,8 +62,30 @@ export function UsersScreen() {
           {u.actionError && !u.editing && <p role="alert" className="text-sm text-danger">{u.actionError}</p>}
 
           {u.isLoading ? (
-            <Card aria-busy aria-label="Loading accounts" className="gap-2 px-5">
-              {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-12 rounded-md" />)}
+            <Card size="sm" aria-busy aria-label="Loading accounts">
+              <CardContent aria-hidden="true" className="px-2">
+                <div className={`hidden px-3 pb-2 ${ACCOUNT_COLUMNS}`}>
+                  {["w-12", "w-10", "w-12", "w-16"].map((width, i) => <Skeleton key={i} className={`h-3 ${width}`} />)}
+                </div>
+                <div className="flex flex-col">
+                  {Array.from({ length: 8 }, (_, i) => (
+                    <div key={i} className={`flex items-start gap-3 px-3 py-3 ${ACCOUNT_COLUMNS}`}>
+                      <div className="flex min-w-0 flex-1 flex-col gap-2 md:contents">
+                        <div className="flex flex-col gap-1.5">
+                          <Skeleton className="h-4 w-32 max-w-full" />
+                          <Skeleton className="h-3 w-24 max-w-full" />
+                        </div>
+                        <div className="flex flex-wrap gap-3 md:contents">
+                          <Skeleton className="h-4 w-16" />
+                          <Skeleton className="h-4 w-28 max-w-full" />
+                          <Skeleton className="h-4 w-20" />
+                        </div>
+                      </div>
+                      <Skeleton className="size-8 shrink-0" />
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
             </Card>
           ) : u.accounts.length === 0 ? (
             <EmptyState
