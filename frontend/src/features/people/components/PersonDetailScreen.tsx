@@ -8,6 +8,7 @@ import { ConfirmButton } from "@/components/shared/ConfirmButton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ListCard } from "@/components/shared/ListCard";
 import { StatTile } from "@/components/shared/StatTile";
+import { SkeletonCard, StatTileSkeleton } from "@/components/shared/LoadingSkeletons";
 import { Button } from "@/components/ui/button";
 import { NewMessageButton } from "@/features/messages/components/NewMessageButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,15 +46,49 @@ export function PersonDetailScreen() {
   }
   if (d.isLoading || !p) {
     return (
-      <div aria-busy aria-label="Loading person" className="flex flex-col gap-6">
-        <Skeleton className="h-4 w-20 rounded-md" />
-        <Skeleton className="h-16 w-80 rounded-md" />
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
+      <div aria-busy="true" aria-label="Loading person" className="flex flex-col gap-6">
+        {back}
+        <div aria-hidden="true" className="flex flex-col gap-3">
+          <Skeleton className="h-3 w-24" />
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-8 w-48 max-w-full" />
+            <Skeleton className="h-5 w-14 rounded-full" />
+          </div>
         </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-72 rounded-lg" />
-          <Skeleton className="h-72 rounded-lg" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <StatTileSkeleton key={i} />)}
+        </div>
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <div className="flex flex-col gap-4">
+            <SkeletonCard contentClassName="flex flex-col gap-4">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-center gap-3">
+                  <Skeleton className="size-8 shrink-0 rounded-full" />
+                  <div className="flex flex-col gap-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </div>
+              ))}
+            </SkeletonCard>
+            <SkeletonCard contentClassName="flex flex-col gap-4">
+              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-4 w-3/4" />)}
+            </SkeletonCard>
+          </div>
+          <div className="flex flex-col gap-4">
+            <SkeletonCard contentClassName="flex flex-col gap-4">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <Skeleton className="size-6 shrink-0 rounded-full" />
+                  <div className="flex flex-col gap-2">
+                    <Skeleton className="h-4 w-40 max-w-full" />
+                    <Skeleton className="h-3 w-24" />
+                  </div>
+                </div>
+              ))}
+            </SkeletonCard>
+            {d.canManage && <SkeletonCard contentClassName="flex gap-3"><Skeleton className="h-9 w-32" /><Skeleton className="h-9 w-28" /></SkeletonCard>}
+          </div>
         </div>
       </div>
     );

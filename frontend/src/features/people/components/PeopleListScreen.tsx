@@ -41,8 +41,31 @@ export function PeopleListScreen() {
           action={<Button variant="outline" onClick={list.retry}>Try again</Button>}
         />
       ) : list.isLoading ? (
-        <Card aria-busy aria-label="Loading people" className="gap-2 px-5">
-          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}
+        <Card size="sm" aria-busy="true" aria-label="Loading people">
+          <CardContent className="px-2" aria-hidden="true">
+            <div className={`hidden px-3 pb-2 ${PEOPLE_COLUMNS}`}>
+              {["w-20", "w-14", "w-14", "w-16", "w-16"].map((width, i) => (
+                <Skeleton key={i} className={`h-3 ${width}`} />
+              ))}
+            </div>
+            <div className="flex flex-col">
+              {Array.from({ length: 6 }, (_, i) => (
+                <div key={i} className={`flex flex-col gap-2 px-3 py-3 ${PEOPLE_COLUMNS}`}>
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="size-6 shrink-0 rounded-full" />
+                    <Skeleton className="h-4 w-28 max-w-full" />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 pl-9 md:contents">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-5 w-10" />
+                    <Skeleton className="h-4 w-16" />
+                    <Skeleton className="h-4 w-16" />
+                  </div>
+                  <Skeleton className="hidden size-4 md:block" />
+                </div>
+              ))}
+            </div>
+          </CardContent>
         </Card>
       ) : list.people.length === 0 ? (
         <EmptyState
