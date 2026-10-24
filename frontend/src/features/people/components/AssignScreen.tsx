@@ -32,7 +32,35 @@ export function AssignScreen() {
       <PageHeader eyebrow="Pick a person, then tick every booth they cover" title={f.heading} />
 
       {f.isLoading ? (
-        <Skeleton aria-busy aria-label="Loading" className="h-96 max-w-3xl rounded-lg" />
+        <Card aria-busy="true" aria-label="Loading assignment options" className="max-w-3xl px-6">
+          <div aria-hidden="true" className="flex flex-col gap-6">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-16" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-4 w-32" />
+              <div className="flex flex-wrap gap-2">
+                {["w-20", "w-24", "w-16", "w-24", "w-20", "w-16"].map((width, i) => (
+                  <Skeleton key={i} className={`h-8 ${width}`} />
+                ))}
+              </div>
+              <Skeleton className="h-3 w-44 max-w-full" />
+            </div>
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-4 w-32" />
+              <div className="flex flex-wrap gap-3">
+                <Skeleton className="h-10 w-36" />
+                <Skeleton className="h-10 w-36" />
+              </div>
+            </div>
+            <Skeleton className="h-3 w-2/3" />
+            <div className="flex justify-end gap-3">
+              <Skeleton className="h-10 w-20" />
+              <Skeleton className="h-10 w-36" />
+            </div>
+          </div>
+        </Card>
       ) : (
         <Card className="max-w-3xl px-6">
           <form onSubmit={f.submit} className="flex flex-col gap-6" noValidate>
