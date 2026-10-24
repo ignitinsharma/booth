@@ -1,6 +1,7 @@
 "use client";
 import { KeyRound, MapPinOff } from "lucide-react";
 import { EmptyCard } from "@/components/shared/EmptyCard";
+import { IdentitySkeleton } from "@/components/shared/FormSkeletons";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ChangePasswordButton } from "./ChangePasswordButton";
@@ -17,10 +18,23 @@ export function AccountScreen() {
   if (isLoading || !me) {
     return (
       <div aria-busy aria-label="Loading your account" className="flex flex-col gap-6">
-        <Skeleton className="h-9 w-48" />
+        <PageHeader eyebrow="Account" title="My account" />
         <div className="grid gap-4 md:grid-cols-2">
-          <Skeleton className="h-48 rounded-lg" />
-          <Skeleton className="h-48 rounded-lg" />
+          <Card>
+            <CardHeader><CardTitle>Details</CardTitle></CardHeader>
+            <CardContent className="flex items-start gap-4" aria-hidden="true">
+              <IdentitySkeleton />
+              <div className="flex flex-1 flex-col gap-3">
+                {Array.from({ length: 4 }, (_, i) => <div key={i} className="flex gap-4"><Skeleton className="h-4 w-16" /><Skeleton className="h-4 w-28" /></div>)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Assigned booths</CardTitle></CardHeader>
+            <CardContent aria-hidden="true" className="flex flex-wrap gap-2">
+              <Skeleton className="h-6 w-20 rounded-full" /><Skeleton className="h-6 w-20 rounded-full" /><Skeleton className="h-6 w-20 rounded-full" />
+            </CardContent>
+          </Card>
         </div>
       </div>
     );

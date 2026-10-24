@@ -5,40 +5,48 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FormFieldSkeleton, FormSectionSkeleton } from "@/components/shared/FormSkeletons";
+import { SkeletonCard } from "@/components/shared/LoadingSkeletons";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DailyUpdateSkeleton, ReportIssueSkeleton } from "@/features/field/components/FieldFormSkeletons";
 import { authApi, meKey } from "@/features/auth/api";
 import { modalRegistry, preloadModal } from "@/lib/modal-registry";
 import { useModalStore, type ActiveModal } from "@/lib/modal-store";
 
+function ModalFormSkeleton({ label, fields = 2 }: { label: string; fields?: number }) {
+  return <div role="status" aria-label={label} aria-busy="true" className="flex flex-col gap-4"><FormSectionSkeleton>{Array.from({ length: fields }, (_, i) => <FormFieldSkeleton key={i} shape={i === fields - 1 ? "textarea" : "input"} />)}</FormSectionSkeleton><Skeleton aria-hidden="true" className="h-10 w-28 rounded-lg" /></div>;
+}
+
 function TaskLoading() {
-  return <><DialogHeader><DialogTitle>Create task</DialogTitle><DialogDescription>Preparing form…</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
+  return <><DialogHeader><DialogTitle>Create task</DialogTitle><DialogDescription>Preparing form…</DialogDescription></DialogHeader><ModalFormSkeleton label="Loading task form" fields={3} /></>;
 }
 
 function AnnouncementLoading() {
-  return <><DialogHeader><DialogTitle>New announcement</DialogTitle><DialogDescription>Goes to booth phones and can ask people to acknowledge it</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
+  return <><DialogHeader><DialogTitle>New announcement</DialogTitle><DialogDescription>Goes to booth phones and can ask people to acknowledge it</DialogDescription></DialogHeader><ModalFormSkeleton label="Loading announcement form" /></>;
 }
 
 function MessageLoading() {
-  return <><DialogHeader><DialogTitle>New message</DialogTitle><DialogDescription>One person, one booth team, or many booths at once</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
+  return <><DialogHeader><DialogTitle>New message</DialogTitle><DialogDescription>One person, one booth team, or many booths at once</DialogDescription></DialogHeader><ModalFormSkeleton label="Loading message form" /></>;
 }
 
 function ImportLoading() {
-  return <><DialogHeader><DialogTitle>Import booths &amp; people</DialogTitle><DialogDescription>Hundreds of booths should never be typed by hand.</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading import tools…</p></>;
+  return <><DialogHeader><DialogTitle>Import booths &amp; people</DialogTitle><DialogDescription>Hundreds of booths should never be typed by hand.</DialogDescription></DialogHeader><ModalFormSkeleton label="Loading import tools" /></>;
 }
 
 function PasswordLoading() {
-  return <><DialogHeader><DialogTitle>Change password</DialogTitle><DialogDescription>You stay signed in on this device.</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
+  return <><DialogHeader><DialogTitle>Change password</DialogTitle><DialogDescription>You stay signed in on this device.</DialogDescription></DialogHeader><ModalFormSkeleton label="Loading password form" /></>;
 }
 
 function ReportLoading() {
-  return <><DialogHeader><DialogTitle>Report something</DialogTitle><DialogDescription>Your leader sees this immediately</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
+  return <><DialogHeader><DialogTitle>Report something</DialogTitle><DialogDescription>Your leader sees this immediately</DialogDescription></DialogHeader><ReportIssueSkeleton /></>;
 }
 
 function DailyLoading() {
-  return <><DialogHeader><DialogTitle>Daily update</DialogTitle><DialogDescription>Tell your leader what you did today</DialogDescription></DialogHeader><p className="text-sm text-text-subtle">Loading form…</p></>;
+  return <><DialogHeader><DialogTitle>Daily update</DialogTitle><DialogDescription>Tell your leader what you did today</DialogDescription></DialogHeader><DailyUpdateSkeleton /></>;
 }
 
 function DetailLoading() {
-  return <><DialogTitle className="sr-only">Task detail</DialogTitle><DialogDescription className="sr-only">Details and actions for this task</DialogDescription><p className="text-sm text-text-subtle">Loading task…</p></>;
+  return <><DialogTitle className="sr-only">Task detail</DialogTitle><DialogDescription className="sr-only">Details and actions for this task</DialogDescription><div role="status" aria-label="Loading task detail" aria-busy="true"><SkeletonCard contentClassName="flex flex-col gap-3"><Skeleton className="h-4 w-48" /><Skeleton className="h-4 w-36" /><Skeleton className="h-16 w-full" /></SkeletonCard></div></>;
 }
 
 const CreateTask = dynamic(modalRegistry.createTask, { ssr: false, loading: TaskLoading });

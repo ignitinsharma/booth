@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { fadeUp } from "@/lib/motion";
 import { URGENCY, useReportIssue } from "../hooks/useReportIssue";
+import { ReportIssueSkeleton } from "./FieldFormSkeletons";
 
 const BIG = "h-12 w-full rounded-md text-base";
 
@@ -52,12 +52,7 @@ export function ReportIssueForm({ r, onClose }: Props) {
     return <EmptyState icon={CloudOff} title="Couldn't load the form" message={r.error} action={<Button variant="outline" onClick={r.retry}>Try again</Button>} />;
   }
   if (r.isLoading) {
-    return (
-      <div aria-busy aria-label="Loading form" className="flex flex-col gap-3">
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
-        <Skeleton className="h-48 rounded-lg" />
-      </div>
-    );
+    return <ReportIssueSkeleton />;
   }
   if (r.noBooth) {
     return <EmptyState icon={MapPinOff} title="No booth assigned yet" message="Your leader will add you to a booth. Then you can report from here." />;

@@ -9,7 +9,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { IdentitySkeleton } from "@/components/shared/FormSkeletons";
 
 type User = { name: string; initials: string; roleLabel: string; campaign: string };
 
@@ -38,7 +38,7 @@ export function FieldTopbar({ user, unreadMessages, onMessages, onLogout, onTogg
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1">
         <IconButton icon={Mail} label="Messages" dot={unreadMessages} aria-haspopup="dialog" onClick={(e) => onMessages(e.currentTarget)} />
         {!user ? (
-          <Skeleton className="size-8 rounded-full" />
+          <IdentitySkeleton />
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger

@@ -6,11 +6,11 @@ import { Card } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { PROBLEM_OPTIONS, useDailyUpdate } from "../hooks/useDailyUpdate";
 import { BoothSwitch } from "./BoothSwitch";
+import { DailyUpdateSkeleton } from "./FieldFormSkeletons";
 
 type Props = { d: ReturnType<typeof useDailyUpdate>; onCancel: () => void };
 
@@ -22,11 +22,7 @@ export function DailyUpdateForm({ d, onCancel }: Props) {
     );
   }
   if (d.isLoading) {
-    return (
-      <div aria-busy aria-label="Loading daily update" className="flex flex-col gap-3">
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-lg" />)}
-      </div>
-    );
+    return <DailyUpdateSkeleton />;
   }
   if (d.noBooth) {
     return <EmptyState icon={MapPinOff} title="No booth assigned yet" message="Your leader will add you to a booth. Then you can send daily updates." />;

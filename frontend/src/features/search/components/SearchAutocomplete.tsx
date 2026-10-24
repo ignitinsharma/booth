@@ -108,7 +108,15 @@ export function SearchAutocomplete({ className, autoFocus, onNavigate }: Props) 
               </div>
             ) : loading ? (
               <div aria-busy="true" role="status" aria-label="Searching" className="flex flex-col gap-2 p-3">
-                {[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 rounded-md" />)}
+                {Array.from({ length: 3 }, (_, i) => (
+                  <div key={i} aria-hidden="true" className="flex min-h-12 items-center gap-3 px-2 py-1">
+                    <Skeleton className="size-8 shrink-0 rounded-md" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                      <Skeleton className="h-4 w-36 max-w-full" />
+                      <Skeleton className="h-3 w-24 max-w-full" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : error ? (
               <div role="alert" className="flex flex-col items-start gap-1 p-4 text-sm">
