@@ -1,5 +1,4 @@
 import { Gadget } from "@/components/shared/Gadget";
-import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonCircle } from "@/components/skeleton/SkeletonCircle";
 import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
 import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
@@ -56,7 +55,7 @@ export function DashboardSkeleton() {
         <Gadget title="Booth health" footer={{ href: "/booths", label: "See all booths" }} className="md:col-span-6 xl:col-span-4">
           <div className="flex flex-col gap-4">
             <div className="flex justify-center">
-              <Skeleton className="size-38 rounded-full" />
+              <SkeletonCircle className="size-38" />
             </div>
             <div className="flex flex-col gap-2">
               {Array.from({ length: 4 }, (_, i) => <LegendRow key={i} />)}
