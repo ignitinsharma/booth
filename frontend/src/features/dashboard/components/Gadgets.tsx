@@ -6,10 +6,10 @@ import { ActivityList, type ActivityItem } from "@/components/shared/ActivityLis
 import { Gadget } from "@/components/shared/Gadget";
 import { StatLegend, type LegendItem } from "@/components/shared/StatLegend";
 import { Lozenge, type LozengeTone } from "@/components/ui/lozenge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { TaskDetailLink } from "@/features/tasks/components/TaskDetailLink";
+import { DashboardRowSkeleton } from "./DashboardSkeleton";
 
 const ROW = "group flex min-h-10 items-center gap-3 px-4 py-2 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
@@ -107,8 +107,8 @@ export function OverdueTasksGadget({ rows, count, loading }: { rows: OverdueRow[
   return (
     <Gadget title="Overdue tasks" meta={loading ? undefined : count} padding="none" footer={{ href: "/tasks?status=overdue", label: "See all overdue tasks" }} className="md:col-span-6 xl:col-span-4">
       {loading ? (
-        <div aria-busy aria-label="Loading overdue tasks" className="flex flex-col gap-2 px-4 pb-2">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}
+        <div role="status" aria-busy="true" aria-label="Loading overdue tasks">
+          <DashboardRowSkeleton kind="task" />
         </div>
       ) : rows.length === 0 ? (
         <EmptyCard icon={CheckCheck} className="mx-4 mb-2">Nothing overdue. Nice work.</EmptyCard>
