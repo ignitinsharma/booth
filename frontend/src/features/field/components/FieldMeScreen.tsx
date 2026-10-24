@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button";
 import { ChangePasswordButton } from "@/features/auth/components/ChangePasswordButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Lozenge } from "@/components/ui/lozenge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useFieldMe } from "../hooks/useFieldMe";
+import { FieldMeSkeleton } from "./FieldLoadingSkeletons";
 
 export function FieldMeScreen() {
   const m = useFieldMe();
@@ -20,11 +20,7 @@ export function FieldMeScreen() {
       {m.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load your activity" message={m.error} action={<Button variant="outline" onClick={m.retry}>Try again</Button>} />
       ) : m.isLoading || !m.profile ? (
-        <div aria-busy aria-label="Loading your activity" className="flex flex-col gap-3">
-          <Skeleton className="h-20 rounded-lg" />
-          <Skeleton className="h-20 rounded-lg" />
-          <Skeleton className="h-40 rounded-lg" />
-        </div>
+        <FieldMeSkeleton />
       ) : (
         <>
           <Card className="flex-row items-center gap-3 px-4">

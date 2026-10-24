@@ -6,10 +6,10 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useFieldBooths } from "../hooks/useFieldBooths";
 import { Lozenge } from "@/components/ui/lozenge";
+import { FieldBoothsSkeleton } from "./FieldLoadingSkeletons";
 
 export function FieldBoothsScreen() {
   const b = useFieldBooths();
@@ -27,9 +27,7 @@ export function FieldBoothsScreen() {
       {b.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load your booths" message={b.error} action={<Button variant="outline" onClick={b.retry}>Try again</Button>} />
       ) : b.isLoading ? (
-        <div aria-busy aria-label="Loading booths" className="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-lg" />)}
-        </div>
+        <FieldBoothsSkeleton />
       ) : b.noBooth ? (
         <EmptyState icon={MapPinOff} title="No booth assigned yet" message="Your leader will add you to a booth. It will appear here automatically." />
       ) : (

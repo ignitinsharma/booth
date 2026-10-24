@@ -5,7 +5,6 @@ import { EmptyCard } from "@/components/shared/EmptyCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useSessionFlag } from "@/hooks/useStoredFlag";
 import { TASK_BUCKET } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -13,6 +12,7 @@ import { useFieldTasks } from "../hooks/useFieldTasks";
 import { useSectionSpy } from "../hooks/useSectionSpy";
 import type { FieldBoardBooth } from "../types";
 import { TaskCard } from "./TaskCard";
+import { FieldTasksSkeleton } from "./FieldLoadingSkeletons";
 
 const PILLS = ["overdue", "today", "completed"] as const;
 const MORE = 10; // longer sections show this many tasks first
@@ -29,14 +29,7 @@ export function FieldTasksScreen() {
     );
   }
   if (t.isLoading) {
-    return (
-      <div aria-busy aria-label="Loading tasks" className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-text">My tasks</h1>
-        <Skeleton className="h-7 w-64 rounded-md" />
-        <Skeleton className="h-20 rounded-lg" />
-        <Skeleton className="h-40 rounded-lg" />
-      </div>
-    );
+    return <FieldTasksSkeleton />;
   }
   if (!t.hasBooths) {
     return (

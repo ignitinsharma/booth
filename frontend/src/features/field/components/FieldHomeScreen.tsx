@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Lozenge } from "@/components/ui/lozenge";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useFieldHome } from "../hooks/useFieldHome";
@@ -18,25 +17,9 @@ import { ReportIssueButton } from "./ReportIssueButton";
 import { DailyUpdateButton } from "./DailyUpdateButton";
 import { TaskCard } from "./TaskCard";
 import { WeekChart } from "./WeekChart";
+import { FieldHomeSkeleton } from "./FieldLoadingSkeletons";
 
 const LINK = "rounded-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus";
-
-function HomeSkeleton() {
-  return (
-    <div aria-busy aria-label="Loading home" className="flex flex-col gap-4">
-      <Skeleton className="h-7 w-40 rounded-md" />
-      <Skeleton className="h-4 w-56 rounded-md" />
-      <Skeleton className="h-16 rounded-lg" />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Skeleton className="h-20 rounded-lg" />
-        <Skeleton className="h-20 rounded-lg" />
-        <Skeleton className="h-20 rounded-lg" />
-      </div>
-      <Skeleton className="h-36 rounded-lg" />
-      <Skeleton className="h-24 rounded-lg" />
-    </div>
-  );
-}
 
 export function FieldHomeScreen() {
   const h = useFieldHome();
@@ -45,7 +28,7 @@ export function FieldHomeScreen() {
   if (h.error) {
     return <EmptyState icon={CloudOff} title="Couldn't load your work" message={h.error} action={<Button variant="outline" onClick={h.retry}>Try again</Button>} />;
   }
-  if (h.isLoading) return <HomeSkeleton />;
+  if (h.isLoading) return <FieldHomeSkeleton />;
 
   return (
     <div className="flex flex-col gap-4">
