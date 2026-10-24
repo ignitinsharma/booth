@@ -10,6 +10,7 @@ export type Booth = {
   electors: number;
   constituency: string;
   people: string[];
+  covered: boolean;
   score: number;
   status: Health;
   pending_tasks: number;

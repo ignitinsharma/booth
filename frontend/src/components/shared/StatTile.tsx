@@ -5,17 +5,19 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   label: string;
-  value: number;
+  value: number | string;
   icon: LucideIcon;
   href?: string;
   /** A quiet line under the label, e.g. how to start a streak that's still zero. */
   hint?: string;
   /** "danger" tints the number (used when open issues need attention). */
   tone?: "default" | "danger";
+  /** Use the lighter icon treatment on overview pages. */
+  iconStyle?: "subtle" | "primary";
 };
 
 /** A single number with its label. Lifts on hover when it links somewhere. */
-export function StatTile({ label, value, icon: Icon, href, hint, tone = "default" }: Props) {
+export function StatTile({ label, value, icon: Icon, href, hint, tone = "default", iconStyle = "subtle" }: Props) {
   const body = (
     <Card
       size="sm"
@@ -24,7 +26,12 @@ export function StatTile({ label, value, icon: Icon, href, hint, tone = "default
         href && " hover:bg-surface-hover"
       )}
     >
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-neutral-subtle text-text-subtle">
+      <span className={cn(
+        "flex shrink-0 items-center justify-center",
+        iconStyle === "primary"
+          ? "size-8 text-primary"
+          : "size-11 rounded-md bg-neutral-subtle text-text-subtle"
+      )}>
         <Icon size={20} strokeWidth={1.75} />
       </span>
       <div className="min-w-0">

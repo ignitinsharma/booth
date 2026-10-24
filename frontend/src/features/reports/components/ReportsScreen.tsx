@@ -28,12 +28,37 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   );
 }
 
-function TableSkeleton({ label }: { label: string }) {
+function TableSkeleton({ columns }: { columns: string }) {
   return (
-    <Card aria-busy aria-label={label} className="gap-2 px-5">
-      {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}
+    <Card size="sm" aria-hidden="true">
+      <CardContent className="flex flex-col gap-2 px-2">
+        <div className="hidden h-8 items-center gap-4 px-3 md:flex">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-3 w-16" />
+        </div>
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className={cn("min-h-12 px-3 py-3", columns)}>
+            <Skeleton className="h-5 w-36 max-w-full" />
+            <div className="flex flex-wrap gap-3 md:contents">
+              {Array.from({ length: 6 }, (_, j) => <Skeleton key={j} className="h-4 w-12" />)}
+            </div>
+          </div>
+        ))}
+      </CardContent>
     </Card>
   );
+}
+
+function SummarySkeleton() {
+  return Array.from({ length: 4 }, (_, i) => (
+    <Card key={i} size="sm" aria-hidden="true" className="flex-row items-center gap-4 px-5">
+      <span className="flex size-8 shrink-0 items-center justify-center"><Skeleton className="size-5" /></span>
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-7 w-12" />
+        <Skeleton className="h-3 w-24" />
+      </div>
+    </Card>
+  ));
 }
 
 export function ReportsScreen() {
@@ -42,15 +67,15 @@ export function ReportsScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={r.subtitle || " "}
+        eyebrow={r.subtitle}
         title="Reports"
         actions={
           r.canExport && (
             <>
-              <Button variant="outline" nativeButton={false} render={<a href={r.csv.booths} download />}>
+              <Button className="flex-1 sm:flex-none" nativeButton={false} render={<a href={r.csv.booths} download />}>
                 <Download /> Booths CSV
               </Button>
-              <Button variant="outline" nativeButton={false} render={<a href={r.csv.people} download />}>
+              <Button className="flex-1 sm:flex-none" variant="outline" nativeButton={false} render={<a href={r.csv.people} download />}>
                 <Download /> People CSV
               </Button>
             </>
@@ -63,23 +88,26 @@ export function ReportsScreen() {
       {r.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load reports" message={r.error} action={<Button variant="outline" onClick={r.retry}>Try again</Button>} />
       ) : (
-        <div aria-busy={r.isSwitching} className={cn("flex flex-col gap-8 transition-opacity", r.isSwitching && "opacity-60")}>
+        <div role="region" aria-busy={r.isLoading} aria-label="Report results" className="flex flex-col gap-8">
+          {r.isLoading && <p role="status" className="sr-only">Loading report for {r.ranges.find((range) => range.value === r.range)?.label}</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {r.summary ? (
+            {r.isLoading ? (
+              <SummarySkeleton />
+            ) : r.summary ? (
               <>
-                <StatTile label="Booths" value={r.summary.booths} icon={MapPin} />
-                <StatTile label="Tasks completed" value={r.summary.done} icon={CircleCheck} />
-                <StatTile label="Issues raised" value={r.summary.issues} icon={TriangleAlert} />
-                <StatTile label="Booths with nobody" value={r.summary.uncovered} icon={MapPinOff} href="/booths?filter=Uncovered" />
+                <StatTile label="Booths" value={r.summary.booths} icon={MapPin} iconStyle="primary" />
+                <StatTile label="Tasks completed" value={r.summary.done} icon={CircleCheck} iconStyle="primary" />
+                <StatTile label="Issues raised" value={r.summary.issues} icon={TriangleAlert} iconStyle="primary" />
+                <StatTile label="Booths with nobody" value={r.summary.uncovered} icon={MapPinOff} iconStyle="primary" href="/booths?filter=Uncovered" />
               </>
             ) : (
-              [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)
+              <SummarySkeleton />
             )}
           </div>
 
           <Section title="Booth performance" hint="lowest score first">
             {r.isLoading ? (
-              <TableSkeleton label="Loading booth performance" />
+              <TableSkeleton columns={BOOTH_COLUMNS} />
             ) : r.booths.length === 0 ? (
               <EmptyState icon={MapPin} title="No booths yet" message="Booths in your constituencies show up here." />
             ) : (
@@ -116,7 +144,7 @@ export function ReportsScreen() {
 
           <Section title="People performance">
             {r.isLoading ? (
-              <TableSkeleton label="Loading people performance" />
+              <TableSkeleton columns={PEOPLE_COLUMNS} />
             ) : r.people.length === 0 ? (
               <EmptyState icon={UsersRound} title="No people yet" message="People assigned to your booths show up here." />
             ) : (

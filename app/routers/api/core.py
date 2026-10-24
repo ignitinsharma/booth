@@ -145,6 +145,7 @@ def booths(user: User = Depends(login_required), db: Session = Depends(get_db)):
     st = stats.compute(db, scope.booths(db, user))
     return [BoothOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, electors=s.booth.electors,
                      constituency=s.booth.constituency.name, people=[p.name for p in s.people], score=s.score,
+                     covered=any(p.role == Role.field and p.is_active for p in s.people),
                      status=s.status, pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues,
                      last_activity=s.last_activity, last_active=ago(s.last_activity)) for s in st.values()]
 
