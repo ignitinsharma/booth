@@ -2,12 +2,12 @@
 import { ClipboardPlus, ClipboardX, CloudOff } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { SkeletonTable } from "@/components/shared/LoadingSkeletons";
 import { Button } from "@/components/ui/button";
 import { CreateTaskButton } from "./CreateTaskButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useTaskList } from "../hooks/useTaskList";
 import { TASK_COLUMNS, TaskRow } from "./TaskRow";
 
@@ -41,9 +41,9 @@ export function TaskListScreen() {
           action={<Button variant="outline" onClick={list.retry}>Try again</Button>}
         />
       ) : list.isLoading ? (
-        <Card aria-busy aria-label="Loading tasks" className="gap-2 px-5">
-          {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}
-        </Card>
+        <div aria-busy="true" aria-label="Loading tasks">
+          <SkeletonTable columns={TASK_COLUMNS} rows={8} />
+        </div>
       ) : list.tasks.length === 0 ? (
         <EmptyState
           icon={ClipboardX}
