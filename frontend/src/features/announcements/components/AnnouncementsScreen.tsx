@@ -4,7 +4,10 @@ import { CloudOff, Megaphone } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useAnnouncements } from "../hooks/useAnnouncements";
 import { AnnouncementCard } from "./AnnouncementCard";
@@ -23,9 +26,29 @@ export function AnnouncementsScreen() {
       {a.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load announcements" message={a.error} action={<Button variant="outline" onClick={a.retry}>Try again</Button>} />
       ) : a.isLoading ? (
-        <div aria-busy aria-label="Loading announcements" className="flex max-w-3xl flex-col gap-4">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-44 rounded-lg" />)}
-        </div>
+        <SkeletonRegion label="Loading announcements" className="flex max-w-3xl flex-col gap-4">
+          {[0, 1, 2].map((i) => (
+            <SkeletonCard key={i} className="gap-3 px-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <SkeletonLine className="h-5 w-48 max-w-full" />
+                  <SkeletonLine className="h-3 w-32" />
+                </div>
+                <SkeletonPill />
+              </div>
+              <div className="flex flex-col gap-2">
+                <SkeletonLine className="h-3.5 w-full" />
+                <SkeletonLine className="h-3.5 w-5/6" />
+                <SkeletonLine className="h-3.5 w-2/3" />
+              </div>
+              <div className="flex items-center gap-3 border-t border-border/60 pt-3">
+                <SkeletonLine className="h-2 w-28 rounded-full" />
+                <SkeletonLine className="h-3 w-20" />
+                <SkeletonPill className="ml-auto h-8 w-24" />
+              </div>
+            </SkeletonCard>
+          ))}
+        </SkeletonRegion>
       ) : a.announcements.length === 0 ? (
         <EmptyState icon={Megaphone} title="No announcements yet" message="Announcements go to booth phones and can ask people to acknowledge them." action={newButton} />
       ) : (

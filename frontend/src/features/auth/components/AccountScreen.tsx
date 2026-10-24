@@ -6,7 +6,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ChangePasswordButton } from "./ChangePasswordButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Lozenge } from "@/components/ui/lozenge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonDetail } from "@/components/skeleton/SkeletonDetail";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { useMe } from "../hooks/useMe";
 import { ROLE_LABEL } from "../types";
 
@@ -16,13 +17,10 @@ export function AccountScreen() {
 
   if (isLoading || !me) {
     return (
-      <div aria-busy aria-label="Loading your account" className="flex flex-col gap-6">
-        <Skeleton className="h-9 w-48" />
-        <div className="grid gap-4 md:grid-cols-2">
-          <Skeleton className="h-48 rounded-lg" />
-          <Skeleton className="h-48 rounded-lg" />
-        </div>
-      </div>
+      <SkeletonRegion label="Loading your account" className="flex flex-col gap-6">
+        <PageHeader eyebrow="Account" title="My account" description="Loading your account" />
+        <SkeletonDetail cards={2} rows={4} />
+      </SkeletonRegion>
     );
   }
 

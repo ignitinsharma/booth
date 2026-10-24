@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { ArrowUpRight, ClipboardPlus, CloudOff, SearchX } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -8,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { TaskDetailLink } from "@/features/tasks/components/TaskDetailLink";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonDetail } from "@/components/skeleton/SkeletonDetail";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { useIssueDetail } from "../hooks/useIssueDetail";
 import { IssueActions } from "./IssueActions";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -32,14 +35,11 @@ export function IssueDetailScreen() {
   }
   if (d.isLoading || !i) {
     return (
-      <div aria-busy aria-label="Loading issue" className="flex flex-col gap-6">
-        <Skeleton className="h-4 w-20 rounded-md" />
-        <Skeleton className="h-28 w-full max-w-3xl rounded-md" />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-72 rounded-lg" />
-          <Skeleton className="h-72 rounded-lg" />
-        </div>
-      </div>
+      <SkeletonRegion label="Loading issue" className="flex flex-col gap-6">
+        <PageHeader title="Issue" description="Loading issue details" />
+        <SkeletonLine className="h-24 w-full max-w-3xl" />
+        <SkeletonDetail cards={2} rows={5} />
+      </SkeletonRegion>
     );
   }
 

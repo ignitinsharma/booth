@@ -11,7 +11,6 @@ import type { Thread } from "../types";
 
 type Props = {
   thread: Thread | undefined;
-  loading: boolean;
   error: string;
   onRetryLoad: () => void;
   pending: { key: number; body: string; failed: boolean; queued?: boolean }[];
@@ -82,12 +81,6 @@ export function Conversation(p: Props) {
             <span className="text-text">Couldn&apos;t load this conversation</span>
             <button onClick={p.onRetryLoad} className="font-medium text-text underline underline-offset-4">Try again</button>
           </li>
-        ) : p.loading ? (
-          [0, 1, 2, 3].map((i) => (
-            <li key={i} aria-busy className={cn("w-2/3", i % 2 && "self-end")}>
-              <Skeleton className="h-12 rounded-lg" />
-            </li>
-          ))
         ) : (
           <>
             {p.thread?.messages.length === 0 && p.pending.length === 0 && (
@@ -131,10 +124,10 @@ export function Conversation(p: Props) {
             placeholder="Type a message…"
             aria-label="Message"
             rows={1}
-            disabled={p.loading || !!p.error}
+            disabled={!!p.error}
             className="max-h-36 min-h-12 rounded-lg py-3"
           />
-          <Button type="submit" size="icon" aria-label="Send" disabled={!p.canSubmit || p.loading} className="size-12 shrink-0 rounded-full">
+          <Button type="submit" size="icon" aria-label="Send" disabled={!p.canSubmit} className="size-12 shrink-0 rounded-full">
             <SendHorizontal />
           </Button>
         </form>

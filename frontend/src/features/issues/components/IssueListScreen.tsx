@@ -6,7 +6,11 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
+import { SkeletonCardGrid } from "@/components/skeleton/SkeletonCardGrid";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useIssueList } from "../hooks/useIssueList";
 import { IssueCard } from "./IssueCard";
@@ -33,9 +37,35 @@ export function IssueListScreen() {
           action={<Button variant="outline" onClick={list.retry}>Try again</Button>}
         />
       ) : list.isLoading ? (
-        <div aria-busy aria-label="Loading issues" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-44 rounded-lg" />)}
-        </div>
+        <SkeletonRegion label="Loading issues">
+          <SkeletonCardGrid count={4} columns="grid-cols-1 items-start gap-4 lg:grid-cols-2">
+            {() => (
+              <SkeletonCard className="gap-3 px-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <SkeletonLine className="size-2 shrink-0 rounded-full" />
+                    <SkeletonLine className="h-4 w-48 max-w-full" />
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <SkeletonPill />
+                    <SkeletonPill />
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <SkeletonLine className="h-3.5 w-full" />
+                  <SkeletonLine className="h-3.5 w-5/6" />
+                  <SkeletonLine className="h-3.5 w-2/3" />
+                </div>
+                <SkeletonLine className="h-3 w-48 max-w-full" />
+                <div className="flex flex-wrap gap-2">
+                  <SkeletonPill className="h-8 w-28" />
+                  <SkeletonPill className="h-8 w-24" />
+                  <SkeletonPill className="ml-auto h-8 w-20" />
+                </div>
+              </SkeletonCard>
+            )}
+          </SkeletonCardGrid>
+        </SkeletonRegion>
       ) : list.issues.length === 0 ? (
         <EmptyState
           icon={CircleCheck}
