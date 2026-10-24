@@ -19,7 +19,6 @@ services:
       SECRET_KEY: ${SECRET_KEY:-change-me}
       DEBUG: "0"
       TIMEZONE: Asia/Kolkata
-      CAMPAIGN_NAME: Ludhiana constituency
     volumes: [media:/srv/media]
 volumes:
   pgdata:

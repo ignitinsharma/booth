@@ -46,7 +46,6 @@ class Settings:
         self.debug = env("DEBUG", "1") == "1"
         self.secret_key = env("SECRET_KEY", DEFAULT_SECRET)
         self.timezone = env("TIMEZONE", "Asia/Kolkata")
-        self.campaign_name = env("CAMPAIGN_NAME", "Campaign")
         media = Path(env("MEDIA_DIR", "./media"))
         self.media_dir = media if media.is_absolute() else (BASE_DIR / media).resolve()
         self.max_upload_mb = int(env("MAX_UPLOAD_MB", "10"))
