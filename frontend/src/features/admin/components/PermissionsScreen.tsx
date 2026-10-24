@@ -24,9 +24,37 @@ export function PermissionsScreen() {
       ) : p.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load permissions" message={p.error} action={<Button variant="outline" onClick={p.retry}>Try again</Button>} />
       ) : p.isLoading ? (
-        <Card aria-busy aria-label="Loading permissions" className="gap-2 px-5">
-          {Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}
-        </Card>
+        <div aria-busy="true" aria-label="Loading permissions">
+          <p role="status" className="sr-only">Loading permissions</p>
+          <Card size="sm" className="hidden md:flex" aria-hidden="true">
+            <CardContent className="px-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,12rem)] gap-4 px-3 pb-2">
+                {["w-20", "w-12", "w-20", "w-24"].map((width, i) => <Skeleton key={i} className={`h-3 ${width}`} />)}
+              </div>
+              {Array.from({ length: 10 }, (_, i) => (
+                <div key={i} className="grid grid-cols-[minmax(0,1fr)_repeat(3,12rem)] items-center gap-4 px-3 py-3">
+                  <Skeleton className="h-4 w-40 max-w-full" />
+                  {[0, 1, 2].map((role) => <Skeleton key={role} className="h-4 w-14" />)}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+          <div className="flex flex-col gap-3 md:hidden" aria-hidden="true">
+            {Array.from({ length: 5 }, (_, i) => (
+              <Card key={i} size="sm" className="gap-2 px-4">
+                <Skeleton className="h-4 w-40 max-w-full" />
+                <div className="flex flex-col gap-1.5">
+                  {[0, 1, 2].map((role) => (
+                    <div key={role} className="flex items-center justify-between gap-3">
+                      <Skeleton className="h-4 w-20" />
+                      <Skeleton className="h-4 w-12" />
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
       ) : (
         <>
           {/* md and up: a real capability × role table */}
