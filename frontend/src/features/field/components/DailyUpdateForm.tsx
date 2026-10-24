@@ -6,7 +6,11 @@ import { Card } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
+import { SkeletonField } from "@/components/skeleton/SkeletonField";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { PROBLEM_OPTIONS, useDailyUpdate } from "../hooks/useDailyUpdate";
@@ -23,9 +27,22 @@ export function DailyUpdateForm({ d, onCancel }: Props) {
   }
   if (d.isLoading) {
     return (
-      <div aria-busy aria-label="Loading daily update" className="flex flex-col gap-3">
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-lg" />)}
-      </div>
+      <SkeletonRegion label="Loading daily update" className="flex flex-col gap-4">
+        <SkeletonCard className="gap-4 px-5">
+          <div className="flex items-center justify-between gap-3">
+            <SkeletonLine className="h-4 w-40" />
+            <SkeletonLine className="h-3 w-28" />
+          </div>
+          <SkeletonField />
+          <SkeletonField variant="textarea" />
+        </SkeletonCard>
+        <SkeletonCard className="gap-4 px-5">
+          <SkeletonLine className="h-4 w-32" />
+          <SkeletonField variant="choice" />
+          <SkeletonField variant="textarea" />
+        </SkeletonCard>
+        <SkeletonPill className="h-11 w-full" />
+      </SkeletonRegion>
     );
   }
   if (d.noBooth) {

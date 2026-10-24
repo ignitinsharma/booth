@@ -6,7 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
+import { SkeletonField } from "@/components/skeleton/SkeletonField";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { Textarea } from "@/components/ui/textarea";
 import { fadeUp } from "@/lib/motion";
 import { URGENCY, useReportIssue } from "../hooks/useReportIssue";
@@ -53,10 +57,20 @@ export function ReportIssueForm({ r, onClose }: Props) {
   }
   if (r.isLoading) {
     return (
-      <div aria-busy aria-label="Loading form" className="flex flex-col gap-3">
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
-        <Skeleton className="h-48 rounded-lg" />
-      </div>
+      <SkeletonRegion label="Loading report form" className="flex flex-col gap-4">
+        <SkeletonCard className="gap-3 px-5">
+          <SkeletonLine className="h-4 w-24" />
+          <SkeletonField variant="choice" />
+          <SkeletonLine className="h-4 w-28" />
+          <SkeletonField variant="choice" />
+        </SkeletonCard>
+        <SkeletonCard className="gap-3 px-5">
+          <SkeletonField variant="textarea" />
+          <SkeletonField variant="choice" />
+          <SkeletonPill className="h-24 w-full" />
+        </SkeletonCard>
+        <SkeletonPill className="h-11 w-full" />
+      </SkeletonRegion>
     );
   }
   if (r.noBooth) {

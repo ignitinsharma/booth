@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCircle } from "@/components/skeleton/SkeletonCircle";
 
 type User = { name: string; initials: string; roleLabel: string; campaign: string };
 
@@ -92,7 +92,7 @@ export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout
           <IconButton href="/messages" icon={Mail} label="Messages" dot={unreadMessages} className="hidden md:inline-flex" />
           <IconButton href="/issues" icon={Bell} label="Open issues" dot={openIssues} />
           {!user ? (
-            <Skeleton className="size-8 rounded-full" />
+            <SkeletonCircle className="size-8" />
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger

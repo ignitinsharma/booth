@@ -3,9 +3,9 @@ import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, MessageCircle, SendHorizontal } from "lucide-react";
 import { EmptyCard } from "@/components/shared/EmptyCard";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
 import { cn } from "@/lib/utils";
 import type { Thread } from "../types";
 
@@ -64,8 +64,8 @@ export function Conversation(p: Props) {
           </div>
         ) : (
           <div className="flex-1 space-y-1.5">
-            <Skeleton className="h-4 w-40 rounded-md" />
-            <Skeleton className="h-3 w-56 rounded-md" />
+            <SkeletonLine className="h-4 w-40" />
+            <SkeletonLine className="h-3 w-56" />
           </div>
         )}
         {p.boothLink !== false && p.thread?.booth_id && (

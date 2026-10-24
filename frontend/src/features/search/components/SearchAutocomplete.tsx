@@ -4,7 +4,8 @@ import { Search, SearchX, WifiOff, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Lozenge } from "@/components/ui/lozenge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonList } from "@/components/skeleton/SkeletonList";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { cn } from "@/lib/utils";
 import { normalizeQuery } from "../api";
 import { useSearchSuggestions } from "../hooks/useSearchSuggestions";
@@ -107,9 +108,9 @@ export function SearchAutocomplete({ className, autoFocus, onNavigate }: Props) 
                 </ul>
               </div>
             ) : loading ? (
-              <div aria-busy="true" role="status" aria-label="Searching" className="flex flex-col gap-2 p-3">
-                {[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 rounded-md" />)}
-              </div>
+              <SkeletonRegion label="Searching" className="p-3">
+                <SkeletonList count={3} compact />
+              </SkeletonRegion>
             ) : error ? (
               <div role="alert" className="flex flex-col items-start gap-1 p-4 text-sm">
                 <p className="flex items-center gap-2 font-medium text-text">
