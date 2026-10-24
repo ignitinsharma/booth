@@ -1,4 +1,4 @@
-"""Unit checks for the upload primitives (AWS.md §12: magic bytes, names, prefix)."""
+"""Unit checks for the upload primitives: magic bytes, names, prefix."""
 import pytest
 
 from app.config import _normalize_prefix

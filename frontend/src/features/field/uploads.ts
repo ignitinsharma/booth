@@ -1,5 +1,5 @@
 /**
- * Photo/voice uploads for the field app (AWS.md §9.1): ticket → direct-to-S3 (or server) → complete.
+ * Photo/voice uploads for the field app: ticket → direct-to-S3 (or server) → complete.
  * The S3 POST must NOT go through lib/api.ts: that wrapper adds /api/v1, CSRF and cookies, none of which belong there.
  */
 import { api, ApiError } from "@/lib/api";

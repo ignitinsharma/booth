@@ -1,4 +1,4 @@
-"""The ticket → complete → attach lifecycle and the server-mode fallback (AWS.md §8, §12)."""
+"""The ticket → complete → attach lifecycle and the server-mode fallback."""
 import io
 
 import pytest

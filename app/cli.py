@@ -179,7 +179,7 @@ def check_s3() -> None:
 
 
 def cleanup_uploads() -> None:
-    """Reset abandoned tickets, expire stale ones and delete unreferenced media (AWS.md §8.5)."""
+    """Reset abandoned tickets, expire stale ones and delete unreferenced media."""
     from .services import uploads
 
     db = SessionLocal()
