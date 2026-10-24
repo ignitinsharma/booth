@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { useDashboard } from "../hooks/useDashboard";
 import { DashboardSkeleton } from "./DashboardSkeleton";
+import { GADGET_GRID } from "@/components/shared/Gadget";
 import { ActivityGadget, AttentionGadget, HealthGadget, IssuesGadget, OverdueTasksGadget, OverviewGadget } from "./Gadgets";
 
 /** Jira-style dashboard: gadgets on a 12-column grid (DESIGN.md §3, §7). */
@@ -14,9 +15,21 @@ export function DashboardScreen() {
   const d = useDashboard();
 
   if (d.error && !d.health) {
-    return <EmptyState icon={CloudOff} title="Couldn't load the dashboard" message={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />;
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Dashboard" description="Your campaign at a glance" />
+        <EmptyState icon={CloudOff} title="Couldn't load the dashboard" message={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />
+      </div>
+    );
   }
-  if (d.isLoading || !d.health) return <DashboardSkeleton />;
+  if (d.isLoading || !d.health) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Dashboard" description="Your campaign at a glance" />
+        <DashboardSkeleton />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -39,7 +52,7 @@ export function DashboardScreen() {
         }
       />
 
-      <div className="grid grid-cols-12 items-start gap-4">
+      <div className={GADGET_GRID}>
         <OverviewGadget items={d.overview} />
         <HealthGadget {...d.health} />
         <AttentionGadget rows={d.attention} />

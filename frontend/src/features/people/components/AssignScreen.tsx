@@ -9,7 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonField } from "@/components/skeleton/SkeletonField";
+import { SkeletonForm } from "@/components/skeleton/SkeletonForm";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { CONTACT_OPTIONS, useAssignForm } from "../hooks/useAssignForm";
 import { TempPasswordDialog } from "@/components/shared/TempPasswordDialog";
 
@@ -32,7 +36,29 @@ export function AssignScreen() {
       <PageHeader eyebrow="Pick a person, then tick every booth they cover" title={f.heading} />
 
       {f.isLoading ? (
-        <Skeleton aria-busy aria-label="Loading" className="h-96 max-w-3xl rounded-lg" />
+        <SkeletonRegion label="Loading assignment form" className="max-w-3xl">
+          <Card className="max-w-3xl px-6">
+            <SkeletonForm>
+              <SkeletonField />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <SkeletonField />
+                <SkeletonField />
+              </div>
+              <div className="flex flex-col gap-2">
+                <SkeletonLine className="h-3 w-24" />
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {Array.from({ length: 6 }, (_, i) => <SkeletonPill key={i} className="h-8 w-full" />)}
+                </div>
+              </div>
+              <SkeletonField variant="choice" />
+              <SkeletonLine className="h-3 w-3/4" />
+              <div className="flex items-center justify-end gap-3">
+                <SkeletonPill className="h-10 w-20" />
+                <SkeletonPill className="h-10 w-32" />
+              </div>
+            </SkeletonForm>
+          </Card>
+        </SkeletonRegion>
       ) : (
         <Card className="max-w-3xl px-6">
           <form onSubmit={f.submit} className="flex flex-col gap-6" noValidate>

@@ -6,8 +6,9 @@ import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
-import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
+import { SkeletonStatCard } from "@/components/skeleton/SkeletonStatCard";
+import { SkeletonTable } from "@/components/skeleton/SkeletonTable";
 import { useReports } from "../hooks/useReports";
 import { ReportHeader, ReportRow } from "./ReportRow";
 
@@ -29,36 +30,11 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 function TableSkeleton({ columns }: { columns: string }) {
-  return (
-    <Card size="sm" aria-hidden="true">
-      <CardContent className="flex flex-col gap-2 px-2">
-        <div className="hidden h-8 items-center gap-4 px-3 md:flex">
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-3 w-16" />
-        </div>
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className={cn("min-h-12 px-3 py-3", columns)}>
-            <Skeleton className="h-5 w-36 max-w-full" />
-            <div className="flex flex-wrap gap-3 md:contents">
-              {Array.from({ length: 6 }, (_, j) => <Skeleton key={j} className="h-4 w-12" />)}
-            </div>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
+  return <SkeletonTable columns={columns} />;
 }
 
 function SummarySkeleton() {
-  return Array.from({ length: 4 }, (_, i) => (
-    <Card key={i} size="sm" aria-hidden="true" className="flex-row items-center gap-4 px-5">
-      <span className="flex size-8 shrink-0 items-center justify-center"><Skeleton className="size-5" /></span>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-7 w-12" />
-        <Skeleton className="h-3 w-24" />
-      </div>
-    </Card>
-  ));
+  return Array.from({ length: 4 }, (_, i) => <SkeletonStatCard key={i} iconVariant="bare" />);
 }
 
 export function ReportsScreen() {
@@ -88,8 +64,11 @@ export function ReportsScreen() {
       {r.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load reports" message={r.error} action={<Button variant="outline" onClick={r.retry}>Try again</Button>} />
       ) : (
-        <div role="region" aria-busy={r.isLoading} aria-label="Report results" className="flex flex-col gap-8">
-          {r.isLoading && <p role="status" className="sr-only">Loading report for {r.ranges.find((range) => range.value === r.range)?.label}</p>}
+        <SkeletonRegion
+          label={`Loading report for ${r.ranges.find((range) => range.value === r.range)?.label}`}
+          busy={r.isLoading}
+          className="flex flex-col gap-8"
+        >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {r.isLoading ? (
               <SummarySkeleton />
@@ -173,7 +152,7 @@ export function ReportsScreen() {
               </Card>
             )}
           </Section>
-        </div>
+        </SkeletonRegion>
       )}
     </div>
   );

@@ -8,7 +8,11 @@ import { Button } from "@/components/ui/button";
 import { ImportButton } from "@/features/admin/components/ImportButton";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
+import { SkeletonCardGrid } from "@/components/skeleton/SkeletonCardGrid";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useBoothList } from "../hooks/useBoothList";
 import { BoothCard } from "./BoothCard";
@@ -50,9 +54,26 @@ export function BoothListScreen() {
           action={<Button variant="outline" onClick={list.retry}>Try again</Button>}
         />
       ) : list.isLoading ? (
-        <div aria-busy aria-label="Loading booths" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-40 rounded-lg" />)}
-        </div>
+        <SkeletonRegion label="Loading booths">
+          <SkeletonCardGrid count={6}>
+            {() => (
+              <SkeletonCard className="h-full gap-3 px-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <SkeletonLine className="h-5 w-24" />
+                    <SkeletonLine className="h-3 w-40 max-w-full" />
+                  </div>
+                  <SkeletonPill />
+                </div>
+                <SkeletonLine className="h-4 w-48 max-w-full" />
+                <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/60 pt-3">
+                  <SkeletonLine className="h-3 w-32" />
+                  <SkeletonLine className="h-3 w-16" />
+                </div>
+              </SkeletonCard>
+            )}
+          </SkeletonCardGrid>
+        </SkeletonRegion>
       ) : list.booths.length === 0 ? (
         <EmptyState
           icon={MapPinOff}

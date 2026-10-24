@@ -7,7 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SearchInput } from "@/components/ui/search-input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCircle } from "@/components/skeleton/SkeletonCircle";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
+import { SkeletonTable } from "@/components/skeleton/SkeletonTable";
 import { usePeopleList } from "../hooks/usePeopleList";
 import { PEOPLE_COLUMNS, PersonRow } from "./PersonRow";
 
@@ -41,9 +44,29 @@ export function PeopleListScreen() {
           action={<Button variant="outline" onClick={list.retry}>Try again</Button>}
         />
       ) : list.isLoading ? (
-        <Card aria-busy aria-label="Loading people" className="gap-2 px-5">
-          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}
-        </Card>
+        <SkeletonRegion label="Loading people">
+          <SkeletonTable
+            columns={PEOPLE_COLUMNS}
+            rows={6}
+            stats={4}
+            header={
+              <div className={`hidden px-3 pb-2 ${PEOPLE_COLUMNS}`}>
+                <div className="pl-9"><SkeletonLine className="h-3 w-12" /></div>
+                <SkeletonLine className="h-3 w-12" />
+                <SkeletonLine className="h-3 w-10" />
+                <SkeletonLine className="h-3 w-16" />
+                <SkeletonLine className="h-3 w-12" />
+                <span />
+              </div>
+            }
+            first={
+              <div className="flex min-w-0 items-center gap-3">
+                <SkeletonCircle className="size-8" />
+                <SkeletonLine className="h-4 w-32 max-w-full" />
+              </div>
+            }
+          />
+        </SkeletonRegion>
       ) : list.people.length === 0 ? (
         <EmptyState
           icon={UserX}

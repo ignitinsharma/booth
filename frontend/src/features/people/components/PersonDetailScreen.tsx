@@ -11,7 +11,9 @@ import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
 import { NewMessageButton } from "@/features/messages/components/NewMessageButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonDetail } from "@/components/skeleton/SkeletonDetail";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
+import { SkeletonStatGrid } from "@/components/skeleton/SkeletonStatGrid";
 import { usePersonDetail } from "../hooks/usePersonDetail";
 import { PersonBooths } from "./PersonBooths";
 import { TempPasswordDialog } from "@/components/shared/TempPasswordDialog";
@@ -45,17 +47,12 @@ export function PersonDetailScreen() {
   }
   if (d.isLoading || !p) {
     return (
-      <div aria-busy aria-label="Loading person" className="flex flex-col gap-6">
-        <Skeleton className="h-4 w-20 rounded-md" />
-        <Skeleton className="h-16 w-80 rounded-md" />
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
-        </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-72 rounded-lg" />
-          <Skeleton className="h-72 rounded-lg" />
-        </div>
-      </div>
+      <SkeletonRegion label="Loading person" className="flex flex-col gap-6">
+        <Breadcrumbs />
+        <PageHeader title="Person" description="Loading person details" />
+        <SkeletonStatGrid count={4} columns="grid-cols-2 gap-4 lg:grid-cols-4" />
+        <SkeletonDetail cards={2} rows={4} />
+      </SkeletonRegion>
     );
   }
 

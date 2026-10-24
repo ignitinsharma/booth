@@ -4,7 +4,9 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { type Grant, usePermissions } from "../hooks/usePermissions";
 
 function GrantCell({ kind, text }: Grant) {
@@ -24,9 +26,18 @@ export function PermissionsScreen() {
       ) : p.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load permissions" message={p.error} action={<Button variant="outline" onClick={p.retry}>Try again</Button>} />
       ) : p.isLoading ? (
-        <Card aria-busy aria-label="Loading permissions" className="gap-2 px-5">
-          {Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-10 rounded-md" />)}
-        </Card>
+        <SkeletonRegion label="Loading permissions">
+          <SkeletonCard className="gap-2 px-5 py-4">
+            {Array.from({ length: 10 }, (_, i) => (
+              <div key={i} className="flex items-center justify-between gap-4 py-1">
+                <SkeletonLine className="h-4 w-40 max-w-full" />
+                <div className="flex shrink-0 gap-4">
+                  {Array.from({ length: 4 }, (_, j) => <SkeletonLine key={j} className="size-4 rounded-full" />)}
+                </div>
+              </div>
+            ))}
+          </SkeletonCard>
+        </SkeletonRegion>
       ) : (
         <>
           {/* md and up: a real capability × role table */}

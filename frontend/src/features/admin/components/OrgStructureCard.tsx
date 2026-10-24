@@ -13,11 +13,11 @@ export function OrgStructureCard({ mode, o }: Props) {
   const isTenant = mode === "tenant";
 
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader>
         <CardTitle>Structure</CardTitle>
       </CardHeader>
-      <CardContent className="flex flex-col gap-5">
+      <CardContent className="flex flex-1 flex-col gap-5">
         {isTenant ? (
           <div className="flex flex-col gap-1">
             <span className="text-sm font-medium text-text">Organisation name</span>
@@ -79,7 +79,7 @@ export function OrgStructureCard({ mode, o }: Props) {
             {o.addError && <p role="alert" className="text-sm text-danger">{o.addError}</p>}
           </form>
         )}
-        <p className="border-t border-border pt-4 text-xs text-text-subtle">
+        <p className="mt-auto border-t border-border pt-4 text-xs text-text-subtle">
           Assign field people to booths on the People page. Supervisors see booths in their assigned constituencies.
         </p>
       </CardContent>

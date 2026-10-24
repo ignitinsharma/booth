@@ -6,7 +6,10 @@ import { TaskHistory } from "@/features/tasks/components/TaskHistory";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { useFieldTask } from "../hooks/useFieldTask";
@@ -21,12 +24,28 @@ export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTas
   if (f.error) return <div className="flex flex-col gap-4">{back}<EmptyState icon={CloudOff} title="Couldn't load this task" message={f.error} action={<Button variant="outline" onClick={f.retry}>Try again</Button>} /></div>;
   if (f.isLoading || !f.task) {
     return (
-      <div aria-busy aria-label="Loading task" className="flex flex-col gap-4">
+      <SkeletonRegion label="Loading task" className="flex flex-col gap-4">
         {back}
-        <Skeleton className="h-48 rounded-lg" />
-        <Skeleton className="h-12 rounded-md" />
-        <Skeleton className="h-40 rounded-lg" />
-      </div>
+        <SkeletonCard className="gap-3 px-5">
+          <div className="flex items-center justify-between gap-2">
+            <SkeletonPill className="h-5 w-20" />
+            <SkeletonLine className="h-3 w-16" />
+          </div>
+          <SkeletonLine className="h-5 w-3/4" />
+          <SkeletonLine className="h-3 w-1/2" />
+          <div className="flex flex-col gap-2 border-t border-border/60 pt-3">
+            <SkeletonLine className="h-3 w-20" />
+            <SkeletonLine className="h-3.5 w-full" />
+            <SkeletonLine className="h-3.5 w-5/6" />
+          </div>
+        </SkeletonCard>
+        <SkeletonPill className="h-12 w-full" />
+        <SkeletonCard className="gap-3 px-5 py-5">
+          <SkeletonLine className="h-3 w-28" />
+          <SkeletonPill className="h-24 w-full rounded-lg" />
+          <SkeletonPill className="h-9 w-32" />
+        </SkeletonCard>
+      </SkeletonRegion>
     );
   }
   const t = f.task;

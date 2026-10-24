@@ -1,6 +1,8 @@
 "use client";
 import { MessagesSquare, PenSquare } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { SkeletonConversation } from "@/components/skeleton/SkeletonConversation";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { NewMessageButton } from "./NewMessageButton";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -34,9 +36,13 @@ export function MessagesScreen() {
 
         <Card size="sm" className={cn("min-h-0 gap-0 py-0", !hasThread && "hidden lg:flex")}>
           {hasThread ? (
+            m.threadLoading ? (
+              <SkeletonRegion label="Loading conversation" className="h-full">
+                <SkeletonConversation />
+              </SkeletonRegion>
+            ) : (
             <Conversation
               thread={m.thread}
-              loading={m.threadLoading}
               error={m.threadError}
               onRetryLoad={m.retryThread}
               pending={m.pending}
@@ -49,6 +55,7 @@ export function MessagesScreen() {
               onSubmit={m.submit}
               canSubmit={m.canSubmit}
             />
+            )
           ) : (
             <div className="m-auto flex flex-col items-center gap-3 p-6 text-center">
               <span className="flex size-12 items-center justify-center rounded-md bg-neutral-subtle text-text-subtle">

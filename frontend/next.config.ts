@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
   deprecated: { looseRouteMatching: true },
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    agentUpgrade: "security",
+  },
   turbopack: {
     rules: {
       "*.css": {

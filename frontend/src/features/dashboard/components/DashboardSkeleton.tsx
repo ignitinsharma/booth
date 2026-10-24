@@ -1,20 +1,131 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { GADGET_CARD, GADGET_GRID, gadgetBodyClass } from "@/components/shared/Gadget";
+import { SkeletonCardFooter } from "@/components/skeleton/SkeletonCardFooter";
+import { SkeletonCardHeader } from "@/components/skeleton/SkeletonCardHeader";
+import { SkeletonCircle } from "@/components/skeleton/SkeletonCircle";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
+import { cn } from "@/lib/utils";
 
-/** Same shape as the gadget grid, so nothing jumps when data arrives. */
+const ROW = "flex min-h-10 items-center gap-3 px-4 py-2";
+
+type WidgetProps = {
+  className?: string;
+  padding?: "md" | "none";
+  titleWidth: string;
+  footerWidth?: string;
+  children: React.ReactNode;
+};
+
+function DashboardWidget({ className, padding = "none", titleWidth, footerWidth, children }: WidgetProps) {
+  return (
+    <section className={cn(GADGET_CARD, className)} aria-hidden="true">
+      <SkeletonCardHeader width={titleWidth} />
+      <div className={gadgetBodyClass(padding)}>{children}</div>
+      {footerWidth && <SkeletonCardFooter width={footerWidth} />}
+    </section>
+  );
+}
+
+function LegendRow() {
+  return (
+    <div className="flex items-center gap-2">
+      <SkeletonCircle className="size-2.5" />
+      <SkeletonLine className="h-3 w-24" />
+      <SkeletonLine className="ml-auto h-3 w-8" />
+    </div>
+  );
+}
+
+function IssueRow() {
+  return (
+    <div className={ROW}>
+      <SkeletonPill className="w-16" />
+      <SkeletonLine className="ml-auto h-4 w-8" />
+    </div>
+  );
+}
+
+function TaskRowSkeleton() {
+  return (
+    <div className={ROW}>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <SkeletonLine className="h-3.5 w-3/4" />
+        <SkeletonLine className="h-3 w-1/2" />
+      </div>
+      <SkeletonPill className="w-12" />
+    </div>
+  );
+}
+
 export function DashboardSkeleton() {
   return (
-    <div aria-busy aria-label="Loading dashboard" className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="h-7 w-72" />
-        <Skeleton className="h-4 w-56" />
+    <SkeletonRegion label="Loading dashboard">
+      <div className={GADGET_GRID}>
+        <DashboardWidget titleWidth="w-28" className="xl:col-span-12">
+          <div className="grid grid-cols-2 divide-border md:grid-cols-4 md:divide-x">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="flex flex-col gap-2 px-4 py-3">
+                <SkeletonLine className="h-3 w-20" />
+                <SkeletonLine className="h-6 w-10" />
+              </div>
+            ))}
+          </div>
+        </DashboardWidget>
+
+        <DashboardWidget titleWidth="w-32" footerWidth="w-24" className="md:col-span-6 xl:col-span-4">
+          <div className="flex flex-col gap-4">
+            <div className="flex justify-center">
+              <SkeletonCircle className="size-38" />
+            </div>
+            <div className="flex flex-col gap-2">
+              {Array.from({ length: 3 }, (_, i) => <LegendRow key={i} />)}
+            </div>
+          </div>
+        </DashboardWidget>
+
+        <DashboardWidget titleWidth="w-36" footerWidth="w-32" className="md:col-span-6 xl:col-span-8">
+          <ul className="divide-y divide-border border-t border-border">
+            {Array.from({ length: 3 }, (_, i) => (
+              <li key={i} className={ROW}>
+                <SkeletonLine className="h-3 w-10 shrink-0" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <SkeletonLine className="h-3.5 w-2/3" />
+                  <SkeletonLine className="h-3 w-1/2" />
+                </div>
+                <SkeletonPill />
+                <SkeletonLine className="h-4 w-6 shrink-0" />
+              </li>
+            ))}
+          </ul>
+        </DashboardWidget>
+
+        <DashboardWidget titleWidth="w-28" footerWidth="w-28" className="md:col-span-6 xl:col-span-4">
+          <ul className="divide-y divide-border border-t border-border">
+            {Array.from({ length: 3 }, (_, i) => <li key={i}><IssueRow /></li>)}
+          </ul>
+        </DashboardWidget>
+
+        <DashboardWidget titleWidth="w-32" footerWidth="w-32" className="md:col-span-6 xl:col-span-4">
+          <ul className="divide-y divide-border border-t border-border">
+            {Array.from({ length: 3 }, (_, i) => <li key={i}><TaskRowSkeleton /></li>)}
+          </ul>
+        </DashboardWidget>
+
+        <DashboardWidget titleWidth="w-36" className="md:col-span-6 xl:col-span-4">
+          <div className="flex flex-col gap-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="flex items-start gap-3">
+                <SkeletonCircle className="size-8" />
+                <div className="flex flex-1 flex-col gap-2">
+                  <SkeletonLine className="h-3.5 w-3/4" />
+                  <SkeletonLine className="h-3 w-1/2" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </DashboardWidget>
       </div>
-      <div className="grid grid-cols-12 gap-4">
-        <Skeleton className="col-span-12 h-24 rounded-lg" />
-        <Skeleton className="col-span-12 h-80 rounded-lg md:col-span-6 xl:col-span-4" />
-        <Skeleton className="col-span-12 h-80 rounded-lg md:col-span-6 xl:col-span-8" />
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="col-span-12 h-64 rounded-lg md:col-span-6 xl:col-span-4" />)}
-      </div>
-    </div>
+    </SkeletonRegion>
   );
 }

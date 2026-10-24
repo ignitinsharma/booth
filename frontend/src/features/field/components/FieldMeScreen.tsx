@@ -7,7 +7,11 @@ import { Button } from "@/components/ui/button";
 import { ChangePasswordButton } from "@/features/auth/components/ChangePasswordButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Lozenge } from "@/components/ui/lozenge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
+import { SkeletonCircle } from "@/components/skeleton/SkeletonCircle";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { cn } from "@/lib/utils";
 import { useFieldMe } from "../hooks/useFieldMe";
 
@@ -20,11 +24,42 @@ export function FieldMeScreen() {
       {m.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load your activity" message={m.error} action={<Button variant="outline" onClick={m.retry}>Try again</Button>} />
       ) : m.isLoading || !m.profile ? (
-        <div aria-busy aria-label="Loading your activity" className="flex flex-col gap-3">
-          <Skeleton className="h-20 rounded-lg" />
-          <Skeleton className="h-20 rounded-lg" />
-          <Skeleton className="h-40 rounded-lg" />
-        </div>
+        <SkeletonRegion label="Loading your activity" className="flex flex-col gap-3">
+          <SkeletonCard className="flex-row items-center gap-3 px-4">
+            <SkeletonCircle className="size-14" />
+            <div className="flex min-w-0 flex-col gap-2">
+              <SkeletonLine className="h-4 w-32" />
+              <SkeletonLine className="h-3 w-48" />
+            </div>
+          </SkeletonCard>
+          <div className="grid grid-cols-4 divide-x divide-border rounded-lg border border-border bg-surface">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex flex-col gap-1.5 px-3 py-3">
+                <SkeletonLine className="h-2.5 w-12" />
+                <SkeletonLine className="h-5 w-8" />
+              </div>
+            ))}
+          </div>
+          <SkeletonCard className="gap-4 px-5 py-5">
+            <SkeletonLine className="h-5 w-16" />
+            <div className="flex flex-col gap-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-center gap-3">
+                  <SkeletonLine className="h-3 w-12 shrink-0" />
+                  <SkeletonLine className="h-3.5 w-full" />
+                </div>
+              ))}
+            </div>
+          </SkeletonCard>
+          <SkeletonCard className="gap-3 px-5 py-5">
+            <div className="flex items-center justify-between gap-2">
+              <SkeletonLine className="h-5 w-28" />
+              <SkeletonLine className="h-5 w-16 rounded-full" />
+            </div>
+            <SkeletonLine className="h-3 w-full" />
+            <SkeletonPill className="h-14 w-full" />
+          </SkeletonCard>
+        </SkeletonRegion>
       ) : (
         <>
           <Card className="flex-row items-center gap-3 px-4">

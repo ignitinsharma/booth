@@ -2,6 +2,8 @@
 import { ArrowLeft, SearchX, TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Card } from "@/components/ui/card";
+import { SkeletonConversation } from "@/components/skeleton/SkeletonConversation";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { Conversation } from "@/features/messages/components/Conversation";
 import { ReportIssueButton } from "./ReportIssueButton";
 import { useFieldThread } from "../hooks/useFieldMessages";
@@ -22,9 +24,13 @@ export function FieldThreadScreen() {
     <div className="flex flex-col gap-3">
       {/* fills the space between the top bar and the tab bar, so the message box stays in view */}
       <Card size="sm" className="h-[calc(100dvh-13rem)] min-h-80 gap-0 py-0">
+        {t.threadLoading ? (
+          <SkeletonRegion label="Loading conversation" className="h-full">
+            <SkeletonConversation />
+          </SkeletonRegion>
+        ) : (
         <Conversation
           thread={t.thread}
-          loading={t.threadLoading}
           error={t.threadError}
           onRetryLoad={t.retryThread}
           pending={t.pending}
@@ -39,6 +45,7 @@ export function FieldThreadScreen() {
           boothLink={false}
           alwaysShowBack
         />
+        )}
       </Card>
       <ReportIssueButton variant="ghost" className="self-center">
         <TriangleAlert /> Turn this into an issue report

@@ -1,6 +1,7 @@
 import { MessageSquare, Users } from "lucide-react";
 import { EmptyCard } from "@/components/shared/EmptyCard";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonList } from "@/components/skeleton/SkeletonList";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { cn } from "@/lib/utils";
 import type { ThreadSummary } from "../types";
 
@@ -19,9 +20,9 @@ export function ThreadList({ threads, loading, error, onRetry, onOpen, variant =
   const cards = variant === "cards";
   if (loading) {
     return (
-      <div aria-busy aria-label="Loading conversations" className="flex flex-col gap-2 p-2">
-        {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-16 rounded-md" />)}
-      </div>
+      <SkeletonRegion label="Loading conversations" className="p-2">
+        <SkeletonList count={6} />
+      </SkeletonRegion>
     );
   }
   if (error) {

@@ -6,7 +6,11 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
+import { SkeletonCardGrid } from "@/components/skeleton/SkeletonCardGrid";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useFieldBooths } from "../hooks/useFieldBooths";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -27,9 +31,27 @@ export function FieldBoothsScreen() {
       {b.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load your booths" message={b.error} action={<Button variant="outline" onClick={b.retry}>Try again</Button>} />
       ) : b.isLoading ? (
-        <div aria-busy aria-label="Loading booths" className="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-lg" />)}
-        </div>
+        <SkeletonRegion label="Loading booths">
+          <SkeletonCardGrid count={3} columns="grid-cols-1 auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {() => (
+              <SkeletonCard className="h-full gap-3 px-5">
+                <div className="flex items-center justify-between gap-2">
+                  <SkeletonLine className="h-5 w-28" />
+                  <SkeletonPill className="h-5 w-16" />
+                </div>
+                <SkeletonLine className="-mt-1 h-3 w-32" />
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex justify-between gap-3">
+                    <SkeletonLine className="h-3 w-24" />
+                    <SkeletonLine className="h-3 w-8" />
+                  </div>
+                  <SkeletonLine className="h-2 w-full rounded-full" />
+                </div>
+                <SkeletonPill className="mt-auto h-11 w-full" />
+              </SkeletonCard>
+            )}
+          </SkeletonCardGrid>
+        </SkeletonRegion>
       ) : b.noBooth ? (
         <EmptyState icon={MapPinOff} title="No booth assigned yet" message="Your leader will add you to a booth. It will appear here automatically." />
       ) : (

@@ -5,7 +5,10 @@ import { EmptyCard } from "@/components/shared/EmptyCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonList } from "@/components/skeleton/SkeletonList";
+import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
+import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { useSessionFlag } from "@/hooks/useStoredFlag";
 import { TASK_BUCKET } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -30,12 +33,21 @@ export function FieldTasksScreen() {
   }
   if (t.isLoading) {
     return (
-      <div aria-busy aria-label="Loading tasks" className="flex flex-col gap-4">
+      <SkeletonRegion label="Loading tasks" className="flex flex-col gap-4">
         <h1 className="text-2xl font-semibold tracking-tight text-text">My tasks</h1>
-        <Skeleton className="h-7 w-64 rounded-md" />
-        <Skeleton className="h-20 rounded-lg" />
-        <Skeleton className="h-40 rounded-lg" />
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {[0, 1, 2].map((i) => <SkeletonPill key={i} className="h-7 w-28" />)}
+        </div>
+        {[0, 1].map((i) => (
+          <div key={i} className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <SkeletonLine className="h-5 w-40" />
+              <SkeletonLine className="h-3 w-32" />
+            </div>
+            <SkeletonList count={3} rowClassName="h-16" />
+          </div>
+        ))}
+      </SkeletonRegion>
     );
   }
   if (!t.hasBooths) {
