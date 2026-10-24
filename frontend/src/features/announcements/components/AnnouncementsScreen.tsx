@@ -4,10 +4,10 @@ import { CloudOff, Megaphone } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useAnnouncements } from "../hooks/useAnnouncements";
 import { AnnouncementCard } from "./AnnouncementCard";
+import { AnnouncementCardSkeletons } from "./AnnouncementCardSkeleton";
 import { NewAnnouncementButton } from "./NewAnnouncementButton";
 
 export function AnnouncementsScreen() {
@@ -23,9 +23,7 @@ export function AnnouncementsScreen() {
       {a.error ? (
         <EmptyState icon={CloudOff} title="Couldn't load announcements" message={a.error} action={<Button variant="outline" onClick={a.retry}>Try again</Button>} />
       ) : a.isLoading ? (
-        <div aria-busy aria-label="Loading announcements" className="flex max-w-3xl flex-col gap-4">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-44 rounded-lg" />)}
-        </div>
+        <div className="max-w-3xl"><AnnouncementCardSkeletons /></div>
       ) : a.announcements.length === 0 ? (
         <EmptyState icon={Megaphone} title="No announcements yet" message="Announcements go to booth phones and can ask people to acknowledge them." action={newButton} />
       ) : (

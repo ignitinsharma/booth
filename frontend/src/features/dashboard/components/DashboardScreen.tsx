@@ -16,7 +16,7 @@ export function DashboardScreen() {
   if (d.error && !d.health) {
     return <EmptyState icon={CloudOff} title="Couldn't load the dashboard" message={d.error} action={<Button variant="outline" onClick={d.retry}>Try again</Button>} />;
   }
-  if (d.isLoading || !d.health) return <DashboardSkeleton />;
+  if (d.isLoading || !d.health) return <DashboardSkeleton showOverdue={d.showOverdue} />;
 
   return (
     <div className="flex flex-col gap-6">

@@ -22,6 +22,10 @@ export function useFieldAnnouncements() {
 
   return {
     isLoading: fresh.isPending || history.isPending,
+    freshLoading: fresh.isPending,
+    historyLoading: history.isPending,
+    freshError: fresh.error?.message ?? "",
+    historyError: history.error?.message ?? "",
     error: fresh.error?.message ?? history.error?.message ?? "",
     retry: () => { void fresh.refetch(); void history.refetch(); },
     fresh: (fresh.data?.pages.flat() ?? []).filter((a) => !reading.queuedReadIds.has(a.id)),
