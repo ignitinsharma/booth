@@ -9,14 +9,10 @@ import { useFieldShell } from "../hooks/useFieldShell";
 import { useAutoFlush } from "../offline/useOfflineQueue";
 import { useServiceWorker } from "../offline/useServiceWorker";
 import { FieldTopbar } from "./FieldTopbar";
-import { MessagesPanel } from "./MessagesPanel";
 
 /** The field app frame (DESIGN.md §7): labeled sidebar on desktop, four tabs + "More" on phones. */
 export function FieldShell({ children }: { children: React.ReactNode }) {
-  const [messagesAnchor, setMessagesAnchor] = useState<HTMLElement | null>(null);
-  // clicking the open trigger again closes the panel; every other click just re-anchors it
-  const onMessages = (el: HTMLElement) => setMessagesAnchor((current) => (current === el ? null : el));
-  const s = useFieldShell(onMessages);
+  const s = useFieldShell();
   const [navOpen, setNavOpen] = useState(false);
   const closeNav = () => setNavOpen(false);
   useServiceWorker();
@@ -39,9 +35,8 @@ export function FieldShell({ children }: { children: React.ReactNode }) {
   ) : null;
 
   return (
-    <>
       <AppShell
-        topbar={<FieldTopbar user={s.user} unreadMessages={s.unreadMessages} onMessages={setMessagesAnchor} onLogout={s.logout} onToggleNav={toggleNav} />}
+        topbar={<FieldTopbar user={s.user} unreadMessages={s.unreadMessages} onLogout={s.logout} onToggleNav={toggleNav} />}
         sidebar={<Sidebar campaign={s.user?.campaign} roleLabel={s.user?.roleLabel} items={s.railItems} adminItems={[]} expanded={s.sidebarExpanded} onToggle={s.toggleSidebar} />}
         bottomNav={<BottomNav items={s.bottomItems} moreItems={s.bottomMoreItems} />}
         mobileNav={
@@ -59,17 +54,5 @@ export function FieldShell({ children }: { children: React.ReactNode }) {
             makes Next drop the segment from prerendering (instant-navigation validation). */}
         {children}
       </AppShell>
-      <MessagesPanel
-        anchor={messagesAnchor}
-        open={!!messagesAnchor}
-        onOpenChange={(open, details) => {
-          if (open) return;
-          // base-ui closes on any outside press; a press on a trigger is handled by its own click (toggle)
-          if ((details?.event.target as Element | null)?.closest?.('[aria-haspopup="dialog"]')) return;
-          setMessagesAnchor(null);
-        }}
-        unread={s.unreadCount}
-      />
-    </>
   );
 }

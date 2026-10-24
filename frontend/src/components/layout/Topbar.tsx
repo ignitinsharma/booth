@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { preloadModal } from "@/lib/modal-registry";
 import { useModalStore } from "@/lib/modal-store";
+import { useAssignStore } from "@/features/assign/store";
 import { taskOptionsQuery } from "@/features/tasks/task-options";
 import { announcementBoothsQuery } from "@/features/announcements/announcement-options";
 import { messageOptionsQuery } from "@/features/messages/message-options";
@@ -27,7 +28,7 @@ type Props = {
   unreadMessages: boolean;
   openIssues: boolean;
   /** "Create" menu entries the user is allowed to use. */
-  createItems: ({ label: string; icon: LucideIcon } & ({ modal: "createTask" | "newAnnouncement" | "newMessage"; href?: never } | { href: string; modal?: never }))[];
+  createItems: ({ label: string; icon: LucideIcon } & ({ modal: "createTask" | "newAnnouncement" | "newMessage"; action?: never } | { action: "assign"; modal?: never }))[];
   onLogout: () => void;
   /** Toggles the sidebar (collapse/expand on desktop, opens the drawer on phones). */
   onToggleNav?: () => void;
@@ -73,7 +74,7 @@ export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout
                       <c.icon size={16} strokeWidth={1.75} /> {c.label}
                     </DropdownMenuItem>
                   ) : (
-                    <DropdownMenuItem key={c.href} render={<Link href={c.href} prefetch={false} />}>
+                    <DropdownMenuItem key={c.action} onClick={() => useAssignStore.getState().open()}>
                       <c.icon size={16} strokeWidth={1.75} /> {c.label}
                     </DropdownMenuItem>
                   )

@@ -1,8 +1,10 @@
 """JSON API messages routes."""
+from datetime import timezone
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 from ...constants import DELETED_USER
+from ...config import settings
 from ...db import get_db
 from ...models import Message, User
 from ...security import login_required, require_perm, staff_required
@@ -63,8 +65,11 @@ def message_thread(thread_id: int, user: User = Depends(login_required), db: Ses
     messaging.mark_read(db, t, user)
     db.commit()
     return ThreadOut(id=t.id, title=title, subtitle=subtitle, kind=t.kind.value, booth_id=t.booth_id,
+                     timezone=settings.timezone,
                      messages=[MessageOut(id=m.id, body=m.body, sender=m.sender.name if m.sender else DELETED_USER,
-                                          mine=m.sender_id == user.id, when=when(m.created_at)) for m in msgs])
+                                          sender_id=m.sender_id, mine=m.sender_id == user.id, when=when(m.created_at),
+                                          created_at=m.created_at.replace(tzinfo=timezone.utc).isoformat().replace("+00:00", "Z"))
+                               for m in msgs])
 
 
 @router.post("/messages/threads/{thread_id}", status_code=204)

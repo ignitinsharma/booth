@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { ClipboardPlus, CloudOff, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -9,6 +8,7 @@ import { useDashboard } from "../hooks/useDashboard";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { GADGET_GRID } from "@/components/shared/Gadget";
 import { ActivityGadget, AttentionGadget, HealthGadget, IssuesGadget, OverdueTasksGadget, OverviewGadget } from "./Gadgets";
+import { useAssignStore } from "@/features/assign/store";
 
 /** Jira-style dashboard: gadgets on a 12-column grid (DESIGN.md §3, §7). */
 export function DashboardScreen() {
@@ -44,7 +44,7 @@ export function DashboardScreen() {
               </CreateTaskButton>
             )}
             {d.canAssignPeople && (
-              <Button nativeButton={false} render={<Link href="/assign" />}>
+              <Button onClick={() => useAssignStore.getState().open()}>
                 <UserPlus /> Assign person
               </Button>
             )}

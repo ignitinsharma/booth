@@ -376,8 +376,10 @@ class MessageOut(BaseModel):
     id: int
     body: str
     sender: str
+    sender_id: int | None
     mine: bool
     when: str
+    created_at: str
 
 
 class ThreadOut(BaseModel):
@@ -386,6 +388,7 @@ class ThreadOut(BaseModel):
     subtitle: str
     kind: str
     booth_id: int | None
+    timezone: str
     messages: list[MessageOut]
 
 

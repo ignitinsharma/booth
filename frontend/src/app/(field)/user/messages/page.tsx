@@ -1,5 +1,6 @@
-import { FieldMessagesScreen } from "@/features/field/components/FieldMessagesScreen";
+import { Suspense } from "react";
+import { MessagesScreen } from "@/features/messages/components/MessagesScreen";
 
 export default function MessagesPage() {
-  return <FieldMessagesScreen />;
+  return <Suspense><MessagesScreen /></Suspense>;
 }

@@ -1,6 +1,8 @@
 """JSON auth API used by the Next.js frontend: CSRF token, login, logout, /me permissions."""
+from datetime import datetime, timezone
 from sqlalchemy import func, select
 
+from app.config import settings
 from app.models import Booth, Task, User
 from app.security import hash_password, verify_password
 from tests.conftest import ADMIN, FIELD, FIELD2, LEADER, Client, app
@@ -429,6 +431,10 @@ def test_messages_api(leader, field, db):
 
     d = leader.get(f"/api/v1/messages/threads/{thread.id}").json()  # opening marks it read
     assert d["messages"][-1]["body"] == "Reached the booth" and not d["messages"][-1]["mine"]
+    assert d["timezone"] == settings.timezone
+    assert d["messages"][-1]["sender_id"] == harpreet.id
+    assert datetime.fromisoformat(d["messages"][-1]["created_at"]).tzinfo == timezone.utc
+    assert d["messages"][-1]["created_at"].endswith("Z")
     assert next(t for t in leader.get("/api/v1/messages/threads").json() if t["id"] == thread.id)["unread"] == 0
 
     post = lambda body: leader.post(f"/api/v1/messages/threads/{thread.id}", json={"body": body},  # noqa: E731
@@ -439,6 +445,8 @@ def test_messages_api(leader, field, db):
     assert db.scalar(select(func.count()).select_from(Message).where(Message.thread_id == thread.id)) == count + 1
     last = leader.get(f"/api/v1/messages/threads/{thread.id}").json()["messages"][-1]
     assert last["body"] == "Thanks!" and last["mine"]
+    assert last["sender_id"] == simran.id
+    assert datetime.fromisoformat(last["created_at"]).tzinfo == timezone.utc
 
     other = Thread(kind=messaging.ThreadKind.direct)  # a conversation Simran is not part of
     db.add(other)

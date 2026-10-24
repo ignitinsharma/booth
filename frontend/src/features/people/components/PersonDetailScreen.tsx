@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { CircleCheck, ClipboardList, CloudOff, History, MapPin, MessageSquare, UserX, Users } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -19,6 +18,7 @@ import { PersonBooths } from "./PersonBooths";
 import { TempPasswordDialog } from "@/components/shared/TempPasswordDialog";
 import { Lozenge } from "@/components/ui/lozenge";
 import { useStaffTaskModal } from "@/features/tasks/hooks/useStaffTaskModal";
+import { useAssignStore } from "@/features/assign/store";
 
 export function PersonDetailScreen() {
   const { openTask, warmTask } = useStaffTaskModal();
@@ -73,7 +73,7 @@ export function PersonDetailScreen() {
                 <MessageSquare /> Message
               </NewMessageButton>
               {d.canManage && (
-                <Button nativeButton={false} render={<Link href={`/assign?person=${p.id}`} />}>
+                <Button onClick={() => useAssignStore.getState().open({ initialPersonId: p.id })}>
                   <MapPin /> Edit booths
                 </Button>
               )}

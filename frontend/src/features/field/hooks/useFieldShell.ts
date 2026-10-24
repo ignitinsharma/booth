@@ -13,7 +13,7 @@ import { fieldApi } from "../api";
 import { formatDisplayName } from "@/lib/format-display-name";
 
 /** The field app frame: who is signed in, the nav (sidebar + bottom bar) and its unread badge. Staff are sent to their dashboard. */
-export function useFieldShell(onMessages?: (el: HTMLElement) => void) {
+export function useFieldShell() {
   const { me } = useMe();
   const router = useRouter();
   const pathname = usePathname();
@@ -29,21 +29,19 @@ export function useFieldShell(onMessages?: (el: HTMLElement) => void) {
     if (me && !isField) router.replace("/dashboard");
   }, [me, isField, router]);
 
-  // the Messages panel has no page to load behind it: warm its list once, so opening it is instant
+  // Warm the shared inbox so opening Messages from the field navigation is instant.
   useEffect(() => {
     if (isField) void queryClient.prefetchQuery({ queryKey: ["message-threads"], queryFn: messagesApi.threads });
   }, [isField, queryClient]);
 
   const items: NavLink[] = fieldNav.map((item) => ({
     ...item,
-    onSelect: item.href === "/user/messages" ? onMessages : undefined,
     active: item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`) || !!item.also?.includes(pathname),
     count: item.badge === "messages" ? (data?.unread ?? 0) : item.badge === "announcements" ? Math.max(0, (data?.announcements ?? 0) - queuedNew) : 0,
   }));
 
   const bottom = items.filter((item) => item.bottom);
-  // the sidebar navigates to /user/messages; only the topbar icon and bottom tab open the popover
-  const railItems = items.map((item) => ({ ...item, onSelect: undefined }));
+  const railItems = items;
 
   return {
     user: me && {
@@ -56,7 +54,6 @@ export function useFieldShell(onMessages?: (el: HTMLElement) => void) {
     bottomItems: bottom,
     bottomMoreItems: items.filter((item) => !item.bottom),
     unreadMessages: (data?.unread ?? 0) > 0,
-    unreadCount: data?.unread ?? 0,
     sidebarExpanded,
     toggleSidebar,
     logout,

@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { CloudOff, UserPlus, UserX } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -13,6 +12,7 @@ import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { SkeletonTable } from "@/components/skeleton/SkeletonTable";
 import { usePeopleList } from "../hooks/usePeopleList";
 import { PEOPLE_COLUMNS, PersonRow } from "./PersonRow";
+import { useAssignStore } from "@/features/assign/store";
 
 export function PeopleListScreen() {
   const list = usePeopleList();
@@ -24,7 +24,7 @@ export function PeopleListScreen() {
         title="People"
         actions={
           list.canAssign && (
-            <Button nativeButton={false} render={<Link href="/assign" />}>
+            <Button onClick={() => useAssignStore.getState().open()}>
               <UserPlus /> Assign to booths
             </Button>
           )

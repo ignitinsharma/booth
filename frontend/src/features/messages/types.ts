@@ -10,7 +10,7 @@ export type ThreadSummary = {
   unread: number;
 };
 
-export type ChatMessage = { id: number; body: string; sender: string; mine: boolean; when: string };
+export type ChatMessage = { id: number; body: string; sender: string; sender_id: number | null; mine: boolean; when: string; created_at: string };
 
 export type Thread = {
   id: number;
@@ -18,6 +18,7 @@ export type Thread = {
   subtitle: string;
   kind: "booth" | "direct";
   booth_id: number | null;
+  timezone: string;
   messages: ChatMessage[];
 };
 

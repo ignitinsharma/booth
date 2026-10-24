@@ -17,15 +17,13 @@ type Props = {
   /** Undefined while loading: a skeleton is shown. */
   user?: User;
   unreadMessages: boolean;
-  /** Opens the messages panel beside the clicked icon. */
-  onMessages: (el: HTMLElement) => void;
   onLogout: () => void;
   /** Toggles the sidebar (collapse/expand on desktop, opens the drawer on phones). */
   onToggleNav?: () => void;
 };
 
 /** White 56px top bar for the field app (DESIGN.md §7): same frame as the staff one, no Create/search. */
-export function FieldTopbar({ user, unreadMessages, onMessages, onLogout, onToggleNav }: Props) {
+export function FieldTopbar({ user, unreadMessages, onLogout, onToggleNav }: Props) {
   const openModal = useModalStore((s) => s.open);
   return (
     <header className="flex h-14 items-center gap-2 border-b border-border bg-surface px-3 md:px-4">
@@ -36,7 +34,7 @@ export function FieldTopbar({ user, unreadMessages, onMessages, onLogout, onTogg
       </Link>
 
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1">
-        <IconButton icon={Mail} label="Messages" dot={unreadMessages} aria-haspopup="dialog" onClick={(e) => onMessages(e.currentTarget)} />
+        <IconButton href="/user/messages" icon={Mail} label="Messages" dot={unreadMessages} />
         {!user ? (
           <SkeletonCircle className="size-8" />
         ) : (

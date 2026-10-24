@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useShell } from "../hooks/useShell";
+import { AssignBoothsDialog } from "@/features/assign/components/AssignBoothsDialog";
 
 export function StaffShell({ children }: { children: React.ReactNode }) {
   const shell = useShell();
@@ -87,6 +88,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
       }
     >
       {children}
+      {shell.me?.permissions.includes("assign_people") && <AssignBoothsDialog />}
     </AppShell>
   );
 }

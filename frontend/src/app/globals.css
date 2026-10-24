@@ -17,6 +17,10 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  --color-chat-canvas: var(--chat-canvas);
+  --color-chat-received: var(--chat-received);
+  --color-chat-received-text: var(--chat-received-text);
+  --color-chat-received-border: var(--chat-received-border);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -38,12 +42,12 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  /* Small, crisp corners (DESIGN.md §2): nothing above 8px */
+  /* Controls stay crisp; assignment dialogs use the 12px card radius. */
   --radius-sm: 3px;
   --radius-md: 4px;
   --radius-lg: 8px;
   --radius-xl: 8px;
-  --radius-2xl: 8px;
+  --radius-2xl: 12px;
   --radius-3xl: 8px;
   --radius-4xl: 8px;
 }
@@ -111,6 +115,10 @@
 
 /* shadcn theme variables, pointed at our tokens. No dark theme in this app. */
 :root {
+  --chat-canvas: #f5f6f8;
+  --chat-received: #ffffff;
+  --chat-received-text: #172b4d;
+  --chat-received-border: #e2e8f0;
   --background: var(--color-page);
   --foreground: var(--color-text);
   --card: var(--color-surface);
@@ -145,6 +153,13 @@
   --sidebar-ring: var(--color-focus);
 }
 
+.dark {
+  --chat-canvas: #0b141a;
+  --chat-received: #ffffff;
+  --chat-received-text: #172b4d;
+  --chat-received-border: #e2e8f0;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -169,4 +184,50 @@
     linear-gradient(color-mix(in srgb, var(--color-border) 25%, transparent) 1px, transparent 1px),
     linear-gradient(90deg, color-mix(in srgb, var(--color-border) 25%, transparent) 1px, transparent 1px);
   background-size: 64px 64px;
+}
+
+@keyframes assign-dialog-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes assign-count-pop {
+  50% { transform: scale(1.08); }
+}
+
+@media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+  .assign-dialog[data-open] { animation: assign-dialog-enter 180ms ease-out both; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .assign-count-pop { animation: assign-count-pop 120ms ease-out; }
+}
+
+.chat-bubble-tail::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 13px;
+  background-color: inherit;
+  pointer-events: none;
+}
+
+.chat-bubble-sent.chat-bubble-tail::before {
+  right: -6px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.chat-bubble-received.chat-bubble-tail::before {
+  left: -6px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+@keyframes chat-message-enter {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-message-new { animation: chat-message-enter 220ms ease-out both; }
 }

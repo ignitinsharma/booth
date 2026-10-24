@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { ClipboardPlus, CloudOff, MapPinOff, MessageSquare, UserPlus } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -18,6 +17,7 @@ import { useBoothDetail } from "../hooks/useBoothDetail";
 import { BoothOverview } from "./BoothOverview";
 import { Lozenge } from "@/components/ui/lozenge";
 import { useStaffTaskModal } from "@/features/tasks/hooks/useStaffTaskModal";
+import { useAssignStore } from "@/features/assign/store";
 
 export function BoothDetailScreen() {
   const { openTask, warmTask } = useStaffTaskModal();
@@ -100,7 +100,7 @@ export function BoothDetailScreen() {
           }
           footer={
             d.canAssignPeople && (
-              <Button variant="outline" nativeButton={false} render={<Link href={`/assign?booth=${b.id}`} />}>
+              <Button variant="outline" onClick={() => useAssignStore.getState().open({ initialBoothIds: [b.id] })}>
                 <UserPlus /> Assign a person
               </Button>
             )

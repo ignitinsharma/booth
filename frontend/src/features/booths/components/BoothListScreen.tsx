@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { motion } from "motion/react";
 import { CloudOff, MapPinOff, Upload, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -16,6 +15,7 @@ import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useBoothList } from "../hooks/useBoothList";
 import { BoothCard } from "./BoothCard";
+import { useAssignStore } from "@/features/assign/store";
 
 export function BoothListScreen() {
   const list = useBoothList();
@@ -33,7 +33,7 @@ export function BoothListScreen() {
               </ImportButton>
             )}
             {list.canAssign && (
-              <Button nativeButton={false} render={<Link href="/assign" />}>
+              <Button onClick={() => useAssignStore.getState().open()}>
                 <UserPlus /> Assign person
               </Button>
             )}

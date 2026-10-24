@@ -1,7 +1,8 @@
 "use client";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import type { AssignOpenOptions } from "@/features/assign/store";
 import { peopleApi } from "../api";
 import type { AssignResult, Contact } from "../types";
 
@@ -13,119 +14,105 @@ export const CONTACT_OPTIONS: { value: Contact; label: string }[] = [
   { value: "all", label: "All selected booths" },
 ];
 
-export function useAssignForm() {
-  const router = useRouter();
+export function useAssignForm(options: AssignOpenOptions, onSaved: (result: AssignResult, name: string, phone: string) => void) {
   const queryClient = useQueryClient();
-  const params = useSearchParams();
   const { data, isPending, error, refetch } = useQuery({ queryKey: ["assign-options"], queryFn: peopleApi.assignOptions });
-
-  // The starting point comes from ?person= / ?booth=; only the user's changes are kept in state.
-  const urlPerson = data?.people.find((p) => p.id === Number(params.get("person")));
-  const urlBooth = data?.booths.find((b) => b.id === Number(params.get("booth")));
-  const [edits, setEdits] = useState<{ personId?: string; selected?: number[] }>({});
+  const [personId, setPersonId] = useState(options.initialPersonId ? String(options.initialPersonId) : NEW);
+  const [selectionEdit, setSelectionEdit] = useState<Set<number> | null>(null);
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [contact, setContact] = useState<Contact>("none");
-  const [created, setCreated] = useState<(AssignResult & { name: string; phone: string }) | null>(null);
-  const [copied, setCopied] = useState(false);
 
-  const personId = edits.personId ?? (urlPerson ? String(urlPerson.id) : NEW);
   const person = data?.people.find((p) => String(p.id) === personId);
-  const selected = new Set(edits.selected ?? (urlPerson ? urlPerson.booth_ids : urlBooth ? [urlBooth.id] : []));
   const isNew = personId === NEW;
   const booths = data?.booths ?? [];
-  const chosen = booths.filter((b) => selected.has(b.id)); // booth-number order, so "first" means the lowest number
+  const baseline = useMemo(() => new Set(person?.booth_ids ?? []), [person?.booth_ids]);
+  const initialSelection = useMemo(() => {
+    const ids = new Set(baseline);
+    if (personId === (options.initialPersonId ? String(options.initialPersonId) : NEW)) {
+      for (const id of options.initialBoothIds ?? []) ids.add(id);
+    }
+    return ids;
+  }, [baseline, options.initialBoothIds, options.initialPersonId, personId]);
+  const selected = selectionEdit ?? initialSelection;
+  const chosen = booths.filter((b) => selected.has(b.id));
+  const selectionChanged = selected.size !== baseline.size || [...selected].some((id) => !baseline.has(id));
+  const isDirty = selectionChanged || contact !== "none" || newName !== "" || newPhone !== "";
 
   const save = useMutation({
-    mutationFn: () =>
-      peopleApi.assign({
-        ...(isNew ? { new_name: newName, new_phone: newPhone } : { person_id: Number(personId) }),
-        booth_ids: chosen.map((b) => b.id),
-        contact,
-      }),
+    mutationFn: () => peopleApi.assign({
+      ...(isNew ? { new_name: newName, new_phone: newPhone } : { person_id: Number(personId) }),
+      booth_ids: chosen.map((b) => b.id),
+      contact,
+    }),
     onSuccess: async (result) => {
       await Promise.all(
         ["assign-options", "people", "person", "booths", "booth", "dashboard"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] })
         )
       );
-      // the phone as stored: last 10 digits (routers/auth.normalise_phone)
-      if (result.temp_password) setCreated({ ...result, name: newName.trim(), phone: newPhone.replace(/\D/g, "").slice(-10) });
-      else router.push(`/people/${result.person_id}`);
+      onSaved(result, isNew ? newName.trim() : person?.name ?? "", newPhone.replace(/\D/g, "").slice(-10));
     },
   });
 
-  // an old error goes away as soon as the user changes anything
-  const touch = () => save.isError && save.reset();
-  const setSelected = (ids: number[]) => {
-    touch();
-    setEdits((e) => ({ ...e, personId, selected: ids }));
-  };
+  const touch = () => { if (save.isError) save.reset(); };
+  const hasSaveError = save.isError;
+  const resetSave = save.reset;
+  const updateSelected = useCallback((update: (current: Set<number>) => Set<number>) => {
+    if (hasSaveError) resetSave();
+    setSelectionEdit((current) => update(new Set(current ?? initialSelection)));
+  }, [initialSelection, hasSaveError, resetSave]);
+
+  const ownerNames = useMemo(() => {
+    const owners = new Map<number, { id: number; name: string }[]>();
+    for (const item of data?.people ?? []) {
+      for (const id of item.booth_ids) owners.set(id, [...(owners.get(id) ?? []), { id: item.id, name: item.name }]);
+    }
+    return owners;
+  }, [data?.people]);
 
   return {
     isLoading: isPending,
     loadError: error?.message ?? "",
     retry: () => refetch(),
-    // an array, not an object: objects put number-like keys first, which would push "+ New person" to the end
     personItems: [
       { value: NEW, label: "+ New person" },
       ...(data?.people ?? []).map((p) => ({ value: String(p.id), label: `${p.name} (${p.phone})` })),
     ],
     personId,
     setPerson: (id: string | null) => {
-      const next = data?.people.find((p) => String(p.id) === id);
       touch();
-      setEdits({ personId: id ?? NEW, selected: next ? next.booth_ids : [] }); // preload their current booths
+      setPersonId(id ?? NEW);
+      const next = data?.people.find((p) => String(p.id) === id);
+      setSelectionEdit(new Set([...(next?.booth_ids ?? []), ...(options.initialBoothIds ?? [])]));
     },
+    person,
     isNew,
     newName,
-    setNewName: (v: string) => {
-      touch();
-      setNewName(v);
-    },
+    setNewName: (value: string) => { touch(); setNewName(value); },
     newPhone,
-    setNewPhone: (v: string) => {
-      touch();
-      setNewPhone(v);
-    },
-    booths: booths.map((b) => ({ ...b, selected: selected.has(b.id) })),
-    // computed from the latest state, so quick successive taps don't drop each other
-    toggleBooth: (id: number) => {
-      touch();
-      setEdits((e) => {
-        const cur = e.selected ?? [...selected];
-        return { ...e, personId, selected: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
-      });
-    },
-    selectUncovered: () => setSelected([...new Set([...selected, ...booths.filter((b) => !b.covered).map((b) => b.id)])]),
-    clearBooths: () => setSelected([]),
-    selectedSummary: chosen.length ? `${chosen.length} selected: ${chosen.map((b) => b.number).join(", ")}` : "none selected",
+    setNewPhone: (value: string) => { touch(); setNewPhone(value); },
+    booths,
+    selected,
+    baseline,
+    ownerNames,
+    toggleBooth: useCallback((id: number) => updateSelected((current) => {
+      if (current.has(id)) current.delete(id);
+      else current.add(id);
+      return current;
+    }), [updateSelected]),
+    selectBooths: useCallback((ids: number[]) => updateSelected((current) => {
+      for (const id of ids) current.add(id);
+      return current;
+    }), [updateSelected]),
+    clearBooths: useCallback(() => updateSelected(() => new Set<number>()), [updateSelected]),
+    selectedCount: chosen.length,
     contact,
-    setContact: (c: Contact) => {
-      touch();
-      setContact(c);
-    },
-    canSave: !save.isPending && (!isNew || (newName.trim() !== "" && newPhone.replace(/\D/g, "").length >= 10)),
-    isSaving: save.isPending || save.isSuccess,
+    setContact: (value: Contact) => { touch(); setContact(value); },
+    canSave: !save.isPending && selectionChanged && (isNew ? newName.trim() !== "" && newPhone.replace(/\D/g, "").length >= 10 : !!person),
+    isSaving: save.isPending,
+    isDirty,
     saveError: save.error?.message ?? "",
-    submit: (event: React.FormEvent) => {
-      event.preventDefault();
-      save.mutate();
-    },
-    cancel: () => router.back(),
-    heading: person ? `Edit booths for ${person.name}` : "Assign to booths",
-    // one-time login for a newly created person
-    created,
-    copied,
-    copyPassword: async () => {
-      if (!created?.temp_password) return;
-      try {
-        await navigator.clipboard.writeText(created.temp_password);
-        setCopied(true);
-      } catch {
-        // clipboard blocked: the password is still on screen
-      }
-    },
-    finishCreated: () => created && router.push(`/people/${created.person_id}`),
+    submit: (event: React.FormEvent) => { event.preventDefault(); if (!save.isPending) save.mutate(); },
   };
 }
