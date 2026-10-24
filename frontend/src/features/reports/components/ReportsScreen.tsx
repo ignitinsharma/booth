@@ -2,12 +2,11 @@
 import { CircleCheck, CloudOff, Download, MapPin, MapPinOff, TriangleAlert, UsersRound } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { SkeletonTable, StatTileSkeleton } from "@/components/shared/LoadingSkeletons";
 import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
-import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { useReports } from "../hooks/useReports";
 import { ReportHeader, ReportRow } from "./ReportRow";
 
@@ -28,37 +27,8 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   );
 }
 
-function TableSkeleton({ columns }: { columns: string }) {
-  return (
-    <Card size="sm" aria-hidden="true">
-      <CardContent className="flex flex-col gap-2 px-2">
-        <div className="hidden h-8 items-center gap-4 px-3 md:flex">
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-3 w-16" />
-        </div>
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className={cn("min-h-12 px-3 py-3", columns)}>
-            <Skeleton className="h-5 w-36 max-w-full" />
-            <div className="flex flex-wrap gap-3 md:contents">
-              {Array.from({ length: 6 }, (_, j) => <Skeleton key={j} className="h-4 w-12" />)}
-            </div>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
 function SummarySkeleton() {
-  return Array.from({ length: 4 }, (_, i) => (
-    <Card key={i} size="sm" aria-hidden="true" className="flex-row items-center gap-4 px-5">
-      <span className="flex size-8 shrink-0 items-center justify-center"><Skeleton className="size-5" /></span>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-7 w-12" />
-        <Skeleton className="h-3 w-24" />
-      </div>
-    </Card>
-  ));
+  return Array.from({ length: 4 }, (_, i) => <StatTileSkeleton key={i} />);
 }
 
 export function ReportsScreen() {
@@ -107,7 +77,7 @@ export function ReportsScreen() {
 
           <Section title="Booth performance" hint="lowest score first">
             {r.isLoading ? (
-              <TableSkeleton columns={BOOTH_COLUMNS} />
+              <SkeletonTable columns={BOOTH_COLUMNS} />
             ) : r.booths.length === 0 ? (
               <EmptyState icon={MapPin} title="No booths yet" message="Booths in your constituencies show up here." />
             ) : (
@@ -144,7 +114,7 @@ export function ReportsScreen() {
 
           <Section title="People performance">
             {r.isLoading ? (
-              <TableSkeleton columns={PEOPLE_COLUMNS} />
+              <SkeletonTable columns={PEOPLE_COLUMNS} />
             ) : r.people.length === 0 ? (
               <EmptyState icon={UsersRound} title="No people yet" message="People assigned to your booths show up here." />
             ) : (
