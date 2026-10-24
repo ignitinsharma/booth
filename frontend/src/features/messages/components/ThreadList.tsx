@@ -19,8 +19,22 @@ export function ThreadList({ threads, loading, error, onRetry, onOpen, variant =
   const cards = variant === "cards";
   if (loading) {
     return (
-      <div aria-busy aria-label="Loading conversations" className="flex flex-col gap-2 p-2">
-        {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-16 rounded-md" />)}
+      <div role="status" aria-busy="true" aria-label="Loading conversations" className={cards ? "flex flex-col gap-2" : "flex flex-col p-2"}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} aria-hidden="true" className={cn(
+            "flex min-h-16 items-start gap-3 px-3 py-3",
+            cards ? "rounded-lg border border-border bg-surface px-4" : "rounded-lg"
+          )}>
+            <Skeleton className="size-8 shrink-0 rounded-lg" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-4 w-32 max-w-2/3" />
+                <Skeleton className="h-3 w-10 shrink-0" />
+              </div>
+              <Skeleton className="h-3 w-44 max-w-3/4" />
+            </div>
+          </div>
+        ))}
       </div>
     );
   }

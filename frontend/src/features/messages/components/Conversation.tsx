@@ -76,7 +76,7 @@ export function Conversation(p: Props) {
         )}
       </div>
 
-      <ol ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5" aria-live="polite">
+      <ol ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5" aria-live="polite" aria-busy={p.loading} aria-label={p.loading ? "Loading messages" : undefined}>
         {p.error ? (
           <li className="m-auto flex flex-col items-center gap-2 text-sm">
             <span className="text-text">Couldn&apos;t load this conversation</span>
@@ -84,8 +84,13 @@ export function Conversation(p: Props) {
           </li>
         ) : p.loading ? (
           [0, 1, 2, 3].map((i) => (
-            <li key={i} aria-busy className={cn("w-2/3", i % 2 && "self-end")}>
-              <Skeleton className="h-12 rounded-lg" />
+            <li key={i} aria-hidden="true" className={cn("flex max-w-[85%] flex-col gap-1", i % 2 ? "items-end self-end" : "items-start")}>
+              {i % 2 === 0 && <Skeleton className="h-3 w-20" />}
+              <div className="space-y-2 rounded-lg border border-border/60 bg-surface px-4 py-3">
+                <Skeleton className={cn("h-4", i % 2 ? "w-32" : "w-44")} />
+                {i === 0 && <Skeleton className="h-4 w-28" />}
+              </div>
+              <Skeleton className="h-3 w-14" />
             </li>
           ))
         ) : (
