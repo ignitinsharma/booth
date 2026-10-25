@@ -37,14 +37,14 @@ export function FieldShell({ children }: { children: React.ReactNode }) {
   return (
       <AppShell
         topbar={<FieldTopbar user={s.user} unreadMessages={s.unreadMessages} onLogout={s.logout} onToggleNav={toggleNav} />}
-        sidebar={<Sidebar campaign={s.user?.campaign} roleLabel={s.user?.roleLabel} items={s.railItems} adminItems={[]} expanded={s.sidebarExpanded} onToggle={s.toggleSidebar} />}
+        sidebar={<Sidebar campaign={s.user?.campaign} roleLabel={s.user?.roleLabel} items={s.railItems} expanded={s.sidebarExpanded} onToggle={s.toggleSidebar} />}
         bottomNav={<BottomNav items={s.bottomItems} moreItems={s.bottomMoreItems} />}
         mobileNav={
           <Sheet open={navOpen} onOpenChange={setNavOpen}>
             <SheetContent side="left" className="gap-0 p-0">
               <SheetTitle className="sr-only">Navigation</SheetTitle>
               {/* no panel triggers in the drawer: sidebar links navigate, the popover lives in the top bar */}
-              <Sidebar campaign={s.user?.campaign} roleLabel={s.user?.roleLabel} items={s.railItems} adminItems={[]} expanded onNavigate={closeNav} className="w-full" />
+              <Sidebar campaign={s.user?.campaign} roleLabel={s.user?.roleLabel} items={s.railItems} expanded onNavigate={closeNav} className="w-full" />
             </SheetContent>
           </Sheet>
         }

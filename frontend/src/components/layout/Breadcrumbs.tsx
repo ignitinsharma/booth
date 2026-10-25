@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { adminNav, mainNav } from "@/config/nav";
+import { mainNav } from "@/config/nav";
 
-const SECTIONS = [...mainNav, ...adminNav].sort((a, b) => b.href.length - a.href.length);
+const SECTIONS = [...mainNav].sort((a, b) => b.href.length - a.href.length);
 
 /** "BoothOps › Section" from the URL; the section is a link once you are deeper than it (e.g. a booth's page). */
 export function Breadcrumbs() {

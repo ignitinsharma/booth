@@ -1,6 +1,5 @@
 "use client";
 import { FileUp, Loader2, Upload } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,13 +17,14 @@ type Props = {
   sample: string[];
   note?: string;
   constituencies: { id: number; name: string }[];
+  canAddConstituency: boolean;
   optionsLoading: boolean;
   optionsError: string;
   onRetryOptions: () => void;
   onBusyChange: (kind: ImportKind, running: boolean) => void;
 };
 
-export function ImportCard({ kind, title, constituencyLabel, sample, note, constituencies, optionsLoading, optionsError, onRetryOptions, onBusyChange }: Props) {
+export function ImportCard({ kind, title, constituencyLabel, sample, note, constituencies, canAddConstituency, optionsLoading, optionsError, onRetryOptions, onBusyChange }: Props) {
   const i = useImport(kind, constituencies);
   const id = useId();
   useEffect(() => { onBusyChange(kind, i.isRunning); }, [onBusyChange, kind, i.isRunning]);
@@ -52,7 +52,7 @@ export function ImportCard({ kind, title, constituencyLabel, sample, note, const
               </Select>
               {optionsLoading && <p className="text-xs text-text-subtle">Loading constituencies…</p>}
               {optionsError && <p role="alert" className="text-xs text-danger">Couldn&apos;t load constituencies. <Button type="button" variant="link" size="xs" onClick={onRetryOptions}>Try again</Button></p>}
-              {!optionsLoading && !optionsError && constituencies.length === 0 && <p className="text-xs text-text-subtle">Add a constituency first. <Button type="button" variant="link" size="xs" nativeButton={false} render={<Link href="/admin" />}>Go to Organisation</Button></p>}
+              {!optionsLoading && !optionsError && constituencies.length === 0 && <p className="text-xs text-text-subtle">{canAddConstituency ? "Add a constituency above to start importing." : "No constituency is available for this account."}</p>}
             </div>
 
             <div className="flex flex-col gap-2">

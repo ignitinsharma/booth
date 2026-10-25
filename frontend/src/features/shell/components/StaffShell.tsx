@@ -64,7 +64,6 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
           campaign={shell.user?.campaign}
           roleLabel={shell.user?.roleLabel}
           items={shell.railItems}
-          adminItems={shell.railAdminItems}
           expanded={shell.sidebarExpanded}
           onToggle={shell.toggleSidebar}
         />
@@ -78,7 +77,6 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
               campaign={shell.user?.campaign}
               roleLabel={shell.user?.roleLabel}
               items={shell.railItems}
-              adminItems={shell.railAdminItems}
               expanded
               onNavigate={closeNav}
               className="w-full"

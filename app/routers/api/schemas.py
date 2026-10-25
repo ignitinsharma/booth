@@ -599,33 +599,6 @@ class ReportOverviewOut(BaseModel):
     summary: ReportSummaryOut
 
 
-class ConstituencyOut(BaseModel):
-    id: int
-    name: str
-    booths: int
-
-
-class OrgTotalsOut(BaseModel):
-    constituencies: int
-    booths: int
-    covered_booths: int
-    uncovered_booths: int
-    coverage_percent: int | None
-    people: int        # field people
-    assignments: int
-    active_field_people: int
-    inactive_field_people: int
-    unassigned_field_people: int
-    supervisors: int
-
-
-class OrgOut(BaseModel):
-    name: str
-    is_tenant: bool
-    constituencies: list[ConstituencyOut]  # name order
-    totals: OrgTotalsOut
-
-
 class AccountOut(BaseModel):
     id: int
     name: str
@@ -686,17 +659,6 @@ class ImportOut(BaseModel):
     updated: int
     errors: list[ImportProblemOut]           # any problem means nothing was imported
     credentials: list[ImportCredentialOut]
-
-
-class PermissionRowOut(BaseModel):
-    key: str
-    label: str
-    grants: dict[str, bool | str]
-
-
-class PermissionsOut(BaseModel):
-    roles: list[dict[str, str]]  # [{"key", "label"}] in column order
-    rows: list[PermissionRowOut]
 
 
 class FieldBoothOut(BaseModel):

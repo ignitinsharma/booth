@@ -13,7 +13,7 @@ type Props = Omit<ComponentProps<typeof Button>, "onClick">;
 export function ImportButton({ onPointerEnter, onFocus, onTouchStart, ...props }: Props) {
   const open = useModalStore((s) => s.open);
   const options = importOptionsQuery();
-  const warm = usePrefetchOnIntent(options.queryKey, adminApi.org);
+  const warm = usePrefetchOnIntent(options.queryKey, adminApi.users);
   const preload = () => { preloadModal("importData"); warm.onPointerEnter(); };
   return <Button {...props}
     onPointerEnter={(event) => { preload(); onPointerEnter?.(event); }}

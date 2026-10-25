@@ -4,8 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ...db import get_db
 from ...models import Constituency, Role, User
-from ...security import PERMISSIONS, admin_required
-from ...labels import ROLE
+from ...security import admin_required
 from ...services import people as people_service
 from ...services import imports as import_service
 from ...services import org as org_service
@@ -13,31 +12,12 @@ from ...services import scope
 from ...services import users as user_service
 from ...timeutil import ago
 from .schemas import (
-    AccountCreatedOut, AccountIn, AccountOut, AccountsOut, ConstituencyIdsIn, ConstituencyOptionOut, ConstituencyOut,
-    CreatedOut, ImportCredentialOut, ImportOut, ImportProblemOut, NameIn, OrgOut, OrgTotalsOut, PermissionRowOut,
-    PermissionsOut, TempPasswordOut,
+    AccountCreatedOut, AccountIn, AccountOut, AccountsOut, ConstituencyIdsIn, ConstituencyOptionOut,
+    CreatedOut, ImportCredentialOut, ImportOut, ImportProblemOut, NameIn, TempPasswordOut,
 )
 
 
 router = APIRouter()
-
-
-@router.get("/admin/org", response_model=OrgOut)
-def admin_org(user: User = Depends(admin_required), db: Session = Depends(get_db)):
-    o = org_service.overview(db, user)
-    db.commit()  # get_org creates the organisation on first use
-    return OrgOut(name=o["org"].name, is_tenant=o["org"].is_tenant, totals=OrgTotalsOut(**o["totals"]),
-                  constituencies=[ConstituencyOut(id=c.id, name=c.name, booths=n) for c, n in o["rows"]])
-
-
-@router.post("/admin/org", status_code=204)
-def admin_org_rename(body: NameIn, user: User = Depends(admin_required), db: Session = Depends(get_db)):
-    try:
-        org_service.rename(db, user, body.name)
-    except org_service.OrgError as e:
-        raise HTTPException(400, str(e))
-    db.commit()
-    return Response(status_code=204)
 
 
 @router.post("/admin/constituencies", response_model=CreatedOut)
@@ -143,11 +123,3 @@ async def admin_import_people(constituency_id: int = Form(...), file: UploadFile
     result = import_service.import_people(db, user, const, rows, file.filename)
     db.commit()
     return _import_out(result)
-
-
-@router.get("/admin/permissions", response_model=PermissionsOut)
-def admin_permissions(user: User = Depends(admin_required)):
-    # rendered straight from the table the server enforces, so the page can't drift from the rules
-    return PermissionsOut(roles=[{"key": r.value, "label": ROLE[r.value]} for r in Role],
-                          rows=[PermissionRowOut(key=k, label=label, grants={r.value: g for r, g in grants.items()})
-                                for k, label, grants in PERMISSIONS])

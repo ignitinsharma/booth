@@ -654,32 +654,19 @@ def test_paged_booths_and_reports_keep_full_totals_and_exports(leader, field, db
         db.commit()
 
 
-def test_admin_org_api(admin, leader, field, db):
+def test_admin_constituencies_api(admin, leader, db):
     from app.models import AuditLog, Constituency
     csrf = admin.get("/api/v1/csrf").json()["token"]
     post = lambda url, body: admin.post(url, json=body, headers={"X-CSRF-Token": csrf})  # noqa: E731
-    o = admin.get("/api/v1/admin/org").json()
-    assert o["totals"]["constituencies"] == len(o["constituencies"]) >= 1
-    assert o["totals"]["booths"] == sum(c["booths"] for c in o["constituencies"])
-    assert [c["name"] for c in o["constituencies"]] == sorted(c["name"] for c in o["constituencies"])
-
     audits = lambda: db.scalar(select(func.count()).select_from(AuditLog))  # noqa: E731
     before = audits()
-    assert post("/api/v1/admin/org", {"name": "  "}).json()["detail"] == "Enter a name for the organisation"
-    assert post("/api/v1/admin/org", {"name": " Team Punjab "}).status_code == 204
-    assert admin.get("/api/v1/admin/org").json()["name"] == "Team Punjab"
-    assert post("/api/v1/admin/org", {"name": "Team Punjab"}).status_code == 204  # unchanged: no audit entry
-    assert audits() == before + 1
-
     new_id = post("/api/v1/admin/constituencies", {"name": "Amritsar North"}).json()["id"]
-    added = next(c for c in admin.get("/api/v1/admin/org").json()["constituencies"] if c["id"] == new_id)
-    assert added == {"id": new_id, "name": "Amritsar North", "booths": 0}
+    added = next(c for c in admin.get("/api/v1/admin/users").json()["constituencies"] if c["id"] == new_id)
+    assert added == {"id": new_id, "name": "Amritsar North"}
     assert post("/api/v1/admin/constituencies", {"name": "Amritsar North"}).status_code == 400
     assert post("/api/v1/admin/constituencies", {"name": ""}).status_code == 400
-    assert audits() == before + 2
+    assert audits() == before + 1
 
-    for c in (leader, field):
-        assert c.get("/api/v1/admin/org").status_code == 403
     lc = leader.get("/api/v1/csrf").json()["token"]
     assert leader.post("/api/v1/admin/constituencies", json={"name": "X"}, headers={"X-CSRF-Token": lc}).status_code == 403
     db.delete(db.get(Constituency, new_id))
@@ -863,19 +850,6 @@ def test_admin_import_xlsx_and_header_aliases(admin, db):
         db.delete(b)
     db.delete(const)
     db.commit()
-
-
-def test_admin_permissions_api(admin, leader, field):
-    from app.security import PERMISSIONS
-    r = admin.get("/api/v1/admin/permissions").json()
-    assert [x["key"] for x in r["roles"]] == ["admin", "leader", "field"]
-    assert r["roles"][0]["label"] == "Super admin"
-    assert [(x["key"], x["label"]) for x in r["rows"]] == [(k, label) for k, label, _ in PERMISSIONS]
-    for row, (_, _, grants) in zip(r["rows"], PERMISSIONS):
-        assert row["grants"] == {role.value: g for role, g in grants.items()}
-    assert next(x for x in r["rows"] if x["key"] == "view_reports")["grants"]["leader"] == "Own scope"
-    for c in (leader, field):
-        assert c.get("/api/v1/admin/permissions").status_code == 403
 
 
 def test_field_home_api(field, leader, db):

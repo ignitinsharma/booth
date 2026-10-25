@@ -1,25 +1,5 @@
 import type { Role } from "@/features/auth/types";
 
-/** GET /api/v1/admin/org (app/routers/api.py) */
-export type Org = {
-  name: string;
-  is_tenant: boolean;
-  constituencies: { id: number; name: string; booths: number }[];
-  totals: {
-    constituencies: number;
-    booths: number;
-    covered_booths: number;
-    uncovered_booths: number;
-    coverage_percent: number | null;
-    people: number;
-    assignments: number;
-    active_field_people: number;
-    inactive_field_people: number;
-    unassigned_field_people: number;
-    supervisors: number;
-  };
-};
-
 /** GET /api/v1/admin/users */
 export type Account = {
   id: number;
@@ -51,10 +31,4 @@ export type ImportResult = {
   updated: number;
   errors: { line: number; message: string }[];
   credentials: { name: string; phone: string; password: string }[];
-};
-
-/** GET /api/v1/admin/permissions: the PERMISSIONS table in app/security.py */
-export type Permissions = {
-  roles: { key: Role; label: string }[];
-  rows: { key: string; label: string; grants: Record<Role, boolean | string> }[];
 };

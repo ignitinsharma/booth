@@ -8,7 +8,6 @@ type Props = {
   campaign?: string;
   roleLabel?: string;
   items: NavLink[];
-  adminItems: NavLink[];
   /** Expanded shows labels (240px); collapsed is a 64px icon rail. */
   expanded: boolean;
   /** Omit inside a drawer: no collapse control is shown. */
@@ -85,7 +84,7 @@ function Group({ title, items, expanded, first, onNavigate }: { title: string; i
 }
 
 /** Labeled Jira-style sidebar (DESIGN.md §7) that collapses to a 64px icon rail. */
-export function Sidebar({ campaign, roleLabel, items, adminItems, expanded, onToggle, onNavigate, className }: Props) {
+export function Sidebar({ campaign, roleLabel, items, expanded, onToggle, onNavigate, className }: Props) {
   return (
     <nav
       aria-label="Main"
@@ -99,7 +98,6 @@ export function Sidebar({ campaign, roleLabel, items, adminItems, expanded, onTo
           </div>
         )}
         <Group title="Campaign" items={items} expanded={expanded} first onNavigate={onNavigate} />
-        {adminItems.length > 0 && <Group title="Admin" items={adminItems} expanded={expanded} onNavigate={onNavigate} />}
       </div>
       {onToggle && (
         <div className={cn("border-t border-border p-2", !expanded && "flex justify-center")}>
