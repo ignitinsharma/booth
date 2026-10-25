@@ -21,8 +21,8 @@ type Props = {
 
 export function InboxThreads({ threads, loading, error, onRetry, onOpen }: Props) {
   const [query, setQuery] = useState("");
-  const needle = query.trim().toLocaleLowerCase();
-  const visible = threads.filter((thread) => `${thread.title} ${thread.subtitle}`.toLocaleLowerCase().includes(needle));
+  const needle = query.toLocaleLowerCase().replace(/\s+/g, "");
+  const visible = threads.filter((thread) => `${thread.title} ${thread.subtitle}`.toLocaleLowerCase().replace(/\s+/g, "").includes(needle));
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface">
@@ -40,7 +40,7 @@ export function InboxThreads({ threads, loading, error, onRetry, onOpen }: Props
         ) : threads.length === 0 ? (
           <EmptyCard icon={MessageSquare}>No conversations yet.</EmptyCard>
         ) : visible.length === 0 ? (
-          <p className="p-4 text-sm text-text-subtle">No conversations match your search.</p>
+          <p className="flex h-full items-center justify-center px-4 text-center text-sm text-text-subtle">No conversations match your search.</p>
         ) : (
           <ul className="flex flex-col">
             {visible.map((thread) => (
