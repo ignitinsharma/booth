@@ -500,6 +500,14 @@ class BoothOut(BaseModel):
     last_active: str
 
 
+class BoothPageOut(BaseModel):
+    items: list[BoothOut]
+    next_cursor: str | None
+    total: int
+    filtered_total: int
+    counts: dict[str, int]
+
+
 class TaskOut(BaseModel):
     id: int
     title: str
@@ -571,6 +579,23 @@ class ReportOut(BaseModel):
     summary: ReportSummaryOut
     booths: list[ReportBoothOut]  # lowest score first
     people: list[ReportPersonOut]
+
+
+class ReportBoothPageOut(BaseModel):
+    items: list[ReportBoothOut]
+    next_cursor: str | None
+
+
+class ReportPersonPageOut(BaseModel):
+    items: list[ReportPersonOut]
+    next_cursor: str | None
+
+
+class ReportOverviewOut(BaseModel):
+    range: str
+    label: str
+    date: str
+    summary: ReportSummaryOut
 
 
 class ConstituencyOut(BaseModel):

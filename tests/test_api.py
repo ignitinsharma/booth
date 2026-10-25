@@ -1,6 +1,6 @@
 """JSON auth API used by the Next.js frontend: CSRF token, login, logout, /me permissions."""
 from datetime import datetime, timezone
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.config import settings
 from app.models import Booth, Task, User
@@ -557,6 +557,75 @@ def test_reports_api(leader, admin, field, db):
     assert res.text.startswith("﻿Name,Phone,Booths") and 'filename="people-7d-' in res.headers["content-disposition"]
     assert db.scalar(select(func.count()).select_from(AuditLog)) == before + 2
     assert field.get("/api/v1/reports/booths.csv").status_code == 403
+
+
+def test_paged_booths_and_reports_keep_full_totals_and_exports(leader, field, db):
+    import csv
+    import io
+    from app.models import Role
+
+    leader_user = db.scalar(select(User).where(User.phone == LEADER))
+    existing = db.scalar(select(Booth).where(Booth.number == 14))
+    booths = [Booth(constituency_id=existing.constituency_id, number=1000 + i, village=f"Page village {i}")
+              for i in range(219)]
+    people = [User(name="Page Person", organisation_id=leader_user.organisation_id,
+                   password_hash="unused", role=Role.field) for _ in range(45)]
+    db.add_all([*booths, *people])
+    db.commit()
+    booth_ids = [b.id for b in booths]
+    person_ids = [p.id for p in people]
+    try:
+        expected_booths = leader.get("/api/v1/booths").json()
+        page = leader.get("/api/v1/booths/page").json()
+        first = page
+        items = list(page["items"])
+        while page["next_cursor"]:
+            page = leader.get(f'/api/v1/booths/page?after={page["next_cursor"]}').json()
+            items.extend(page["items"])
+        assert len(first["items"]) == 40 and page["next_cursor"] is None
+        assert first["total"] == first["filtered_total"] == len(expected_booths) == len(items) == 243
+        assert [b["id"] for b in items] == [b["id"] for b in sorted(expected_booths, key=lambda b: (b["number"], b["id"]))]
+        filtered = leader.get("/api/v1/booths/page?filter=Uncovered&q=Page%20village").json()
+        assert filtered["filtered_total"] == filtered["counts"]["Uncovered"] == 219
+        assert filtered["counts"]["All"] == 219
+        assert leader.get("/api/v1/booths/page?after=bad").status_code == 400
+
+        for rng in ("today", "7d", "30d"):
+            legacy = leader.get(f"/api/v1/reports?range={rng}").json()
+            overview = leader.get(f"/api/v1/reports/overview?range={rng}").json()
+            assert overview["range"] == rng and overview["summary"] == legacy["summary"]
+            page = leader.get(f"/api/v1/reports/booths/page?range={rng}").json()
+            report_booths = page["items"]
+            while page["next_cursor"]:
+                page = leader.get(f'/api/v1/reports/booths/page?range={rng}&after={page["next_cursor"]}').json()
+                report_booths.extend(page["items"])
+            assert len(report_booths) == overview["summary"]["booths"]
+            assert len({b["id"] for b in report_booths}) == len(report_booths)
+            assert [(b["score"], b["id"]) for b in report_booths] == sorted(
+                (b["score"], b["id"]) for b in legacy["booths"])
+
+            page = leader.get(f"/api/v1/reports/people/page?range={rng}").json()
+            report_people = page["items"]
+            while page["next_cursor"]:
+                page = leader.get(f'/api/v1/reports/people/page?range={rng}&after={page["next_cursor"]}').json()
+                report_people.extend(page["items"])
+            assert len(report_people) == overview["summary"]["people"]
+            assert [(p["name"], p["id"]) for p in report_people] == sorted(
+                (p["name"], p["id"]) for p in legacy["people"])
+
+            for kind, expected in (("booths", len(report_booths)), ("people", len(report_people))):
+                res = leader.get(f"/api/v1/reports/{kind}.csv?range={rng}")
+                assert len(list(csv.reader(io.StringIO(res.text)))) == expected + 1
+
+        assert field.get("/api/v1/reports/overview").status_code == 403
+        assert field.get("/api/v1/reports/booths/page").status_code == 403
+        assert field.get("/api/v1/reports/people/page").status_code == 403
+        assert leader.get("/api/v1/reports/booths/page?after=bad").status_code == 400
+        assert leader.get("/api/v1/reports/people/page?after=bad").status_code == 400
+    finally:
+        db.execute(delete(Booth).where(Booth.id.in_(booth_ids)))
+        db.execute(delete(User).where(User.id.in_(person_ids)))
+        db.commit()
 
 
 def test_admin_org_api(admin, leader, field, db):

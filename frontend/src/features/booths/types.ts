@@ -20,6 +20,14 @@ export type Booth = {
   last_active: string;
 };
 
+export type BoothPage = {
+  items: Booth[];
+  next_cursor: string | null;
+  total: number;
+  filtered_total: number;
+  counts: Record<string, number>;
+};
+
 /** GET /api/v1/booths/{id} (BoothDetailOut in app/routers/api.py) */
 export type BoothDetail = {
   id: number;

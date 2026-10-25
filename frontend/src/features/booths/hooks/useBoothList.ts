@@ -1,12 +1,11 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { plural } from "@/lib/format";
 import { HEALTH } from "@/lib/health";
 import { boothsApi } from "../api";
-import type { Booth } from "../types";
 
 // URL values match the old Jinja page, so /booths?filter=Critical links keep working
 const FILTERS = [
@@ -18,17 +17,6 @@ const FILTERS = [
 ] as const;
 export type BoothFilter = (typeof FILTERS)[number]["value"];
 
-function inFilter(b: Booth, filter: BoothFilter) {
-  if (filter === "All") return true;
-  if (filter === "Uncovered") return !b.covered;
-  return b.status === filter.toLowerCase();
-}
-
-function matches(b: Booth, q: string) {
-  const ql = q.trim().toLowerCase();
-  return !ql || String(b.number) === ql || b.village.toLowerCase().includes(ql) || b.people.some((p) => p.toLowerCase().includes(ql));
-}
-
 export function useBoothList() {
   const router = useRouter();
   const pathname = usePathname();
@@ -37,7 +25,15 @@ export function useBoothList() {
   const filter = (FILTERS.find((f) => f.value === params.get("filter"))?.value ?? "All") as BoothFilter;
   const [query, setQuery] = useState(params.get("q") ?? "");
 
-  const { data, isPending, error, refetch } = useQuery({ queryKey: ["booths"], queryFn: boothsApi.list });
+  const pages = useInfiniteQuery({
+    queryKey: ["booths", "page", filter, query.trim()],
+    queryFn: ({ pageParam, signal }) => boothsApi.page(filter, query.trim(), pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    gcTime: 0,
+  });
+  const fetchNextPage = pages.fetchNextPage;
+  const loadMore = useCallback(() => { void fetchNextPage(); }, [fetchNextPage]);
 
   // keep filter + search in the URL so links and refreshes restore the view
   const sync = (next: { filter?: BoothFilter; q?: string }) => {
@@ -49,19 +45,23 @@ export function useBoothList() {
     router.replace(sp.size ? `${pathname}?${sp}` : pathname, { scroll: false });
   };
 
-  const searched = (data ?? []).filter((b) => matches(b, query)).sort((a, b) => a.number - b.number);
-  const shown = searched.filter((b) => inFilter(b, filter));
-  const total = data?.length ?? 0;
+  const first = pages.data?.pages[0];
+  const shown = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const total = first?.total ?? 0;
 
   return {
-    isLoading: isPending,
-    error: error?.message ?? "",
-    retry: () => refetch(),
-    subtitle: me && data ? `${shown.length === total ? plural(total, "booth") : `${shown.length} of ${total} booths`} · ${me.campaign}` : "",
+    isLoading: pages.isPending,
+    error: pages.error?.message ?? "",
+    hasRows: shown.length > 0,
+    retry: () => first ? pages.fetchNextPage() : pages.refetch(),
+    isFetchingNextPage: pages.isFetchingNextPage,
+    loadMore,
+    hasNextPage: pages.hasNextPage,
+    subtitle: me && first ? `${first.filtered_total === total ? plural(total, "booth") : `${first.filtered_total} of ${total} booths`} · ${me.campaign}` : "",
     canImport: can("import_data"),
     canAssign: can("assign_people"),
     filter,
-    filters: FILTERS.map((f) => ({ ...f, count: data ? searched.filter((b) => inFilter(b, f.value)).length : undefined })),
+    filters: FILTERS.map((f) => ({ ...f, count: first?.counts[f.value] })),
     setFilter: (f: BoothFilter) => sync({ filter: f }),
     query,
     setQuery: (q: string) => {
