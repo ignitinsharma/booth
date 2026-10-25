@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useLogout } from "@/features/auth/hooks/useLogout";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { ROLE_LABEL } from "@/features/auth/types";
-import { adminNav, BOTTOM_NAV_SIZE, mainNav, type NavItem, type NavLink } from "@/config/nav";
+import { BOTTOM_NAV_SIZE, mainNav, type NavItem, type NavLink } from "@/config/nav";
 import { useStoredFlag } from "@/hooks/useStoredFlag";
 import { shellApi } from "../api";
 import { formatDisplayName } from "@/lib/format-display-name";
@@ -35,8 +35,6 @@ export function useShell() {
       }));
 
   const main = resolve(mainNav);
-  const admin = resolve(adminNav);
-
   return {
     me,
     isLoading,
@@ -48,7 +46,6 @@ export function useShell() {
       campaign: me.campaign,
     },
     railItems: main,
-    railAdminItems: admin,
     // the Topbar "Create" menu: only what this person may do
     createItems: [
       { modal: "createTask" as const, label: "Task", icon: ClipboardPlus, permission: "create_task" as const },
@@ -57,7 +54,7 @@ export function useShell() {
       { action: "assign" as const, label: "Assign person to booths", icon: UserPlus, permission: "assign_people" as const },
     ].filter((c) => can(c.permission)),
     bottomItems: main.slice(0, BOTTOM_NAV_SIZE),
-    bottomMoreItems: [...main.slice(BOTTOM_NAV_SIZE), ...admin],
+    bottomMoreItems: main.slice(BOTTOM_NAV_SIZE),
     unreadMessages: (counts?.messages ?? 0) > 0,
     openIssues: (counts?.issues ?? 0) > 0,
     sidebarExpanded,

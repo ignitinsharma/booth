@@ -13,12 +13,34 @@ import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
 import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { fadeUp, stagger } from "@/lib/motion";
+import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
 import { useBoothList } from "../hooks/useBoothList";
 import { BoothCard } from "./BoothCard";
 import { useAssignStore } from "@/features/assign/store";
 
 export function BoothListScreen() {
   const list = useBoothList();
+  const sentinel = useInfiniteScroll(!!list.hasNextPage && !list.isFetchingNextPage && !list.error, list.loadMore);
+  const skeletonCards = (count: number) => (
+    <SkeletonCardGrid count={count}>
+      {() => (
+        <SkeletonCard className="h-full gap-3 px-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <SkeletonLine className="h-5 w-24" />
+              <SkeletonLine className="h-3 w-40 max-w-full" />
+            </div>
+            <SkeletonPill />
+          </div>
+          <SkeletonLine className="h-4 w-48 max-w-full" />
+          <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/60 pt-3">
+            <SkeletonLine className="h-3 w-32" />
+            <SkeletonLine className="h-3 w-16" />
+          </div>
+        </SkeletonCard>
+      )}
+    </SkeletonCardGrid>
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -46,7 +68,7 @@ export function BoothListScreen() {
         <SearchInput value={list.query} onChange={list.setQuery} placeholder="Booth number, village or person" expandFrom="lg" />
       </div>
 
-      {list.error ? (
+      {list.error && !list.hasRows ? (
         <EmptyState
           icon={CloudOff}
           title="Couldn't load booths"
@@ -55,24 +77,7 @@ export function BoothListScreen() {
         />
       ) : list.isLoading ? (
         <SkeletonRegion label="Loading booths">
-          <SkeletonCardGrid count={6}>
-            {() => (
-              <SkeletonCard className="h-full gap-3 px-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <SkeletonLine className="h-5 w-24" />
-                    <SkeletonLine className="h-3 w-40 max-w-full" />
-                  </div>
-                  <SkeletonPill />
-                </div>
-                <SkeletonLine className="h-4 w-48 max-w-full" />
-                <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/60 pt-3">
-                  <SkeletonLine className="h-3 w-32" />
-                  <SkeletonLine className="h-3 w-16" />
-                </div>
-              </SkeletonCard>
-            )}
-          </SkeletonCardGrid>
+          {skeletonCards(6)}
         </SkeletonRegion>
       ) : list.booths.length === 0 ? (
         <EmptyState
@@ -82,23 +87,28 @@ export function BoothListScreen() {
           action={list.isFiltered && <Button variant="outline" onClick={list.clear}>Clear filters</Button>}
         />
       ) : (
-        <motion.ul variants={stagger} initial="hidden" animate="show" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {list.booths.map((b) => (
-            <motion.li key={b.id} variants={fadeUp} className="flex flex-col">
-              <BoothCard
-                id={b.id}
-                number={b.number}
-                village={b.village}
-                electorsText={b.electorsText}
-                peopleText={b.peopleText}
-                workText={b.workText}
-                score={b.score}
-                overdue={b.overdue_tasks}
-                health={b.health}
-              />
-            </motion.li>
-          ))}
-        </motion.ul>
+        <>
+          <motion.ul variants={stagger} initial="hidden" animate="show" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {list.booths.map((b) => (
+              <motion.li key={b.id} variants={fadeUp} className="flex flex-col">
+                <BoothCard
+                  id={b.id}
+                  number={b.number}
+                  village={b.village}
+                  electorsText={b.electorsText}
+                  peopleText={b.peopleText}
+                  workText={b.workText}
+                  score={b.score}
+                  overdue={b.overdue_tasks}
+                  health={b.health}
+                />
+              </motion.li>
+            ))}
+          </motion.ul>
+          {list.isFetchingNextPage && <SkeletonRegion label="Loading more booths">{skeletonCards(3)}</SkeletonRegion>}
+          {list.error && <div role="alert" className="flex items-center gap-3 text-sm text-danger">{list.error}<Button variant="outline" onClick={list.retry}>Retry</Button></div>}
+          {list.hasNextPage && !list.error && <div ref={sentinel} className="h-px" aria-hidden="true" />}
+        </>
       )}
     </div>
   );

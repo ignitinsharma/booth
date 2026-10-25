@@ -7,10 +7,10 @@ booths/tasks ever reach the tens of thousands).
 """
 import re
 
-from sqlalchemy import String, and_, cast, or_, select
+from sqlalchemy import String, and_, cast, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..models import Assignment, Booth, Constituency, Issue, Task, User
+from ..models import Assignment, Booth, Constituency, Issue, Role, Task, User
 from . import scope
 
 CANDIDATES = 50  # rows fetched per entity before ranking
@@ -30,6 +30,14 @@ def normalize(q: str) -> str:
 
 def digits(q: str) -> str:
     return re.sub(r"\D", "", q)
+
+
+def identifier_number(q: str, kind: str) -> int | None:
+    match = re.fullmatch(r"(?:(booth|task|issue)\s*)?#?\s*(\d+)", q, re.IGNORECASE)
+    if not match or (match.group(1) and match.group(1).casefold() != kind):
+        return None
+    number = int(match.group(2))
+    return number if number <= MAX_INT else None
 
 
 def _rank(text: str | None, q: str) -> int:
@@ -86,15 +94,17 @@ def run(db: Session, user: User, q: str) -> dict:
     folded = q.casefold()
     q_words = folded.split()
     phone_digits = digits(q)
-    number = int(phone_digits) if phone_digits.isdigit() and int(phone_digits) <= MAX_INT else None
-    number_prefix = phone_digits if number is not None else None
+    booth_number = identifier_number(q, "booth")
+    task_number = identifier_number(q, "task")
+    issue_number = identifier_number(q, "issue")
+    number_prefix = phone_digits if booth_number is not None else None
     ids = scope.booth_ids(user)
 
     booth_conds = [
         _word_conditions(Booth.village, q_words),
         _word_conditions(Booth.polling_location, q_words),
         _word_conditions(Constituency.name, q_words),
-        *_number_conditions(Booth.number, number, number_prefix),
+        *_number_conditions(Booth.number, booth_number, number_prefix),
     ]
     booths = list(db.scalars(
         select(Booth).join(Booth.constituency)
@@ -104,10 +114,14 @@ def run(db: Session, user: User, q: str) -> dict:
     ))
 
     people_conds = [_word_conditions(User.name, q_words)]
+    compact = re.sub(r"\s+", "", folded)
+    people_conds.append(func.replace(User.name, " ", "").ilike(f"%{compact}%"))
     if len(phone_digits) >= 3:
-        people_conds.append(User.phone.ilike(f"%{phone_digits}%"))
+        people_conds.append(and_(User.role != Role.admin, User.phone.ilike(f"%{phone_digits}%")))
+    people_query = (select(User).where(User.id.in_(scope.org_user_ids(user)))
+                    if user.role == Role.admin else scope.people_query(user))
     people = list(db.scalars(
-        scope.people_query(user).where(or_(*people_conds)).order_by(User.name).limit(CANDIDATES)
+        people_query.where(or_(*people_conds)).order_by(User.name).limit(CANDIDATES)
         .options(selectinload(User.assignments).selectinload(Assignment.booth))
     ))
 
@@ -116,8 +130,8 @@ def run(db: Session, user: User, q: str) -> dict:
         _word_conditions(Task.instructions, q_words),
         Task.assignee.has(_word_conditions(User.name, q_words)),
     ]
-    if number is not None:
-        task_conds.append(Task.id == number)
+    if task_number is not None:
+        task_conds.append(Task.id == task_number)
     tasks = list(db.scalars(
         select(Task).where(Task.booth_id.in_(ids), or_(*task_conds))
         .order_by(Task.created_at.desc()).limit(CANDIDATES)
@@ -125,8 +139,8 @@ def run(db: Session, user: User, q: str) -> dict:
     ))
 
     issue_conds = [_word_conditions(Issue.text, q_words)]
-    if number is not None:
-        issue_conds.append(Issue.id == number)
+    if issue_number is not None:
+        issue_conds.append(Issue.id == issue_number)
     issues = list(db.scalars(
         select(Issue).where(Issue.booth_id.in_(ids), or_(*issue_conds))
         .order_by(Issue.created_at.desc()).limit(CANDIDATES)
@@ -135,7 +149,7 @@ def run(db: Session, user: User, q: str) -> dict:
 
     def booth_score(b: Booth) -> int:
         return max(
-            _IDENTIFIER if number is not None and b.number == number
+            _IDENTIFIER if booth_number is not None and b.number == booth_number
             else 80 if number_prefix and str(b.number).startswith(number_prefix) else 0,
             _rank(b.village, folded),
             _rank(b.polling_location, folded) - 5,
@@ -143,11 +157,12 @@ def run(db: Session, user: User, q: str) -> dict:
         )
 
     def person_score(p: User) -> int:
-        return max(_phone_rank(p.phone or "", folded, phone_digits), _rank(p.name, folded))
+        phone_score = _phone_rank(p.phone or "", folded, phone_digits) if p.role != Role.admin else 0
+        return max(phone_score, _rank(p.name, folded), _rank(p.name.replace(" ", ""), compact))
 
     def task_score(t: Task) -> int:
         return max(
-            _IDENTIFIER if number is not None and t.id == number else 0,
+            _IDENTIFIER if task_number is not None and t.id == task_number else 0,
             _rank(t.title, folded),
             _rank(t.instructions, folded) - 10,
             _rank(t.assignee.name, folded) - 15 if t.assignee else 0,
@@ -155,7 +170,7 @@ def run(db: Session, user: User, q: str) -> dict:
 
     def issue_score(i: Issue) -> int:
         return max(
-            _IDENTIFIER if number is not None and i.id == number else 0,
+            _IDENTIFIER if issue_number is not None and i.id == issue_number else 0,
             _rank(i.text, folded),
         )
 

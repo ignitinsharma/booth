@@ -1,15 +1,17 @@
 "use client";
-import { CircleCheck, CloudOff, Download, MapPin, MapPinOff, TriangleAlert, UsersRound } from "lucide-react";
+import { CircleCheck, CloudOff, Download, Loader2, MapPin, MapPinOff, TriangleAlert, UsersRound } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChoiceGroup } from "@/components/ui/choice-group";
+import { PageTabs } from "@/components/ui/page-tabs";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { SkeletonStatCard } from "@/components/skeleton/SkeletonStatCard";
 import { SkeletonTable } from "@/components/skeleton/SkeletonTable";
 import { useReports } from "../hooks/useReports";
+import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
 import { ReportHeader, ReportRow } from "./ReportRow";
 
 const BOOTH_COLUMNS =
@@ -39,6 +41,7 @@ function SummarySkeleton() {
 
 export function ReportsScreen() {
   const r = useReports();
+  const sentinel = useInfiniteScroll(!!r.hasNextPage && !r.isFetchingNextPage && !r.error, r.loadMore);
 
   return (
     <div className="flex flex-col gap-6">
@@ -48,11 +51,11 @@ export function ReportsScreen() {
         actions={
           r.canExport && (
             <>
-              <Button className="flex-1 sm:flex-none" nativeButton={false} render={<a href={r.csv.booths} download />}>
-                <Download /> Booths CSV
+              <Button className="flex-1 sm:flex-none" onClick={() => void r.download("booths")} disabled={r.downloading !== null}>
+                {r.downloading === "booths" ? <Loader2 className="animate-spin" /> : <Download />} Booths CSV
               </Button>
-              <Button className="flex-1 sm:flex-none" variant="outline" nativeButton={false} render={<a href={r.csv.people} download />}>
-                <Download /> People CSV
+              <Button className="flex-1 sm:flex-none" variant="outline" onClick={() => void r.download("people")} disabled={r.downloading !== null}>
+                {r.downloading === "people" ? <Loader2 className="animate-spin" /> : <Download />} People CSV
               </Button>
             </>
           )
@@ -60,30 +63,33 @@ export function ReportsScreen() {
       />
 
       <ChoiceGroup label="Date range" items={r.ranges} value={r.range} onChange={r.setRange} />
+      <PageTabs label="Report view" items={r.views} value={r.view} onChange={r.setView} />
 
-      {r.error ? (
-        <EmptyState icon={CloudOff} title="Couldn't load reports" message={r.error} action={<Button variant="outline" onClick={r.retry}>Try again</Button>} />
-      ) : (
-        <SkeletonRegion
-          label={`Loading report for ${r.ranges.find((range) => range.value === r.range)?.label}`}
-          busy={r.isLoading}
-          className="flex flex-col gap-8"
-        >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {r.isLoading ? (
-              <SummarySkeleton />
-            ) : r.summary ? (
-              <>
-                <StatTile label="Booths" value={r.summary.booths} icon={MapPin} iconStyle="primary" />
-                <StatTile label="Tasks completed" value={r.summary.done} icon={CircleCheck} iconStyle="primary" />
-                <StatTile label="Issues raised" value={r.summary.issues} icon={TriangleAlert} iconStyle="primary" />
-                <StatTile label="Booths with nobody" value={r.summary.uncovered} icon={MapPinOff} iconStyle="primary" href="/booths?filter=Uncovered" />
-              </>
-            ) : (
-              <SummarySkeleton />
-            )}
-          </div>
+      <div className="flex flex-col gap-8">
+        {r.summaryError ? (
+          <EmptyState icon={CloudOff} title="Couldn't load report totals" message={r.summaryError} action={<Button variant="outline" onClick={r.retrySummary}>Try again</Button>} />
+        ) : (
+          <SkeletonRegion label="Loading report totals" busy={r.summaryLoading}>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {r.summaryLoading ? (
+                <SummarySkeleton />
+              ) : r.summary ? (
+                <>
+                  <StatTile label="Booths" value={r.summary.booths} icon={MapPin} iconStyle="primary" />
+                  <StatTile label="Tasks completed" value={r.summary.done} icon={CircleCheck} iconStyle="primary" />
+                  <StatTile label="Issues raised" value={r.summary.issues} icon={TriangleAlert} iconStyle="primary" />
+                  <StatTile label="Booths with nobody" value={r.summary.uncovered} icon={MapPinOff} iconStyle="primary" href="/booths?filter=Uncovered" />
+                </>
+              ) : (
+                <SummarySkeleton />
+              )}
+            </div>
+          </SkeletonRegion>
+        )}
 
+        {r.error && !r.hasRows ? (
+          <EmptyState icon={CloudOff} title="Couldn't load reports" message={r.error} action={<Button variant="outline" onClick={r.retry}>Try again</Button>} />
+        ) : r.view === "booths" ? (
           <Section title="Booth performance" hint="lowest score first">
             {r.isLoading ? (
               <TableSkeleton columns={BOOTH_COLUMNS} />
@@ -101,8 +107,8 @@ export function ReportsScreen() {
                         columns={BOOTH_COLUMNS}
                         title={
                           <>
-                            <span className="rounded-sm bg-neutral-subtle px-1.5 py-0.5 text-xs font-medium tabular-nums text-text">Booth {b.number}</span>
-                            <span className="truncate text-sm text-text">{b.village}</span>
+                            <span className="shrink-0 whitespace-nowrap rounded-sm bg-neutral-subtle px-1.5 py-0.5 text-xs font-medium tabular-nums text-text">Booth {b.number}</span>
+                            <span className="min-w-0 truncate text-sm text-text">{b.village}</span>
                           </>
                         }
                         stats={[
@@ -116,11 +122,14 @@ export function ReportsScreen() {
                       />
                     ))}
                   </ul>
+                  {r.isFetchingNextPage && <SkeletonRegion label="Loading more booths"><SkeletonTable columns={BOOTH_COLUMNS} rows={3} rowsOnly /></SkeletonRegion>}
                 </CardContent>
               </Card>
             )}
+            {r.error && <div role="alert" className="flex items-center gap-3 text-sm text-danger">{r.error}<Button variant="outline" onClick={r.retry}>Retry</Button></div>}
+            {r.hasNextPage && !r.error && <div ref={sentinel} className="h-px" aria-hidden="true" />}
           </Section>
-
+        ) : (
           <Section title="People performance">
             {r.isLoading ? (
               <TableSkeleton columns={PEOPLE_COLUMNS} />
@@ -148,12 +157,15 @@ export function ReportsScreen() {
                       />
                     ))}
                   </ul>
+                  {r.isFetchingNextPage && <SkeletonRegion label="Loading more people"><SkeletonTable columns={PEOPLE_COLUMNS} rows={3} rowsOnly /></SkeletonRegion>}
                 </CardContent>
               </Card>
             )}
+            {r.error && <div role="alert" className="flex items-center gap-3 text-sm text-danger">{r.error}<Button variant="outline" onClick={r.retry}>Retry</Button></div>}
+            {r.hasNextPage && !r.error && <div ref={sentinel} className="h-px" aria-hidden="true" />}
           </Section>
-        </SkeletonRegion>
-      )}
+        )}
+      </div>
     </div>
   );
 }

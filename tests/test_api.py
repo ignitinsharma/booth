@@ -1,6 +1,6 @@
 """JSON auth API used by the Next.js frontend: CSRF token, login, logout, /me permissions."""
 from datetime import datetime, timezone
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.config import settings
 from app.models import Booth, Task, User
@@ -167,10 +167,18 @@ def test_dashboard_reasons_match_scoped_booths(leader, admin, db):
         assert dashboard["critical_leading_cause"] == baseline["critical_leading_cause"]
         assert dashboard["uncovered"] == next(group["count"] for group in dashboard["reason_groups"]
                                                if group["reason"] == "no_assignment")
+        reason_filters = {
+            "no_assignment": "NoAssignment", "serious_issues": "SeriousIssues",
+            "overdue_tasks": "OverdueTasks", "inactive_3_days": "Inactive3Days",
+            "no_updates_7_days": "NoUpdates7Days",
+        }
         for group in dashboard["reason_groups"]:
             matches = [booth for booth in booths if group["reason"] in booth["attention_reasons"]]
             assert group["count"] == len(matches)
             assert {booth["id"] for booth in group["booths"]} <= visible_ids
+            page = leader.get("/api/v1/booths/page", params={"filter": reason_filters[group["reason"]]}).json()
+            assert page["filtered_total"] == group["count"]
+            assert all(group["reason"] in booth["attention_reasons"] for booth in page["items"])
         assert admin.get("/api/v1/dashboard").json()["booths"] == len(booths) + 1
     finally:
         db.rollback()
@@ -204,6 +212,9 @@ def test_search(leader, field, db):
         return r.json()
 
     assert [b["number"] for b in search("14")["booths"]] == [14]
+    for q in ("14", "Booth 14", "booth14"):
+        page = leader.get("/api/v1/booths/page", params={"q": q}).json()
+        assert [b["number"] for b in page["items"]] == [14]
     village = db.scalar(select(Booth).where(Booth.number == 14)).village
     assert 14 in [b["number"] for b in search(village)["booths"]]
     assert [p["phone"] for p in search(FIELD)["people"]] == [FIELD]
@@ -236,6 +247,29 @@ def test_search_ranking_and_formats(admin, leader, db):
         assert any(p["phone"] == FIELD for p in people)
     finally:
         db.delete(b)
+        db.commit()
+
+
+def test_search_people_roles_and_spacing(admin, leader, db):
+    person = db.scalar(select(User).where(User.phone == FIELD2))
+    original_name = person.name
+    person.name = "Nitin 2"
+    db.commit()
+    try:
+        for q in ("Nitin 2", "nitin2"):
+            result = admin.get("/api/v1/search", params={"q": q}).json()
+            assert any(p["id"] == person.id and p["role"] == "field" for p in result["people"])
+            assert result["booths"] == []
+
+        result = admin.get("/api/v1/search", params={"q": "Simran Gill"}).json()
+        assert any(p["role"] == "leader" for p in result["people"])
+        assert leader.get("/api/v1/search", params={"q": "Simran Gill"}).json()["people"] == []
+
+        result = admin.get("/api/v1/search", params={"q": "Ravi Sharma"}).json()
+        assert result["people"][0]["role"] == "admin"
+        assert result["people"][0]["phone"] == ""
+    finally:
+        person.name = original_name
         db.commit()
 
 
@@ -632,32 +666,98 @@ def test_reports_api(leader, admin, field, db):
     assert field.get("/api/v1/reports/booths.csv").status_code == 403
 
 
-def test_admin_org_api(admin, leader, field, db):
+def test_paged_booths_and_reports_keep_full_totals_and_exports(leader, field, db):
+    import csv
+    import io
+    from app.models import Role
+
+    leader_user = db.scalar(select(User).where(User.phone == LEADER))
+    existing = db.scalar(select(Booth).where(Booth.number == 14))
+    booths = [Booth(constituency_id=existing.constituency_id, number=1000 + i, village=f"Page village {i}")
+              for i in range(219)]
+    people = [User(name="Page Person", organisation_id=leader_user.organisation_id,
+                   password_hash="unused", role=Role.field) for _ in range(45)]
+    db.add_all([*booths, *people])
+    db.commit()
+    booth_ids = [b.id for b in booths]
+    person_ids = [p.id for p in people]
+    try:
+        expected_booths = leader.get("/api/v1/booths").json()
+        page = leader.get("/api/v1/booths/page").json()
+        first = page
+        items = list(page["items"])
+        while page["next_cursor"]:
+            page = leader.get(f'/api/v1/booths/page?after={page["next_cursor"]}').json()
+            items.extend(page["items"])
+        assert len(first["items"]) == 40 and page["next_cursor"] is None
+        assert first["total"] == first["filtered_total"] == len(expected_booths) == len(items) == 243
+        assert [b["id"] for b in items] == [b["id"] for b in sorted(expected_booths, key=lambda b: (b["number"], b["id"]))]
+        filtered = leader.get("/api/v1/booths/page?filter=Uncovered&q=Page%20village").json()
+        assert filtered["filtered_total"] == filtered["counts"]["Uncovered"] == 219
+        assert filtered["counts"]["All"] == 219
+        reason_page = leader.get("/api/v1/booths/page?filter=NoAssignment&q=Page%20village").json()
+        reason_items = list(reason_page["items"])
+        assert reason_page["filtered_total"] == 219
+        while reason_page["next_cursor"]:
+            reason_page = leader.get("/api/v1/booths/page", params={
+                "filter": "NoAssignment", "q": "Page village", "after": reason_page["next_cursor"],
+            }).json()
+            reason_items.extend(reason_page["items"])
+        assert len(reason_items) == len({booth["id"] for booth in reason_items}) == 219
+        assert all("no_assignment" in booth["attention_reasons"] for booth in reason_items)
+        assert leader.get("/api/v1/booths/page?after=bad").status_code == 400
+
+        for rng in ("today", "7d", "30d"):
+            legacy = leader.get(f"/api/v1/reports?range={rng}").json()
+            overview = leader.get(f"/api/v1/reports/overview?range={rng}").json()
+            assert overview["range"] == rng and overview["summary"] == legacy["summary"]
+            page = leader.get(f"/api/v1/reports/booths/page?range={rng}").json()
+            report_booths = page["items"]
+            while page["next_cursor"]:
+                page = leader.get(f'/api/v1/reports/booths/page?range={rng}&after={page["next_cursor"]}').json()
+                report_booths.extend(page["items"])
+            assert len(report_booths) == overview["summary"]["booths"]
+            assert len({b["id"] for b in report_booths}) == len(report_booths)
+            assert [(b["score"], b["id"]) for b in report_booths] == sorted(
+                (b["score"], b["id"]) for b in legacy["booths"])
+
+            page = leader.get(f"/api/v1/reports/people/page?range={rng}").json()
+            report_people = page["items"]
+            while page["next_cursor"]:
+                page = leader.get(f'/api/v1/reports/people/page?range={rng}&after={page["next_cursor"]}').json()
+                report_people.extend(page["items"])
+            assert len(report_people) == overview["summary"]["people"]
+            assert [(p["name"], p["id"]) for p in report_people] == sorted(
+                (p["name"], p["id"]) for p in legacy["people"])
+
+            for kind, expected in (("booths", len(report_booths)), ("people", len(report_people))):
+                res = leader.get(f"/api/v1/reports/{kind}.csv?range={rng}")
+                assert len(list(csv.reader(io.StringIO(res.text)))) == expected + 1
+
+        assert field.get("/api/v1/reports/overview").status_code == 403
+        assert field.get("/api/v1/reports/booths/page").status_code == 403
+        assert field.get("/api/v1/reports/people/page").status_code == 403
+        assert leader.get("/api/v1/reports/booths/page?after=bad").status_code == 400
+        assert leader.get("/api/v1/reports/people/page?after=bad").status_code == 400
+    finally:
+        db.execute(delete(Booth).where(Booth.id.in_(booth_ids)))
+        db.execute(delete(User).where(User.id.in_(person_ids)))
+        db.commit()
+
+
+def test_admin_constituencies_api(admin, leader, db):
     from app.models import AuditLog, Constituency
     csrf = admin.get("/api/v1/csrf").json()["token"]
     post = lambda url, body: admin.post(url, json=body, headers={"X-CSRF-Token": csrf})  # noqa: E731
-    o = admin.get("/api/v1/admin/org").json()
-    assert o["totals"]["constituencies"] == len(o["constituencies"]) >= 1
-    assert o["totals"]["booths"] == sum(c["booths"] for c in o["constituencies"])
-    assert [c["name"] for c in o["constituencies"]] == sorted(c["name"] for c in o["constituencies"])
-
     audits = lambda: db.scalar(select(func.count()).select_from(AuditLog))  # noqa: E731
     before = audits()
-    assert post("/api/v1/admin/org", {"name": "  "}).json()["detail"] == "Enter a name for the organisation"
-    assert post("/api/v1/admin/org", {"name": " Team Punjab "}).status_code == 204
-    assert admin.get("/api/v1/admin/org").json()["name"] == "Team Punjab"
-    assert post("/api/v1/admin/org", {"name": "Team Punjab"}).status_code == 204  # unchanged: no audit entry
-    assert audits() == before + 1
-
     new_id = post("/api/v1/admin/constituencies", {"name": "Amritsar North"}).json()["id"]
-    added = next(c for c in admin.get("/api/v1/admin/org").json()["constituencies"] if c["id"] == new_id)
-    assert added == {"id": new_id, "name": "Amritsar North", "booths": 0}
+    added = next(c for c in admin.get("/api/v1/admin/users").json()["constituencies"] if c["id"] == new_id)
+    assert added == {"id": new_id, "name": "Amritsar North"}
     assert post("/api/v1/admin/constituencies", {"name": "Amritsar North"}).status_code == 400
     assert post("/api/v1/admin/constituencies", {"name": ""}).status_code == 400
-    assert audits() == before + 2
+    assert audits() == before + 1
 
-    for c in (leader, field):
-        assert c.get("/api/v1/admin/org").status_code == 403
     lc = leader.get("/api/v1/csrf").json()["token"]
     assert leader.post("/api/v1/admin/constituencies", json={"name": "X"}, headers={"X-CSRF-Token": lc}).status_code == 403
     db.delete(db.get(Constituency, new_id))
@@ -841,19 +941,6 @@ def test_admin_import_xlsx_and_header_aliases(admin, db):
         db.delete(b)
     db.delete(const)
     db.commit()
-
-
-def test_admin_permissions_api(admin, leader, field):
-    from app.security import PERMISSIONS
-    r = admin.get("/api/v1/admin/permissions").json()
-    assert [x["key"] for x in r["roles"]] == ["admin", "leader", "field"]
-    assert r["roles"][0]["label"] == "Super admin"
-    assert [(x["key"], x["label"]) for x in r["rows"]] == [(k, label) for k, label, _ in PERMISSIONS]
-    for row, (_, _, grants) in zip(r["rows"], PERMISSIONS):
-        assert row["grants"] == {role.value: g for role, g in grants.items()}
-    assert next(x for x in r["rows"] if x["key"] == "view_reports")["grants"]["leader"] == "Own scope"
-    for c in (leader, field):
-        assert c.get("/api/v1/admin/permissions").status_code == 403
 
 
 def test_field_home_api(field, leader, db):

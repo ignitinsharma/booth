@@ -1,9 +1,9 @@
-"""Organisation and constituencies."""
-from sqlalchemy import func, select
+"""Organisation setup and constituency creation."""
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..constants import AUDIT_ADMIN
-from ..models import Assignment, Booth, Constituency, Organisation, Role, User
+from ..models import Constituency, Organisation, User
 from . import audit, scope
 
 
@@ -23,56 +23,6 @@ def get_org(db: Session, user: User | None = None) -> Organisation:
         org = Organisation(name="Campaign team")
         db.add(org)
         db.flush()
-    return org
-
-
-def overview(db: Session, user: User) -> dict:
-    """The caller's organisation, its constituencies (name order) with booth counts, and its totals."""
-    org = get_org(db, user)
-    constituency_ids = scope.org_constituency_ids(user)
-    booth_ids = select(Booth.id).where(Booth.constituency_id.in_(constituency_ids))
-    rows = db.execute(select(Constituency, func.count(Booth.id)).outerjoin(Booth)
-                      .where(scope.org_filter(Constituency, user))
-                      .group_by(Constituency.id).order_by(Constituency.name)).all()
-    covered = db.scalar(select(func.count(func.distinct(Assignment.booth_id)))
-                        .select_from(Assignment).join(User, User.id == Assignment.user_id)
-                        .where(Assignment.booth_id.in_(booth_ids), scope.org_filter(User, user),
-                               User.role == Role.field, User.is_active.is_(True))) or 0
-    total_booths = db.scalar(select(func.count()).select_from(Booth).where(Booth.id.in_(booth_ids))) or 0
-    active_field = select(User.id).where(scope.org_filter(User, user), User.role == Role.field,
-                                         User.is_active.is_(True)).subquery()
-    assigned_field_ids = select(Assignment.user_id).where(Assignment.booth_id.in_(booth_ids))
-    totals = {
-        "constituencies": len(rows),
-        "booths": total_booths,
-        "covered_booths": covered,
-        "uncovered_booths": total_booths - covered,
-        "coverage_percent": round(100 * covered / total_booths) if total_booths else None,
-        "assignments": db.scalar(select(func.count()).select_from(Assignment).where(
-            Assignment.booth_id.in_(booth_ids))),
-        "people": db.scalar(select(func.count()).select_from(User).where(
-            User.role == Role.field, scope.org_filter(User, user))),
-        "active_field_people": db.scalar(select(func.count()).select_from(active_field)),
-        "inactive_field_people": db.scalar(select(func.count()).select_from(User).where(
-            User.role == Role.field, User.is_active.is_(False), scope.org_filter(User, user))),
-        "unassigned_field_people": db.scalar(select(func.count()).select_from(active_field).where(
-            active_field.c.id.not_in(assigned_field_ids))),
-        "supervisors": db.scalar(select(func.count()).select_from(User).where(
-            User.role == Role.leader, scope.org_filter(User, user))),
-    }
-    return {"org": org, "rows": rows, "totals": totals}
-
-
-def rename(db: Session, user: User, name: str) -> Organisation:
-    org = get_org(db, user)
-    name = name.strip()[:200]
-    if not name:
-        raise OrgError("Enter a name for the organisation")
-    if org.is_tenant:
-        raise OrgError("This workspace's name cannot be changed")
-    if name != org.name:
-        audit.log(db, user, f"Organisation renamed from {org.name} to {name}", kind=AUDIT_ADMIN)
-        org.name = name
     return org
 
 

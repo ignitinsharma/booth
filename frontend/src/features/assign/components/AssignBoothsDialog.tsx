@@ -13,6 +13,7 @@ import { useAssignForm } from "@/features/people/hooks/useAssignForm";
 import type { AssignResult } from "@/features/people/types";
 import { useAssignStore, type AssignOpenOptions } from "../store";
 import { AssignForm } from "./AssignForm";
+import { AssignDialogSkeleton } from "./AssignDialogSkeleton";
 import { BoothPanel } from "./BoothPanel";
 
 type CreatedPerson = { name: string; phone: string; password: string; copied: boolean };
@@ -53,7 +54,7 @@ function AssignDialogContent({ options, onSaved, successClosing }: { options: As
                 <Button type="button" variant="outline" onClick={f.retry}>Try again</Button>
               </div>
             ) : f.isLoading ? (
-              <div className="flex min-h-0 flex-1 items-center justify-center text-sm text-text-subtle" role="status">Loading booths and people…</div>
+              <AssignDialogSkeleton />
             ) : (
               <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_50dvh] gap-4 p-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-1 lg:gap-6 lg:p-6">
                 <AssignForm

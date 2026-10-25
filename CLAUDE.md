@@ -72,7 +72,7 @@ per constituency and is the identifier shown in the UI. Leaders get constituenci
   (`scope.booth_ids(user)` returns a SELECT for `.in_()`; `get_booth`/`get_person` 404 if out of scope).
   Out-of-scope records return 404, not 403.
 - Capabilities live in one table, `PERMISSIONS` in `app/security.py`; use `require_perm("...")` / `can(user, "...")`.
-  The admin Permissions page renders that same table, so edit the table rather than documenting rules elsewhere.
+  Edit that table when changing role capabilities.
 - Route guards: `staff_required`, `admin_required`, `field_required` (all in `security.py`).
 
 **Two UIs, one backend**:

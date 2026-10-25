@@ -12,6 +12,7 @@ type Props = {
   statBarClassName?: string;
   header?: React.ReactNode;
   first?: React.ReactNode;
+  rowsOnly?: boolean;
 };
 
 export function SkeletonTable({
@@ -24,7 +25,23 @@ export function SkeletonTable({
   statBarClassName,
   header,
   first,
+  rowsOnly = false,
 }: Props) {
+  const rowSkeletons = Array.from({ length: rows }, (_, i) => (
+    <div key={i} className={cn("min-h-12 px-3 py-3", columns, rowClassName)}>
+      {first ?? <SkeletonLine className={cn("h-5 w-36 max-w-full", firstBarClassName)} />}
+      <div className="flex flex-wrap gap-3 md:contents">
+        {Array.from({ length: stats }, (_, j) => (
+          <SkeletonLine key={j} className={cn("h-4 w-12", statBarClassName)} />
+        ))}
+      </div>
+    </div>
+  ));
+
+  if (rowsOnly) {
+    return <div aria-hidden="true" className={cn("flex flex-col gap-2", className)}>{rowSkeletons}</div>;
+  }
+
   return (
     <Card size="sm" aria-hidden="true">
       <CardContent className={cn("flex flex-col gap-2 px-2", className)}>
@@ -34,16 +51,7 @@ export function SkeletonTable({
             <SkeletonLine className="h-3 w-16" />
           </div>
         )}
-        {Array.from({ length: rows }, (_, i) => (
-          <div key={i} className={cn("min-h-12 px-3 py-3", columns, rowClassName)}>
-            {first ?? <SkeletonLine className={cn("h-5 w-36 max-w-full", firstBarClassName)} />}
-            <div className="flex flex-wrap gap-3 md:contents">
-              {Array.from({ length: stats }, (_, j) => (
-                <SkeletonLine key={j} className={cn("h-4 w-12", statBarClassName)} />
-              ))}
-            </div>
-          </div>
-        ))}
+        {rowSkeletons}
       </CardContent>
     </Card>
   );

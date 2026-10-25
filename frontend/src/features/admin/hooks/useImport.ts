@@ -15,15 +15,30 @@ export const UPDATE_OPTIONS: { value: "no" | "yes"; label: string }[] = [
 
 /** The constituency list for both import cards. */
 export function useImportPage() {
+  const queryClient = useQueryClient();
+  const [newConstituency, setNewConstituency] = useState("");
   const { data: me } = useQuery({ queryKey: meKey, queryFn: authApi.me, enabled: false });
   const isAdmin = me?.role === "admin";
   const { data, isPending, error, refetch } = useQuery({ ...importOptionsQuery(), enabled: isAdmin });
+  const add = useMutation({
+    mutationFn: () => adminApi.addConstituency(newConstituency.trim()),
+    onSuccess: async () => {
+      setNewConstituency("");
+      await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+    },
+  });
   return {
     isForbidden: !!me && !isAdmin,
     isLoading: !me || (isAdmin && isPending),
     error: error?.message ?? "",
     retry: () => refetch(),
     constituencies: data?.constituencies ?? [],
+    canAddConstituency: data?.is_tenant === false,
+    newConstituency,
+    setNewConstituency: (value: string) => { add.reset(); setNewConstituency(value); },
+    addConstituency: (event: React.FormEvent) => { event.preventDefault(); if (newConstituency.trim() && !add.isPending) add.mutate(); },
+    isAddingConstituency: add.isPending,
+    addConstituencyError: add.error?.message ?? "",
   };
 }
 
@@ -42,7 +57,7 @@ export function useImport(kind: ImportKind, constituencies: { id: number; name: 
     onSuccess: (r) => {
       if (r.errors.length) return;
       // new booths/people show up everywhere else too
-      return Promise.all(["admin-org", "booths", "people", "dashboard", "reports"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+      return Promise.all(["admin-users", "booths", "people", "dashboard", "reports"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
     },
   });
   const r = run.data;

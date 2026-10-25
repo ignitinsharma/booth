@@ -51,8 +51,8 @@ export function UsersScreen() {
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {u.isLoading
-              ? [0, 1, 2].map((i) => <SkeletonStatCard key={i} />)
-              : u.roleTiles.map((t) => <StatTile key={t.role} label={t.label} value={t.value} icon={ROLE_ICON[t.role]} href={t.href} />)}
+              ? [0, 1, 2].map((i) => <SkeletonStatCard key={i} iconVariant="bare" />)
+              : u.roleTiles.map((t) => <StatTile key={t.role} label={t.label} value={t.value} icon={ROLE_ICON[t.role]} iconStyle="primary" href={t.href} />)}
           </div>
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

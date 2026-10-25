@@ -24,7 +24,7 @@ Open http://localhost:8000. Demo accounts (password `demo1234`):
 
 | Role | Sign in | Sees |
 |---|---|---|
-| Super admin | `admin@boothops.demo` at `/admin/login` (phone `9000000001` is the legacy fallback) | everything + admin panel |
+| Super admin | `admin@boothops.demo` at `/admin/login` (phone `9000000001` is the legacy fallback) | everything, including accounts and CSV import |
 | Leader | `9000000002` at `/login` | all 24 booths in Ludhiana |
 | Field person | `9800000000` at `/login` | Harpreet Singh, Booths 14 & 15 (open on a phone, or narrow your browser) |
 
@@ -54,7 +54,7 @@ The app connects to PostgreSQL using `AP_DB_HOST`, `AP_DB_PORT`, `AP_DB_NAME`, `
 - **Field person**: only the booths they are assigned to. One person can cover any number of booths.
 
 All scoping goes through `app/services/scope.py`. The permission matrix lives in `app/security.py`
-(`PERMISSIONS`), and the Permissions page renders that same table, so the docs can't drift from the code.
+(`PERMISSIONS`). Edit that table when changing role capabilities.
 
 ## Project layout
 

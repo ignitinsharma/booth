@@ -93,10 +93,7 @@ def test_me_exposes_email_and_organisation_and_allows_null_phone(admin, db):
         db.commit()
 
 
-def test_account_and_org_payloads_expose_email_and_tenant_flag(admin, db):
-    org = db.scalar(select(Organisation))
-    assert admin.get("/api/v1/admin/org").json()["is_tenant"] is False
-
+def test_account_payload_exposes_email_and_tenant_flag(admin, db):
     accounts = admin.get("/api/v1/admin/users").json()
     assert accounts["is_tenant"] is False
     ravi = next(u for u in accounts["users"] if u["email"] == "admin@boothops.demo")

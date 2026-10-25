@@ -1,7 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { ROLE_LABEL } from "@/features/auth/types";
 import type { Role } from "@/features/auth/types";
@@ -33,6 +33,16 @@ export function useUsers() {
   // ?role= matches the old Jinja page, so /admin/users?role=leader links keep working
   const filter: Filter = ROLES.find((r) => r === params.get("role")) ?? "all";
   const [query, setQuery] = useState(params.get("q") ?? "");
+  const urlQuery = params.get("q") ?? "";
+  const pendingQuery = useRef<string | null>(null);
+  useEffect(() => {
+    if (pendingQuery.current !== null) {
+      if (pendingQuery.current === urlQuery) pendingQuery.current = null;
+      return;
+    }
+    const timer = window.setTimeout(() => setQuery(urlQuery), 0);
+    return () => window.clearTimeout(timer);
+  }, [urlQuery]);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [editing, setEditing] = useState<{ account: Account; selected: number[] } | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -80,11 +90,13 @@ export function useUsers() {
     query,
     setQuery: (q: string) => {
       setQuery(q);
+      pendingQuery.current = q.trim() === urlQuery ? null : q.trim();
       sync({ q });
     },
     isFiltered: filter !== "all" || query.trim() !== "",
     clear: () => {
       setQuery("");
+      pendingQuery.current = urlQuery ? "" : null;
       router.replace(pathname, { scroll: false });
     },
     accounts: shownUsers.map((a) => ({

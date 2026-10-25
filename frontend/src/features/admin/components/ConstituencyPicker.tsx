@@ -8,7 +8,7 @@ type Props = {
 
 /** Constituency names as pills to tick (same look as the booth chips). */
 export function ConstituencyPicker({ constituencies, selected, onToggle }: Props) {
-  if (constituencies.length === 0) return <p className="text-sm text-text-subtle">Add a constituency on the Organisation page first.</p>;
+  if (constituencies.length === 0) return <p className="text-sm text-text-subtle">Add a constituency from Import CSV on the Booths page first.</p>;
   return (
     <div className="flex flex-wrap gap-2">
       {constituencies.map((c) => {

@@ -2,7 +2,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Search, SearchX, WifiOff, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Lozenge } from "@/components/ui/lozenge";
 import { SkeletonList } from "@/components/skeleton/SkeletonList";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
@@ -26,6 +26,7 @@ export function SearchAutocomplete({ className, autoFocus, onNavigate }: Props) 
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
   const s = useSearchSuggestions(q);
 
   const groups = useMemo(
@@ -52,6 +53,8 @@ export function SearchAutocomplete({ className, autoFocus, onNavigate }: Props) 
       value={q}
       onValueChange={(value) => {
         setQ(value);
+        setHighlighted(false);
+        listRef.current?.scrollTo(0, 0);
         if (value) setOpen(true);
       }}
       open={open}
@@ -136,7 +139,7 @@ export function SearchAutocomplete({ className, autoFocus, onNavigate }: Props) 
                 <p className="text-text-subtle">Try a booth number, village, person, phone or #issue.</p>
               </div>
             ) : (
-              <Autocomplete.List className="max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain p-1 outline-none">
+              <Autocomplete.List ref={listRef} className="max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain p-1 outline-none">
                 {(group: ResultGroup) => (
                   <Autocomplete.Group key={group.value} items={group.items} className="pb-1 last:pb-0">
                     <Autocomplete.GroupLabel className="block px-2 pt-2 pb-1 text-xs font-medium text-text-subtlest select-none">

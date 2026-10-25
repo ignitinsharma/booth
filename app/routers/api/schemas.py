@@ -98,6 +98,7 @@ class SearchPersonOut(BaseModel):
     name: str
     phone: str
     booths: str
+    role: str
 
 
 class SearchTaskOut(BaseModel):
@@ -549,6 +550,14 @@ class BoothOut(BaseModel):
     attention_reasons: list[str]
 
 
+class BoothPageOut(BaseModel):
+    items: list[BoothOut]
+    next_cursor: str | None
+    total: int
+    filtered_total: int
+    counts: dict[str, int]
+
+
 class TaskOut(BaseModel):
     id: int
     title: str
@@ -622,31 +631,21 @@ class ReportOut(BaseModel):
     people: list[ReportPersonOut]
 
 
-class ConstituencyOut(BaseModel):
-    id: int
-    name: str
-    booths: int
+class ReportBoothPageOut(BaseModel):
+    items: list[ReportBoothOut]
+    next_cursor: str | None
 
 
-class OrgTotalsOut(BaseModel):
-    constituencies: int
-    booths: int
-    covered_booths: int
-    uncovered_booths: int
-    coverage_percent: int | None
-    people: int        # field people
-    assignments: int
-    active_field_people: int
-    inactive_field_people: int
-    unassigned_field_people: int
-    supervisors: int
+class ReportPersonPageOut(BaseModel):
+    items: list[ReportPersonOut]
+    next_cursor: str | None
 
 
-class OrgOut(BaseModel):
-    name: str
-    is_tenant: bool
-    constituencies: list[ConstituencyOut]  # name order
-    totals: OrgTotalsOut
+class ReportOverviewOut(BaseModel):
+    range: str
+    label: str
+    date: str
+    summary: ReportSummaryOut
 
 
 class AccountOut(BaseModel):
@@ -709,17 +708,6 @@ class ImportOut(BaseModel):
     updated: int
     errors: list[ImportProblemOut]           # any problem means nothing was imported
     credentials: list[ImportCredentialOut]
-
-
-class PermissionRowOut(BaseModel):
-    key: str
-    label: str
-    grants: dict[str, bool | str]
-
-
-class PermissionsOut(BaseModel):
-    roles: list[dict[str, str]]  # [{"key", "label"}] in column order
-    rows: list[PermissionRowOut]
 
 
 class FieldBoothOut(BaseModel):

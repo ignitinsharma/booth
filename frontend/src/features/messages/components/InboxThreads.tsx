@@ -30,10 +30,10 @@ type Props = {
 export function InboxThreads(p: Props) {
   const [query, setQuery] = useState("");
   const [moreBooths, setMoreBooths] = useState(false);
-  const needle = query.trim().toLocaleLowerCase();
-  const groups = p.groups.filter((t) => `${t.name ?? t.title} ${t.subtitle}`.toLocaleLowerCase().includes(needle));
-  const people = p.people.filter((person) => `${person.name} ${person.phone ?? ""} ${person.role} ${person.booths.join(" ")}`.toLocaleLowerCase().includes(needle));
-  const booths = p.booths.filter((booth) => `${booth.number} ${booth.village}`.toLocaleLowerCase().includes(needle));
+  const needle = query.toLocaleLowerCase().replace(/\s+/g, "");
+  const groups = p.groups.filter((t) => `${t.name ?? t.title} ${t.subtitle}`.toLocaleLowerCase().replace(/\s+/g, "").includes(needle));
+  const people = p.people.filter((person) => `${person.name} ${person.phone ?? ""} ${person.role} ${person.booths.join(" ")}`.toLocaleLowerCase().replace(/\s+/g, "").includes(needle));
+  const booths = p.booths.filter((booth) => `Booth ${booth.number} ${booth.village}`.toLocaleLowerCase().replace(/\s+/g, "").includes(needle));
   const row = (key: string, title: string, preview: string, selected: boolean, onClick: () => void,
                time?: string, unread = 0, meta?: string) => (
     <li key={key}>
@@ -73,7 +73,7 @@ export function InboxThreads(p: Props) {
         ) : p.groups.length === 0 && p.people.length === 0 && p.booths.length === 0 ? (
           <EmptyCard icon={MessageSquare}>No conversations yet.</EmptyCard>
         ) : groups.length === 0 && people.length === 0 && booths.length === 0 ? (
-          <p className="p-4 text-sm text-text-subtle">No conversations match your search.</p>
+          <p className="flex h-full items-center justify-center px-4 text-center text-sm text-text-subtle">No conversations match your search.</p>
         ) : (
           <>
             <section aria-label="Groups">

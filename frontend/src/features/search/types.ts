@@ -1,11 +1,12 @@
 import type { IssueStatus, TaskStatus } from "@/lib/status";
+import type { Role } from "@/features/auth/types";
 
 /** GET /api/v1/search (SearchOut in app/routers/api.py) */
 
 export type SearchResults = {
   q: string;
   booths: { id: number; number: number; village: string; constituency: string; people: number }[];
-  people: { id: number; name: string; phone: string; booths: string }[];
+  people: { id: number; name: string; phone: string; booths: string; role: Role }[];
   tasks: {
     id: number;
     title: string;

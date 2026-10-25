@@ -18,8 +18,8 @@ from ...services.auth import (DuplicateEmail, DuplicatePhone, RegisterError, att
                               mask_phone, register_admin, reset_password)
 from ...services.nav import nav_counts
 from .schemas import (
-    AttentionOut, AttentionReasonGroupOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPersonOut, BoothTaskOut,
-    CriticalLeadingCauseOut, DashboardOut, FeedOut,
+    AttentionOut, AttentionReasonGroupOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPageOut, BoothPersonOut,
+    BoothTaskOut, CriticalLeadingCauseOut, DashboardOut, FeedOut,
     LoginIn, MeOut, NavCountsOut, OrganisationSummaryOut, PasswordIn, ResetPasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut,
     SearchOut, SearchPersonOut, SearchTaskOut, SignupIn,
 )
@@ -135,7 +135,8 @@ def search(q: str = "", user: User = Depends(staff_required), db: Session = Depe
         q=r["q"],
         booths=[SearchBoothOut(id=b.id, number=b.number, village=b.village, constituency=b.constituency.name,
                                people=len(b.assignments)) for b in r["booths"]],
-        people=[SearchPersonOut(id=p.id, name=p.name, phone=p.phone, booths=booth_label(p.booth_numbers))
+        people=[SearchPersonOut(id=p.id, name=p.name, phone="" if p.role == Role.admin else p.phone or "",
+                                booths=booth_label(p.booth_numbers) if p.role == Role.field else "", role=p.role.value)
                 for p in r["people"]],
         tasks=[SearchTaskOut(id=t.id, title=t.title, booth_id=t.booth_id, booth_number=t.booth.number,
                              assignee=t.assignee.name if t.assignee else None,
@@ -154,6 +155,63 @@ def booths(user: User = Depends(login_required), db: Session = Depends(get_db)):
                      status=s.status, pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues,
                      last_activity=s.last_activity, last_active=ago(s.last_activity),
                      attention_reasons=list(stats.attention_reasons(s, now))) for s in st.values()]
+
+
+@router.get("/booths/page", response_model=BoothPageOut)
+def booths_page(filter: str = "All", q: str = "", after: str | None = None,
+                user: User = Depends(login_required), db: Session = Depends(get_db)):
+    filters = ("All", "Good", "Attention", "Critical", "Uncovered")
+    reason_filters = {
+        "NoAssignment": "no_assignment",
+        "SeriousIssues": "serious_issues",
+        "OverdueTasks": "overdue_tasks",
+        "Inactive3Days": "inactive_3_days",
+        "NoUpdates7Days": "no_updates_7_days",
+    }
+    if filter not in filters and filter not in reason_filters:
+        filter = "All"
+    cursor = None
+    if after is not None:
+        try:
+            number, booth_id = (int(part) for part in after.split(":"))
+            cursor = (number, booth_id)
+        except (ValueError, TypeError):
+            raise HTTPException(400, "Invalid booth cursor") from None
+
+    st = stats.compute(db, scope.booths(db, user))
+    now = utcnow()
+    search = search_service.normalize(q).lower()
+    number = search_service.identifier_number(search, "booth")
+    searched = []
+    for s in st.values():
+        names = [p.name for p in s.people]
+        if search and not (s.booth.number == number or search in s.booth.village.lower() or
+                           any(search in name.lower() for name in names)):
+            continue
+        searched.append(s)
+    counts = {name: sum(1 for s in searched if name == "All" or
+              (name == "Uncovered" and not any(p.role == Role.field and p.is_active for p in s.people)) or
+              (name in ("Good", "Attention", "Critical") and s.status == name.lower())) for name in filters}
+    shown = [s for s in searched if filter == "All" or
+             (filter == "Uncovered" and not any(p.role == Role.field and p.is_active for p in s.people)) or
+             (filter in ("Good", "Attention", "Critical") and s.status == filter.lower()) or
+             (filter in reason_filters and reason_filters[filter] in stats.attention_reasons(s, now))]
+    filtered_total = len(shown)
+    shown.sort(key=lambda s: (s.booth.number, s.booth.id))
+    if cursor is not None:
+        shown = [s for s in shown if (s.booth.number, s.booth.id) > cursor]
+    page = shown[:41]
+    more = len(page) > 40
+    page = page[:40]
+    return BoothPageOut(
+        items=[BoothOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, electors=s.booth.electors,
+                        constituency=s.booth.constituency.name, people=[p.name for p in s.people], score=s.score,
+                        covered=any(p.role == Role.field and p.is_active for p in s.people), status=s.status,
+                        pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues,
+                        last_activity=s.last_activity, last_active=ago(s.last_activity),
+                        attention_reasons=list(stats.attention_reasons(s, now))) for s in page],
+        next_cursor=f"{page[-1].booth.number}:{page[-1].booth.id}" if more else None,
+        total=len(st), filtered_total=filtered_total, counts=counts)
 
 
 @router.get("/booths/{booth_id}", response_model=BoothDetailOut)

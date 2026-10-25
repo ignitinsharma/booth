@@ -3,12 +3,12 @@ import csv
 import io
 
 from fastapi.responses import StreamingResponse
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..constants import AUDIT_ADMIN
 from ..labels import HEALTH, booth_label
-from ..models import DailyUpdate, Issue, Task, TaskStatus, User
+from ..models import Assignment, Booth, DailyUpdate, Issue, Task, TaskStatus, User
 from ..timeutil import day_start_utc, local_today, timedelta, utcnow
 from . import audit, scope, stats
 
@@ -41,10 +41,11 @@ def booth_rows(db: Session, user: User, rng: str):
     return [(st[b.id], done.get(b.id, 0), raised.get(b.id, 0), updates.get(b.id, 0)) for b in booths]
 
 
-def people_rows(db: Session, user: User, rng: str):
+def people_rows(db: Session, user: User, rng: str, people: list[User] | None = None):
     """(person, completed, overdue now, issues raised, daily updates) per person in scope, in the range."""
     start_date, since = _since(rng)
-    people = list(db.scalars(scope.people_query(user).order_by(User.name)))
+    if people is None:
+        people = list(db.scalars(scope.people_query(user).order_by(User.name)))
     ids = [p.id for p in people]
     now = utcnow()
     tasks = {uid: (int(d or 0), int(o or 0)) for uid, d, o in db.execute(
@@ -69,6 +70,59 @@ def report(db: Session, user: User, rng: str) -> dict:
         "uncovered": sum(1 for r in brows if not r[0].covered),
     }
     return {"brows": sorted(brows, key=lambda r: r[0].score), "prows": prows, "summary": summary}
+
+
+def overview(db: Session, user: User, rng: str) -> dict:
+    """Full-scope counts independent of the paged performance rows."""
+    _start, since = _since(rng)
+    ids = scope.booth_ids(user)
+    assigned = select(Assignment.id).join(User).where(
+        Assignment.booth_id == Booth.id, User.is_active.is_(True)).exists()
+    return {
+        "booths": db.scalar(select(func.count()).select_from(Booth).where(Booth.id.in_(ids))) or 0,
+        "people": db.scalar(select(func.count()).select_from(scope.people_query(user).subquery())) or 0,
+        "done": db.scalar(select(func.count()).select_from(Task).where(
+            Task.booth_id.in_(ids), Task.status == TaskStatus.done, Task.completed_at >= since)) or 0,
+        "issues": db.scalar(select(func.count()).select_from(Issue).where(
+            Issue.booth_id.in_(ids), Issue.created_at >= since)) or 0,
+        "uncovered": db.scalar(select(func.count()).select_from(Booth).where(
+            Booth.id.in_(ids), ~assigned)) or 0,
+    }
+
+
+def booth_page(db: Session, user: User, rng: str, after: tuple[int, int] | None):
+    """Score is computed across the visible scope, then a score/id cursor selects the page."""
+    st = stats.compute(db, scope.booths(db, user))
+    ordered = sorted(st.values(), key=lambda s: (s.score, s.booth.id))
+    if after is not None:
+        ordered = [s for s in ordered if (s.score, s.booth.id) > after]
+    page = ordered[:41]
+    more = len(page) > 40
+    page = page[:40]
+    start_date, since = _since(rng)
+    ids = [s.booth.id for s in page]
+    done = dict(db.execute(select(Task.booth_id, func.count()).where(
+        Task.booth_id.in_(ids), Task.status == TaskStatus.done, Task.completed_at >= since)
+        .group_by(Task.booth_id)).all())
+    updates = dict(db.execute(select(DailyUpdate.booth_id, func.count()).where(
+        DailyUpdate.booth_id.in_(ids), DailyUpdate.date >= start_date)
+        .group_by(DailyUpdate.booth_id)).all())
+    rows = [(s, done.get(s.booth.id, 0), updates.get(s.booth.id, 0)) for s in page]
+    cursor = f"{page[-1].score}:{page[-1].booth.id}" if more else None
+    return rows, cursor
+
+
+def person_page(db: Session, user: User, rng: str, after: tuple[str, int] | None):
+    q = scope.people_query(user)
+    if after is not None:
+        name, person_id = after
+        q = q.where(or_(User.name > name, (User.name == name) & (User.id > person_id)))
+    people = list(db.scalars(q.order_by(User.name, User.id).limit(41)))
+    more = len(people) > 40
+    people = people[:40]
+    rows = people_rows(db, user, rng, people)
+    cursor = f"{people[-1].name}:{people[-1].id}" if more else None
+    return rows, cursor
 
 
 def csv_response(filename: str, header: list[str], rows) -> StreamingResponse:

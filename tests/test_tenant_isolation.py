@@ -69,6 +69,9 @@ def test_cross_tenant_reads_and_writes_return_404(admin, other_tenant, db):
     accounts = admin.get("/api/v1/admin/users").json()
     assert all(u["id"] not in (tenant["admin"].id, tenant["field"].id) for u in accounts["users"])
     assert all(c["id"] != tenant["const"].id for c in accounts["constituencies"])
+    assert admin.get("/api/v1/search", params={"q": tenant["admin"].name}).json()["people"] == []
+    assert all(p["id"] != demo_admin.id for p in tenant_client.get(
+        "/api/v1/search", params={"q": demo_admin.name}).json()["people"])
     assert admin.post_json(f"/api/v1/admin/users/{tenant['field'].id}/active").status_code == 404
     assert tenant_client.post_json(f"/api/v1/admin/users/{demo_admin.id}/active").status_code == 404
 
@@ -106,26 +109,21 @@ def test_messages_reject_foreign_booths_and_write_nothing(admin, field, other_te
     assert db.scalar(select(func.count()).select_from(Message)) == before
 
 
-def test_org_lookup_is_the_callers_organisation(admin, other_tenant):
+def test_constituency_options_are_tenant_scoped(admin, other_tenant):
     tenant = other_tenant
     tenant_client = make_client(tenant["admin"].phone)
 
-    own = tenant_client.get("/api/v1/admin/org").json()
-    assert own["name"] == tenant["org"].name and own["is_tenant"] is True
+    own = tenant_client.get("/api/v1/admin/users").json()
+    assert own["is_tenant"] is True
     assert [c["id"] for c in own["constituencies"]] == [tenant["const"].id]
-    assert own["totals"]["booths"] == 1
 
-    demo = admin.get("/api/v1/admin/org").json()
-    assert demo["name"] != tenant["org"].name and demo["is_tenant"] is False
+    demo = admin.get("/api/v1/admin/users").json()
+    assert demo["is_tenant"] is False
     assert all(c["id"] != tenant["const"].id for c in demo["constituencies"])
 
     name = f"Added {uuid.uuid4().hex[:8]}"
     assert tenant_client.post_json("/api/v1/admin/constituencies", {"name": name}).status_code == 400
-    assert name not in [c["name"] for c in tenant_client.get("/api/v1/admin/org").json()["constituencies"]]
-
-    rename = tenant_client.post_json("/api/v1/admin/org", {"name": f"Renamed {uuid.uuid4().hex[:8]}"})
-    assert rename.status_code == 400
-    assert tenant_client.get("/api/v1/admin/org").json()["name"] == tenant["org"].name
+    assert name not in [c["name"] for c in tenant_client.get("/api/v1/admin/users").json()["constituencies"]]
 
 
 def _import(client, kind, constituency_id, text):
