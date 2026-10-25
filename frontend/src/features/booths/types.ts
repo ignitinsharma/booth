@@ -18,6 +18,7 @@ export type Booth = {
   open_issues: number;
   last_activity: string | null;
   last_active: string;
+  attention_reasons: string[];
 };
 
 /** GET /api/v1/booths/{id} (BoothDetailOut in app/routers/api.py) */

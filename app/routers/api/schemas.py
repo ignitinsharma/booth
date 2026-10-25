@@ -51,6 +51,25 @@ class FeedOut(BaseModel):
     when: str
 
 
+class AttentionReasonBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+
+
+class AttentionReasonGroupOut(BaseModel):
+    reason: str
+    count: int
+    booths: list[AttentionReasonBoothOut]
+    overdue_tasks: int | None
+
+
+class CriticalLeadingCauseOut(BaseModel):
+    component: str
+    affected: int
+    total: int
+
+
 class DashboardOut(BaseModel):
     greeting: str
     date: str
@@ -62,6 +81,8 @@ class DashboardOut(BaseModel):
     issues: dict[str, int]  # urgent / open / resolved (last 7 days)
     attention: list[AttentionOut]
     feed: list[FeedOut]
+    reason_groups: list[AttentionReasonGroupOut]
+    critical_leading_cause: CriticalLeadingCauseOut | None
 
 
 class SearchBoothOut(BaseModel):
@@ -525,6 +546,7 @@ class BoothOut(BaseModel):
     open_issues: int
     last_activity: datetime | None
     last_active: str
+    attention_reasons: list[str]
 
 
 class TaskOut(BaseModel):

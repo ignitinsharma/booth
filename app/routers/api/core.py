@@ -13,12 +13,13 @@ from ...labels import ISSUE_KIND, booth_label
 from ...services import dashboard as dashboard_service
 from ...services import search as search_service
 from ...services import scope, stats
-from ...timeutil import ago, greeting, long_date, when
+from ...timeutil import ago, greeting, long_date, utcnow, when
 from ...services.auth import (DuplicateEmail, DuplicatePhone, RegisterError, attempt_login, change_password,
                               mask_phone, register_admin, reset_password)
 from ...services.nav import nav_counts
 from .schemas import (
-    AttentionOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPersonOut, BoothTaskOut, DashboardOut, FeedOut,
+    AttentionOut, AttentionReasonGroupOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPersonOut, BoothTaskOut,
+    CriticalLeadingCauseOut, DashboardOut, FeedOut,
     LoginIn, MeOut, NavCountsOut, OrganisationSummaryOut, PasswordIn, ResetPasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut,
     SearchOut, SearchPersonOut, SearchTaskOut, SignupIn,
 )
@@ -121,7 +122,10 @@ def dashboard(user: User = Depends(staff_required), db: Session = Depends(get_db
                                 last_activity=ago(s.last_activity)) for s in d["attention"]],
         feed=[FeedOut(id=e.id, kind=e.kind, action=e.action, actor=e.actor.name if e.actor else SYSTEM_ACTOR,
                       booth_id=e.booth_id, booth_number=e.booth.number if e.booth else None, when=when(e.created_at))
-              for e in d["feed"]])
+              for e in d["feed"]],
+        reason_groups=[AttentionReasonGroupOut(**group) for group in d["reason_groups"]],
+        critical_leading_cause=CriticalLeadingCauseOut(**d["critical_leading_cause"])
+        if d["critical_leading_cause"] else None)
 
 
 @router.get("/search", response_model=SearchOut)
@@ -143,11 +147,13 @@ def search(q: str = "", user: User = Depends(staff_required), db: Session = Depe
 @router.get("/booths", response_model=list[BoothOut])
 def booths(user: User = Depends(login_required), db: Session = Depends(get_db)):
     st = stats.compute(db, scope.booths(db, user))
+    now = utcnow()
     return [BoothOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, electors=s.booth.electors,
                      constituency=s.booth.constituency.name, people=[p.name for p in s.people], score=s.score,
                      covered=any(p.role == Role.field and p.is_active for p in s.people),
                      status=s.status, pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues,
-                     last_activity=s.last_activity, last_active=ago(s.last_activity)) for s in st.values()]
+                     last_activity=s.last_activity, last_active=ago(s.last_activity),
+                     attention_reasons=list(stats.attention_reasons(s, now))) for s in st.values()]
 
 
 @router.get("/booths/{booth_id}", response_model=BoothDetailOut)

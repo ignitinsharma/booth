@@ -73,28 +73,27 @@ export function DashboardSkeleton() {
           </div>
         </DashboardWidget>
 
-        <DashboardWidget titleWidth="w-32" footerWidth="w-24" className="md:col-span-6 xl:col-span-4">
+        <DashboardWidget titleWidth="w-32" footerWidth="w-24" className="md:col-span-6 xl:col-span-6">
           <div className="flex flex-col gap-4">
-            <div className="flex justify-center">
-              <SkeletonCircle className="size-38" />
-            </div>
+            <SkeletonLine className="h-5 w-48" />
+            <SkeletonLine className="h-3 w-full rounded-full" />
             <div className="flex flex-col gap-2">
               {Array.from({ length: 3 }, (_, i) => <LegendRow key={i} />)}
             </div>
+            <SkeletonLine className="h-3 w-3/4" />
           </div>
         </DashboardWidget>
 
-        <DashboardWidget titleWidth="w-36" footerWidth="w-32" className="md:col-span-6 xl:col-span-8">
+        <DashboardWidget titleWidth="w-36" className="md:col-span-6 xl:col-span-6">
           <ul className="divide-y divide-border border-t border-border">
             {Array.from({ length: 3 }, (_, i) => (
               <li key={i} className={ROW}>
-                <SkeletonLine className="h-3 w-10 shrink-0" />
+                <SkeletonCircle className="size-4 shrink-0" />
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <SkeletonLine className="h-3.5 w-2/3" />
                   <SkeletonLine className="h-3 w-1/2" />
                 </div>
-                <SkeletonPill />
-                <SkeletonLine className="h-4 w-6 shrink-0" />
+                <SkeletonLine className="h-4 w-4 shrink-0" />
               </li>
             ))}
           </ul>

@@ -117,6 +117,84 @@ def test_dashboard(leader, field, db):
     assert field.get("/api/v1/dashboard").status_code == 403
 
 
+def test_dashboard_reason_rules():
+    from app.services.stats import BoothStats, attention_reasons
+    from app.timeutil import timedelta, utcnow
+
+    now = utcnow()
+    staff = User(name="Assigned", is_active=True)
+
+    def booth_stats(*, assigned=True, serious=0, overdue=0, age_days=0, updates=1):
+        stat = BoothStats(booth=Booth(number=999, village="Test"))
+        stat.people = [staff] if assigned else []
+        stat.serious_issues = serious
+        stat.overdue = overdue
+        stat.last_activity = now - timedelta(days=age_days) if age_days is not None else None
+        stat.update_days = updates
+        return stat
+
+    cases = [
+        (booth_stats(assigned=False, age_days=None, updates=0), ("no_assignment",)),
+        (booth_stats(serious=1), ("serious_issues",)),
+        (booth_stats(overdue=1), ("overdue_tasks",)),
+        (booth_stats(age_days=3), ("inactive_3_days",)),
+        (booth_stats(updates=0), ("no_updates_7_days",)),
+    ]
+    for stat, expected in cases:
+        assert attention_reasons(stat, now) == expected
+    assert attention_reasons(booth_stats(serious=1, overdue=2, age_days=4, updates=0), now) == (
+        "serious_issues", "overdue_tasks", "inactive_3_days", "no_updates_7_days")
+    assert attention_reasons(booth_stats(assigned=False, serious=1, overdue=2, age_days=4, updates=0), now) == (
+        "no_assignment",)
+
+
+def test_dashboard_reasons_match_scoped_booths(leader, admin, db):
+    from app.models import Constituency
+
+    baseline = leader.get("/api/v1/dashboard").json()
+    leader_user = db.scalar(select(User).where(User.phone == LEADER))
+    outside_constituency = Constituency(organisation_id=leader_user.organisation_id, name="Dashboard scope check")
+    outside_booth = Booth(constituency=outside_constituency, number=999, village="Outside leader scope")
+    db.add(outside_booth)
+    db.commit()
+    try:
+        dashboard = leader.get("/api/v1/dashboard").json()
+        booths = leader.get("/api/v1/booths").json()
+        visible_ids = {booth["id"] for booth in booths}
+        assert outside_booth.id not in visible_ids
+        assert dashboard["booths"] == len(booths)
+        assert dashboard["reason_groups"] == baseline["reason_groups"]
+        assert dashboard["critical_leading_cause"] == baseline["critical_leading_cause"]
+        assert dashboard["uncovered"] == next(group["count"] for group in dashboard["reason_groups"]
+                                               if group["reason"] == "no_assignment")
+        for group in dashboard["reason_groups"]:
+            matches = [booth for booth in booths if group["reason"] in booth["attention_reasons"]]
+            assert group["count"] == len(matches)
+            assert {booth["id"] for booth in group["booths"]} <= visible_ids
+        assert admin.get("/api/v1/dashboard").json()["booths"] == len(booths) + 1
+    finally:
+        db.rollback()
+        db.delete(outside_booth)
+        db.delete(outside_constituency)
+        db.commit()
+
+
+def test_critical_leading_cause_uses_weighted_score_deficits(monkeypatch, db):
+    from app.services import dashboard, scope, stats
+
+    user = db.scalar(select(User).where(User.phone == LEADER))
+    scoped = stats.compute(db, scope.booths(db, user))
+    first, second = list(scoped.values())[:2]
+    first.status = second.status = "critical"
+    first.components = {"activity": 90, "tasks": 100, "issues": 100, "coverage": 0, "updates": 100}
+    second.components = {"activity": 0, "tasks": 100, "issues": 100, "coverage": 100, "updates": 100}
+    for other in list(scoped.values())[2:]:
+        other.status = "good"
+    monkeypatch.setattr(stats, "compute", lambda _db, _booths: scoped)
+    result = dashboard.summary(db, user)["critical_leading_cause"]
+    assert result == {"component": "activity", "affected": 2, "total": 2}
+
+
 def test_search(leader, field, db):
     from app.models import Issue
 
