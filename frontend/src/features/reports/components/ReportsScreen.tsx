@@ -107,8 +107,8 @@ export function ReportsScreen() {
                         columns={BOOTH_COLUMNS}
                         title={
                           <>
-                            <span className="rounded-sm bg-neutral-subtle px-1.5 py-0.5 text-xs font-medium tabular-nums text-text">Booth {b.number}</span>
-                            <span className="truncate text-sm text-text">{b.village}</span>
+                            <span className="shrink-0 whitespace-nowrap rounded-sm bg-neutral-subtle px-1.5 py-0.5 text-xs font-medium tabular-nums text-text">Booth {b.number}</span>
+                            <span className="min-w-0 truncate text-sm text-text">{b.village}</span>
                           </>
                         }
                         stats={[
@@ -122,10 +122,10 @@ export function ReportsScreen() {
                       />
                     ))}
                   </ul>
+                  {r.isFetchingNextPage && <SkeletonRegion label="Loading more booths"><SkeletonTable columns={BOOTH_COLUMNS} rows={3} rowsOnly /></SkeletonRegion>}
                 </CardContent>
               </Card>
             )}
-            {r.isFetchingNextPage && <SkeletonRegion label="Loading more booths"><SkeletonTable columns={BOOTH_COLUMNS} rows={3} /></SkeletonRegion>}
             {r.error && <div role="alert" className="flex items-center gap-3 text-sm text-danger">{r.error}<Button variant="outline" onClick={r.retry}>Retry</Button></div>}
             {r.hasNextPage && !r.error && <div ref={sentinel} className="h-px" aria-hidden="true" />}
           </Section>
@@ -157,10 +157,10 @@ export function ReportsScreen() {
                       />
                     ))}
                   </ul>
+                  {r.isFetchingNextPage && <SkeletonRegion label="Loading more people"><SkeletonTable columns={PEOPLE_COLUMNS} rows={3} rowsOnly /></SkeletonRegion>}
                 </CardContent>
               </Card>
             )}
-            {r.isFetchingNextPage && <SkeletonRegion label="Loading more people"><SkeletonTable columns={PEOPLE_COLUMNS} rows={3} /></SkeletonRegion>}
             {r.error && <div role="alert" className="flex items-center gap-3 text-sm text-danger">{r.error}<Button variant="outline" onClick={r.retry}>Retry</Button></div>}
             {r.hasNextPage && !r.error && <div ref={sentinel} className="h-px" aria-hidden="true" />}
           </Section>

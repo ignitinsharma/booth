@@ -126,6 +126,9 @@ def test_search(leader, field, db):
         return r.json()
 
     assert [b["number"] for b in search("14")["booths"]] == [14]
+    for q in ("14", "Booth 14", "booth14"):
+        page = leader.get("/api/v1/booths/page", params={"q": q}).json()
+        assert [b["number"] for b in page["items"]] == [14]
     village = db.scalar(select(Booth).where(Booth.number == 14)).village
     assert 14 in [b["number"] for b in search(village)["booths"]]
     assert [p["phone"] for p in search(FIELD)["people"]] == [FIELD]
@@ -158,6 +161,29 @@ def test_search_ranking_and_formats(admin, leader, db):
         assert any(p["phone"] == FIELD for p in people)
     finally:
         db.delete(b)
+        db.commit()
+
+
+def test_search_people_roles_and_spacing(admin, leader, db):
+    person = db.scalar(select(User).where(User.phone == FIELD2))
+    original_name = person.name
+    person.name = "Nitin 2"
+    db.commit()
+    try:
+        for q in ("Nitin 2", "nitin2"):
+            result = admin.get("/api/v1/search", params={"q": q}).json()
+            assert any(p["id"] == person.id and p["role"] == "field" for p in result["people"])
+            assert result["booths"] == []
+
+        result = admin.get("/api/v1/search", params={"q": "Simran Gill"}).json()
+        assert any(p["role"] == "leader" for p in result["people"])
+        assert leader.get("/api/v1/search", params={"q": "Simran Gill"}).json()["people"] == []
+
+        result = admin.get("/api/v1/search", params={"q": "Ravi Sharma"}).json()
+        assert result["people"][0]["role"] == "admin"
+        assert result["people"][0]["phone"] == ""
+    finally:
+        person.name = original_name
         db.commit()
 
 

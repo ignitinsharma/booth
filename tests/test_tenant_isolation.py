@@ -69,6 +69,9 @@ def test_cross_tenant_reads_and_writes_return_404(admin, other_tenant, db):
     accounts = admin.get("/api/v1/admin/users").json()
     assert all(u["id"] not in (tenant["admin"].id, tenant["field"].id) for u in accounts["users"])
     assert all(c["id"] != tenant["const"].id for c in accounts["constituencies"])
+    assert admin.get("/api/v1/search", params={"q": tenant["admin"].name}).json()["people"] == []
+    assert all(p["id"] != demo_admin.id for p in tenant_client.get(
+        "/api/v1/search", params={"q": demo_admin.name}).json()["people"])
     assert admin.post_json(f"/api/v1/admin/users/{tenant['field'].id}/active").status_code == 404
     assert tenant_client.post_json(f"/api/v1/admin/users/{demo_admin.id}/active").status_code == 404
 

@@ -1,4 +1,5 @@
 import { CircleAlert, ClipboardList, MapPin, UserRound, type LucideIcon } from "lucide-react";
+import { ROLE_LABEL } from "@/features/auth/types";
 import { plural } from "@/lib/format";
 import { ISSUE_STATUS, TASK_STATUS } from "@/lib/status";
 import type { LozengeTone } from "@/components/ui/lozenge";
@@ -21,11 +22,10 @@ export type ResultGroup = { value: string; items: ResultRow[] };
 
 /**
  * The one place that turns API results into rows. Ranked per entity by the
- * server; groups keep a stable order (booths, people, tasks, issues) so the
- * panel never reshuffles between keystrokes.
+ * server; a strong person-name match moves People ahead of Booths.
  */
 export function resultGroups(data: SearchResults): ResultGroup[] {
-  return [
+  const groups: ResultGroup[] = [
     {
       value: "Booths",
       items: data.booths.map((b) => ({
@@ -41,10 +41,10 @@ export function resultGroups(data: SearchResults): ResultGroup[] {
       value: "People",
       items: data.people.map((p) => ({
         key: `p${p.id}`,
-        href: `/people/${p.id}`,
+        href: p.role === "field" ? `/people/${p.id}` : `/people?role=${p.role}&q=${encodeURIComponent(p.name)}`,
         icon: UserRound,
         title: p.name,
-        subtitle: `${p.phone} · ${p.booths}`,
+        subtitle: p.role === "field" ? `${p.phone} · ${p.booths}` : [ROLE_LABEL[p.role], p.phone].filter(Boolean).join(" · "),
       })),
     },
     {
@@ -82,6 +82,10 @@ export function resultGroups(data: SearchResults): ResultGroup[] {
       }),
     },
   ];
+  const query = data.q.toLocaleLowerCase().replace(/\s+/g, "");
+  const isBoothQuery = /^(?:booth\s*#?\s*)?\d+$/i.test(data.q);
+  const personNameMatches = data.people.some((p) => p.name.toLocaleLowerCase().replace(/\s+/g, "").startsWith(query));
+  return !isBoothQuery && personNameMatches ? [groups[1], groups[0], ...groups.slice(2)] : groups;
 }
 
 export function hasResults(groups: ResultGroup[]): boolean {

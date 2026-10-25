@@ -131,7 +131,8 @@ def search(q: str = "", user: User = Depends(staff_required), db: Session = Depe
         q=r["q"],
         booths=[SearchBoothOut(id=b.id, number=b.number, village=b.village, constituency=b.constituency.name,
                                people=len(b.assignments)) for b in r["booths"]],
-        people=[SearchPersonOut(id=p.id, name=p.name, phone=p.phone, booths=booth_label(p.booth_numbers))
+        people=[SearchPersonOut(id=p.id, name=p.name, phone="" if p.role == Role.admin else p.phone or "",
+                                booths=booth_label(p.booth_numbers) if p.role == Role.field else "", role=p.role.value)
                 for p in r["people"]],
         tasks=[SearchTaskOut(id=t.id, title=t.title, booth_id=t.booth_id, booth_number=t.booth.number,
                              assignee=t.assignee.name if t.assignee else None,
@@ -166,11 +167,12 @@ def booths_page(filter: str = "All", q: str = "", after: str | None = None,
 
     st = stats.compute(db, scope.booths(db, user))
     now = utcnow()
-    search = q.strip().lower()
+    search = search_service.normalize(q).lower()
+    number = search_service.identifier_number(search, "booth")
     searched = []
     for s in st.values():
         names = [p.name for p in s.people]
-        if search and not (str(s.booth.number) == search or search in s.booth.village.lower() or
+        if search and not (s.booth.number == number or search in s.booth.village.lower() or
                            any(search in name.lower() for name in names)):
             continue
         searched.append(s)

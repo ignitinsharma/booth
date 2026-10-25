@@ -77,6 +77,7 @@ class SearchPersonOut(BaseModel):
     name: str
     phone: str
     booths: str
+    role: str
 
 
 class SearchTaskOut(BaseModel):
