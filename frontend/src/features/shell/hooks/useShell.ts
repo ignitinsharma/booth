@@ -49,7 +49,7 @@ export function useShell() {
     // the Topbar "Create" menu: only what this person may do
     createItems: [
       { modal: "createTask" as const, label: "Task", icon: ClipboardPlus, permission: "create_task" as const },
-      { modal: "newMessage" as const, label: "Message", icon: PenSquare, permission: "send_message" as const },
+      { href: "/messages" as const, label: "Message", icon: PenSquare, permission: "send_message" as const },
       { modal: "newAnnouncement" as const, label: "Announcement", icon: Megaphone, permission: "announce" as const },
       { action: "assign" as const, label: "Assign person to booths", icon: UserPlus, permission: "assign_people" as const },
     ].filter((c) => can(c.permission)),

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
-export type LegendItem = { label: string; value: number; color: string; href?: string };
+export type LegendItem = { label: string; value: number; color: string; href?: string; percentage?: number };
 
 /** Dot + label + value rows, e.g. under a donut chart. `color` is a CSS colour such as "var(--color-data-green)". */
 export function StatLegend({ items }: { items: LegendItem[] }) {
@@ -13,6 +13,7 @@ export function StatLegend({ items }: { items: LegendItem[] }) {
             <span className="size-2 shrink-0 rounded-full" style={{ background: item.color }} aria-hidden />
             <span className="text-sm text-text-subtle">{item.label}</span>
             <span className="ml-auto text-sm font-medium tabular-nums text-text">{item.value}</span>
+            {item.percentage !== undefined && <span className="w-10 text-right text-xs tabular-nums text-text-subtle">{item.percentage}%</span>}
           </>
         );
         return (

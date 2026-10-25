@@ -51,6 +51,25 @@ class FeedOut(BaseModel):
     when: str
 
 
+class AttentionReasonBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+
+
+class AttentionReasonGroupOut(BaseModel):
+    reason: str
+    count: int
+    booths: list[AttentionReasonBoothOut]
+    overdue_tasks: int | None
+
+
+class CriticalLeadingCauseOut(BaseModel):
+    component: str
+    affected: int
+    total: int
+
+
 class DashboardOut(BaseModel):
     greeting: str
     date: str
@@ -62,6 +81,8 @@ class DashboardOut(BaseModel):
     issues: dict[str, int]  # urgent / open / resolved (last 7 days)
     attention: list[AttentionOut]
     feed: list[FeedOut]
+    reason_groups: list[AttentionReasonGroupOut]
+    critical_leading_cause: CriticalLeadingCauseOut | None
 
 
 class SearchBoothOut(BaseModel):
@@ -366,8 +387,13 @@ class ThreadSummaryOut(BaseModel):
     id: int
     title: str
     subtitle: str
-    kind: str  # booth | direct
+    kind: str  # booth | direct | group
     booth_id: int | None
+    name: str | None
+    member_count: int
+    last_at: str | None
+    search_phone: str | None
+    direct_person_id: int | None
     last: str | None  # "You: …" / "Harpreet: …"
     when: str
     unread: int
@@ -389,42 +415,64 @@ class ThreadOut(BaseModel):
     subtitle: str
     kind: str
     booth_id: int | None
+    name: str | None
+    member_count: int
+    last_at: str | None
+    search_phone: str | None
+    members: list["ThreadMemberOut"]
+    can_manage: bool
     timezone: str
     messages: list[MessageOut]
 
 
-class ReplyIn(BaseModel):
-    body: str
+class ThreadMemberOut(BaseModel):
+    id: int
+    name: str
+    role: str
 
 
-class MessageBoothOut(BaseModel):
+class MessageDirectoryPersonOut(BaseModel):
+    id: int
+    name: str
+    phone: str | None
+    role: str
+    booths: list[int]
+
+
+class MessageDirectoryBoothOut(BaseModel):
     id: int
     number: int
     village: str
-    people: int
 
 
-class MessagePersonOut(BaseModel):
-    id: int
+class MessageDirectoryOut(BaseModel):
+    people: list[MessageDirectoryPersonOut]
+    booths: list[MessageDirectoryBoothOut]
+
+
+class OpenDirectIn(BaseModel):
+    person_id: int
+
+
+class CreateGroupIn(BaseModel):
     name: str
-    booths: str
+    member_ids: list[int]
 
 
-class NewMessageOptionsOut(BaseModel):
-    booths: list[MessageBoothOut]
-    people: list[MessagePersonOut]
+class RenameGroupIn(BaseModel):
+    name: str
 
 
-class NewMessageIn(BaseModel):
-    to: str  # person | booth | several | everyone
+class AddGroupMembersIn(BaseModel):
+    user_ids: list[int]
+
+
+class ThreadIdOut(BaseModel):
+    thread_id: int
+
+
+class ReplyIn(BaseModel):
     body: str
-    person_id: int | None = None
-    booth_ids: list[int] = []
-
-
-class NewMessageOut(BaseModel):
-    thread_id: int | None  # set when exactly one conversation received it
-    label: str
 
 
 class AnnouncementOut(BaseModel):
@@ -499,6 +547,7 @@ class BoothOut(BaseModel):
     open_issues: int
     last_activity: datetime | None
     last_active: str
+    attention_reasons: list[str]
 
 
 class BoothPageOut(BaseModel):

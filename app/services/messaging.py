@@ -1,14 +1,14 @@
-"""Booth threads and direct threads, with per-user read markers."""
+"""Booth, direct, and custom group conversations with per-user read markers."""
 from dataclasses import dataclass
 
 from fastapi import HTTPException
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from ..constants import AUDIT_MESSAGE
-from ..models import Assignment, Booth, Message, Role, Thread, ThreadKind, ThreadMember, User
+from ..models import Booth, Message, Role, Thread, ThreadKind, ThreadMember, User
 from ..timeutil import utcnow
-from . import audit, scope
+from . import message_policy, scope
 
 
 def booth_thread(db: Session, booth: Booth) -> Thread:
@@ -21,16 +21,98 @@ def booth_thread(db: Session, booth: Booth) -> Thread:
 
 
 def direct_thread(db: Session, a: User, b: User) -> Thread:
-    mine = select(ThreadMember.thread_id).where(ThreadMember.user_id == a.id)
-    theirs = select(ThreadMember.thread_id).where(ThreadMember.user_id == b.id)
-    thread = db.scalar(select(Thread).where(Thread.kind == ThreadKind.direct, Thread.id.in_(mine),
-                                            Thread.id.in_(theirs)))
-    if not thread:
-        thread = Thread(kind=ThreadKind.direct)
-        thread.members = [ThreadMember(user_id=a.id), ThreadMember(user_id=b.id)]
-        db.add(thread)
-        db.flush()
+    if not message_policy.can_message(a, b):
+        raise HTTPException(404, "Person not found")
+    key = f"{min(a.id, b.id)}-{max(a.id, b.id)}"
+    thread = db.scalar(select(Thread).where(Thread.kind == ThreadKind.direct, Thread.direct_key == key))
+    if thread:
+        return thread
+    try:
+        with db.begin_nested():
+            thread = Thread(kind=ThreadKind.direct, direct_key=key)
+            thread.members = [ThreadMember(user_id=a.id), ThreadMember(user_id=b.id)]
+            db.add(thread)
+            db.flush()
+    except IntegrityError:
+        thread = db.scalar(select(Thread).where(Thread.kind == ThreadKind.direct, Thread.direct_key == key))
+        if thread is None:
+            raise
     return thread
+
+
+class MessageError(ValueError):
+    pass
+
+
+def _group_name(name: str) -> str:
+    name = name.strip()
+    if not name or len(name) > 60:
+        raise MessageError("Group name must be 1 to 60 characters")
+    return name
+
+
+def create_group(db: Session, creator: User, name: str, member_ids: list[int]) -> Thread:
+    if not message_policy.can_create_group(creator):
+        raise HTTPException(404, "Group not found")
+    name = _group_name(name)
+    ids = set(member_ids)
+    if len(ids) < 2:
+        raise MessageError("Choose at least two other members")
+    people = list(db.scalars(select(User).where(User.id.in_(ids))))
+    if len(people) != len(ids) or any(not message_policy.can_message(creator, p) for p in people):
+        raise HTTPException(404, "Person not found")
+    now = utcnow()
+    thread = Thread(kind=ThreadKind.group, name=name, created_by=creator.id)
+    thread.members = [ThreadMember(user_id=user_id, joined_at=now) for user_id in sorted(ids | {creator.id})]
+    db.add(thread)
+    db.flush()
+    return thread
+
+
+def _managed_group(db: Session, viewer: User, thread_id: int) -> Thread:
+    thread = db.get(Thread, thread_id)
+    if not thread or not message_policy.can_manage_group(viewer, thread):
+        raise HTTPException(404, "Group not found")
+    return thread
+
+
+def rename_group(db: Session, viewer: User, thread_id: int, name: str) -> Thread:
+    thread = _managed_group(db, viewer, thread_id)
+    thread.name = _group_name(name)
+    return thread
+
+
+def add_members(db: Session, viewer: User, thread_id: int, user_ids: list[int]) -> Thread:
+    thread = _managed_group(db, viewer, thread_id)
+    ids = set(user_ids)
+    people = list(db.scalars(select(User).where(User.id.in_(ids))))
+    if len(people) != len(ids) or any(not message_policy.can_message(viewer, p) for p in people):
+        raise HTTPException(404, "Person not found")
+    existing = {m.user_id for m in thread.members}
+    now = utcnow()
+    for user_id in sorted(ids - existing):
+        thread.members.append(ThreadMember(user_id=user_id, joined_at=now))
+    db.flush()
+    return thread
+
+
+def remove_member(db: Session, viewer: User, thread_id: int, user_id: int) -> None:
+    thread = db.get(Thread, thread_id)
+    if not thread or thread.kind != ThreadKind.group:
+        raise HTTPException(404, "Group not found")
+    member = db.get(ThreadMember, (thread_id, user_id))
+    if not member:
+        raise HTTPException(404, "Member not found")
+    if viewer.id != user_id and not message_policy.can_manage_group(viewer, thread):
+        raise HTTPException(404, "Group not found")
+    if viewer.id == user_id and not db.get(ThreadMember, (thread_id, viewer.id)):
+        raise HTTPException(404, "Group not found")
+    db.delete(member)
+    db.flush()
+
+
+def leave_group(db: Session, viewer: User, thread_id: int) -> None:
+    remove_member(db, viewer, thread_id, viewer.id)
 
 
 def _marker(db: Session, thread: Thread, user: User) -> ThreadMember:
@@ -58,9 +140,9 @@ def send_direct(db: Session, sender: User, recipient: User, body: str) -> Messag
 
 
 def _visible_filter(user: User):
-    direct_ids = select(ThreadMember.thread_id).where(ThreadMember.user_id == user.id)
+    member_ids = select(ThreadMember.thread_id).where(ThreadMember.user_id == user.id)
     return or_(and_(Thread.kind == ThreadKind.booth, Thread.booth_id.in_(scope.booth_ids(user))),
-               and_(Thread.kind == ThreadKind.direct, Thread.id.in_(direct_ids)))
+               and_(Thread.kind.in_((ThreadKind.direct, ThreadKind.group)), Thread.id.in_(member_ids)))
 
 
 def get_thread(db: Session, user: User, thread_id: int) -> Thread:
@@ -77,9 +159,22 @@ class ThreadSummary:
     subtitle: str
     last: Message | None
     unread: int
+    member_count: int
+
+
+def members_for(db: Session, thread: Thread) -> list[User]:
+    if thread.kind == ThreadKind.booth:
+        assigned = [a.user for a in thread.booth.assignments]
+        admins = list(db.scalars(select(User).where(User.organisation_id == thread.booth.constituency.organisation_id,
+                                                    User.role == Role.admin)))
+        return sorted({u.id: u for u in assigned + admins}.values(), key=lambda u: (u.name, u.id))
+    return sorted((m.user for m in thread.members), key=lambda u: (u.name, u.id))
 
 
 def title_for(thread: Thread, user: User) -> tuple[str, str]:
+    if thread.kind == ThreadKind.group:
+        count = len(thread.members)
+        return thread.name or "Group", f"{count} members"
     if thread.kind == ThreadKind.booth:
         b = thread.booth
         n = len(b.assignments)
@@ -98,9 +193,12 @@ def summaries(db: Session, user: User, limit: int = 50) -> list[ThreadSummary]:
         for b in user.booths:
             booth_thread(db, b)
         db.flush()
-        cond = _visible_filter(user)
+        cond = and_(_visible_filter(user),
+                    or_(Thread.kind == ThreadKind.booth, Thread.last_message_at.is_not(None),
+                        Thread.kind == ThreadKind.group))
     else:
-        cond = and_(_visible_filter(user), Thread.last_message_at.is_not(None))
+        cond = and_(_visible_filter(user),
+                    or_(Thread.kind == ThreadKind.group, Thread.last_message_at.is_not(None)))
     threads = list(db.scalars(
         select(Thread).where(cond)
         .order_by(Thread.last_message_at.desc().nulls_last(), Thread.id)
@@ -114,7 +212,17 @@ def summaries(db: Session, user: User, limit: int = 50) -> list[ThreadSummary]:
     out = []
     for t in threads:
         title, subtitle = title_for(t, user)
-        out.append(ThreadSummary(t, title, subtitle, last.get(t.id), unread.get(t.id, 0)))
+        latest = last.get(t.id)
+        if t.kind == ThreadKind.group:
+            member = next(m for m in t.members if m.user_id == user.id)
+            if latest and member.joined_at and latest.created_at < member.joined_at:
+                latest = None
+            count = len(t.members)
+        elif t.kind == ThreadKind.booth:
+            count = len(members_for(db, t))
+        else:
+            count = len(t.members)
+        out.append(ThreadSummary(t, title, subtitle, latest, unread.get(t.id, 0), count))
     return out
 
 
@@ -123,7 +231,9 @@ def unread_by_thread(db: Session, user: User, thread_ids: list[int] | None = Non
          .join(Thread, Thread.id == Message.thread_id)
          .outerjoin(ThreadMember, and_(ThreadMember.thread_id == Message.thread_id, ThreadMember.user_id == user.id))
          .where(Message.sender_id != user.id, _visible_filter(user),
-                or_(ThreadMember.last_read_at.is_(None), Message.created_at > ThreadMember.last_read_at))
+                or_(ThreadMember.last_read_at.is_(None), Message.created_at > ThreadMember.last_read_at),
+                or_(Thread.kind != ThreadKind.group, ThreadMember.joined_at.is_(None),
+                    Message.created_at >= ThreadMember.joined_at))
          .group_by(Message.thread_id))
     if thread_ids is not None:
         q = q.where(Message.thread_id.in_(thread_ids))
@@ -132,50 +242,3 @@ def unread_by_thread(db: Session, user: User, thread_ids: list[int] | None = Non
 
 def unread_total(db: Session, user: User) -> int:
     return sum(unread_by_thread(db, user).values())
-
-
-class MessageError(ValueError):
-    pass
-
-
-def send_new(db: Session, user: User, to: str, body: str, person_id: int | None,
-             booth_ids: list[int]) -> tuple[int | None, str]:
-    """Send one message to a person or booth team; returns (thread id, label)."""
-    body = body.strip()
-    if not body:
-        raise MessageError("Write a message first")
-    if to == "person":
-        if not person_id:
-            raise MessageError("Choose who to send to")
-        person = scope.get_person(db, user, person_id)
-        thread = direct_thread(db, user, person)
-        post(db, thread, user, body)
-        audit.log(db, user, f"Messaged {person.name}", kind=AUDIT_MESSAGE)
-        return thread.id, person.name
-
-    allowed = {b.id: b for b in scope.booths(db, user)}
-    if to == "everyone":
-        targets = list(allowed.values())
-    else:
-        requested = list(dict.fromkeys(booth_ids))
-        if any(i not in allowed for i in requested):
-            raise HTTPException(404, "Booth not found")
-        targets = [allowed[i] for i in requested]
-        if to == "booth":
-            targets = targets[:1]
-    if not targets:
-        raise MessageError("Choose at least one booth")
-    last = None
-    for b in targets:
-        last = booth_thread(db, b)
-        post(db, last, user, body)
-    label = f"Booth {targets[0].number} team" if len(targets) == 1 else f"{len(targets)} booth teams"
-    audit.log(db, user, f"Messaged {label}", booth=targets[0] if len(targets) == 1 else None, kind=AUDIT_MESSAGE)
-    return (last.id if len(targets) == 1 else None), label
-
-
-def new_options(db: Session, user: User) -> dict:
-    """Booths and active people the user can message."""
-    people = list(db.scalars(scope.people_query(user).where(User.is_active.is_(True)).order_by(User.name)
-                             .options(selectinload(User.assignments).selectinload(Assignment.booth))))
-    return {"booths": scope.booths(db, user), "people": people}

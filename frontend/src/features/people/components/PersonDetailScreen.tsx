@@ -8,7 +8,6 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ListCard } from "@/components/shared/ListCard";
 import { StatTile } from "@/components/shared/StatTile";
 import { Button } from "@/components/ui/button";
-import { NewMessageButton } from "@/features/messages/components/NewMessageButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SkeletonDetail } from "@/components/skeleton/SkeletonDetail";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
@@ -69,9 +68,9 @@ export function PersonDetailScreen() {
           }
           actions={
             <>
-              <NewMessageButton variant="outline" context={{ to: "person", personId: p.id }}>
+              <Button variant="outline" onClick={d.openMessage} disabled={!d.canMessage || d.openingMessage}>
                 <MessageSquare /> Message
-              </NewMessageButton>
+              </Button>
               {d.canManage && (
                 <Button onClick={() => useAssignStore.getState().open({ initialPersonId: p.id })}>
                   <MapPin /> Edit booths

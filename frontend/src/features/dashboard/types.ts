@@ -25,4 +25,15 @@ export type Dashboard = {
   issues: { urgent: number; open: number; resolved: number };
   attention: AttentionBooth[];
   feed: ActivityItem[];
+  reason_groups: {
+    reason: "no_assignment" | "serious_issues" | "overdue_tasks" | "inactive_3_days" | "no_updates_7_days";
+    count: number;
+    booths: { id: number; number: number; village: string }[];
+    overdue_tasks: number | null;
+  }[];
+  critical_leading_cause: {
+    component: "activity" | "tasks" | "issues" | "coverage" | "updates";
+    affected: number;
+    total: number;
+  } | null;
 };

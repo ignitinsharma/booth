@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..constants import AUDIT_ISSUE
 from ..models import Issue, IssueStatus, User
 from ..timeutil import utcnow
-from . import audit, messaging, scope
+from . import audit, message_policy, messaging, scope
 
 
 def get(db: Session, user: User, issue_id: int) -> Issue:
@@ -41,7 +41,7 @@ def close(db: Session, issue: Issue, actor: User, status: IssueStatus, note: str
     issue.resolved_at = utcnow()
     verb = "resolved" if status == IssueStatus.resolved else "dismissed"
     audit.log(db, actor, f"Issue #{issue.id} {verb}: {note[:200]}", booth=issue.booth, kind=AUDIT_ISSUE)
-    if issue.reported_by:
+    if issue.reported_by and message_policy.can_message(actor, issue.reported_by):
         messaging.send_direct(db, actor, issue.reported_by, f"Issue #{issue.id} has been {verb}: {note}")
 
 

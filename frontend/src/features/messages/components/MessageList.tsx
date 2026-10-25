@@ -83,7 +83,7 @@ export function MessageList({ thread, pending, currentUserId, onRetry }: Props) 
         aria-live="polite"
         aria-label="Messages"
       >
-        {all.length === 0 && <li className="m-auto text-sm text-text-subtle">No messages yet. Say hello.</li>}
+        {all.length === 0 && <li className="m-auto text-sm text-text-subtle">No messages yet, say hello 👋</li>}
         {all.map((item, index) => {
           const date = messageDateKey(item.createdAt, thread.timezone);
           const prior = all[index - 1];
@@ -99,7 +99,7 @@ export function MessageList({ thread, pending, currentUserId, onRetry }: Props) 
               <MessageBubble
                 body={item.body}
                 mine={item.mine}
-                sender={thread.kind === "booth" && !item.mine && firstInGroup ? item.sender : undefined}
+                sender={thread.kind !== "direct" && !item.mine && firstInGroup ? item.sender : undefined}
                 time={messageTime(item.createdAt, thread.timezone)}
                 firstInGroup={firstInGroup}
                 animate={item.animate}

@@ -15,14 +15,21 @@ const FILTERS = [
   { value: "Critical", label: "Critical" },
   { value: "Uncovered", label: "No active worker" },
 ] as const;
-export type BoothFilter = (typeof FILTERS)[number]["value"];
+const REASON_FILTERS = [
+  { value: "NoAssignment", label: "Nobody assigned", reason: "no_assignment" },
+  { value: "SeriousIssues", label: "Urgent or high issues", reason: "serious_issues" },
+  { value: "OverdueTasks", label: "Overdue tasks", reason: "overdue_tasks" },
+  { value: "Inactive3Days", label: "No activity in 3+ days", reason: "inactive_3_days" },
+  { value: "NoUpdates7Days", label: "No daily update in 7 days", reason: "no_updates_7_days" },
+] as const;
+export type BoothFilter = (typeof FILTERS)[number]["value"] | (typeof REASON_FILTERS)[number]["value"];
 
 export function useBoothList() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const { me, can } = useMe();
-  const filter = (FILTERS.find((f) => f.value === params.get("filter"))?.value ?? "All") as BoothFilter;
+  const filter = ([...FILTERS, ...REASON_FILTERS].find((f) => f.value === params.get("filter"))?.value ?? "All") as BoothFilter;
   const [query, setQuery] = useState(params.get("q") ?? "");
 
   const pages = useInfiniteQuery({
@@ -61,7 +68,10 @@ export function useBoothList() {
     canImport: can("import_data"),
     canAssign: can("assign_people"),
     filter,
-    filters: FILTERS.map((f) => ({ ...f, count: first?.counts[f.value] })),
+    filters: [...FILTERS, ...REASON_FILTERS.filter((item) => item.value === filter)].map((f) => ({
+      ...f,
+      count: first ? f.value in first.counts ? first.counts[f.value] : first.filtered_total : undefined,
+    })),
     setFilter: (f: BoothFilter) => sync({ filter: f }),
     query,
     setQuery: (q: string) => {
