@@ -79,18 +79,28 @@ def test_cross_tenant_reads_and_writes_return_404(admin, other_tenant, db):
     assert any(e["action"] == tenant["audit_marker"] for e in tenant_feed)
 
 
-def test_messages_reject_foreign_booths_and_write_nothing(admin, other_tenant, db):
+def test_messages_reject_foreign_booths_and_write_nothing(admin, field, other_tenant, db):
     tenant = other_tenant
     tenant_client = make_client(tenant["admin"].phone)
     db.rollback()
     demo_booth = db.scalar(select(Booth).where(Booth.number == 14))
+    other_demo_booth = db.scalar(select(Booth).where(Booth.number == 30))
+    demo_field = db.scalar(select(User).where(User.phone == FIELD))
     before = db.scalar(select(func.count()).select_from(Message))
 
     for client, booth_id in ((admin, tenant["booth"].id), (tenant_client, demo_booth.id)):
-        r = client.post_json("/api/v1/messages", {"to": "several", "body": "Cross tenant",
-                                                  "booth_ids": [booth_id]})
+        r = client.post_json(f"/api/v1/messages/booths/{booth_id}/open")
         assert r.status_code == 404
         assert r.json()["detail"] == "Booth not found"
+    assert field.post_json(f"/api/v1/messages/booths/{other_demo_booth.id}/open").status_code == 404
+    assert admin.post_json("/api/v1/messages/direct", {"person_id": tenant["field"].id}).status_code == 404
+    assert tenant_client.post_json("/api/v1/messages/direct", {"person_id": demo_field.id}).status_code == 404
+    assert admin.post_json("/api/v1/messages/groups", {"name": "Wrong org",
+                                                           "member_ids": [demo_field.id, tenant["field"].id]}).status_code == 404
+    assert tenant_client.post_json("/api/v1/messages/groups", {"name": "Wrong org",
+                                                                   "member_ids": [tenant["field"].id, demo_field.id]}).status_code == 404
+    thread_id = admin.post_json(f"/api/v1/messages/booths/{demo_booth.id}/open").json()["thread_id"]
+    assert tenant_client.post_json(f"/api/v1/messages/threads/{thread_id}", {"body": "Cross tenant"}).status_code == 404
 
     db.rollback()
     assert db.scalar(select(func.count()).select_from(Message)) == before

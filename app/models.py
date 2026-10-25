@@ -51,6 +51,7 @@ class IssueKind(str, enum.Enum):
 class ThreadKind(str, enum.Enum):
     booth = "booth"
     direct = "direct"
+    group = "group"
 
 
 leader_constituencies = Table(
@@ -239,26 +240,31 @@ class Issue(Base):
 
 
 class Thread(Base):
-    """A booth thread (everyone assigned to the booth + the leaders over it) or a direct thread (two people)."""
+    """A booth, direct, or custom group conversation."""
     __tablename__ = "threads"
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[ThreadKind] = mapped_column(_enum(ThreadKind))
     booth_id: Mapped[int | None] = mapped_column(ForeignKey("booths.id", ondelete="CASCADE"), unique=True)
+    name: Mapped[str | None] = mapped_column(String(60))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    direct_key: Mapped[str | None] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
 
     booth: Mapped[Booth | None] = relationship()
+    creator: Mapped[User | None] = relationship(foreign_keys=[created_by])
     members: Mapped[list["ThreadMember"]] = relationship(back_populates="thread", cascade="all, delete-orphan")
     messages: Mapped[list["Message"]] = relationship(
         back_populates="thread", order_by="Message.created_at", cascade="all, delete-orphan")
 
 
 class ThreadMember(Base):
-    """Membership for direct threads; also the read marker for any thread."""
+    """Explicit membership for direct and group threads; read marker for all threads."""
     __tablename__ = "thread_members"
     thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     last_read_at: Mapped[datetime | None] = mapped_column(DateTime)
+    joined_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     thread: Mapped[Thread] = relationship(back_populates="members")
     user: Mapped[User] = relationship()

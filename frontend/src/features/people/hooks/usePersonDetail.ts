@@ -1,15 +1,18 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { ApiError } from "@/lib/api";
+import { toastManager } from "@/components/ui/ToastProvider";
+import { messagesApi } from "@/features/messages/api";
 import { TASK_STATUS } from "@/lib/status";
 import { peopleApi } from "../api";
 
 export function usePersonDetail() {
   const id = Number(useParams<{ id: string }>().id);
   const queryClient = useQueryClient();
+  const router = useRouter();
   const { can } = useMe();
   const [tempPassword, setTempPassword] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -29,12 +32,21 @@ export function usePersonDetail() {
     onSuccess: refresh,
   });
 
+  const openMessage = useMutation({
+    mutationFn: () => messagesApi.openDirect(id),
+    onSuccess: ({ thread_id }) => router.push(`/messages?thread=${thread_id}`),
+    onError: (error: Error) => toastManager.add({ title: "Couldn't open conversation", description: error.message, type: "error" }),
+  });
+
   return {
     isLoading: isPending,
     notFound: !Number.isInteger(id) || (error instanceof ApiError && error.status === 404),
     error: error?.message ?? "",
     retry: () => refetch(),
     canManage: can("assign_people"),
+    canMessage: can("send_message") && !!p?.is_active,
+    openMessage: () => openMessage.mutate(),
+    openingMessage: openMessage.isPending,
     busy: action.isPending,
     actionError: action.error?.message ?? "",
     person: p && {

@@ -1,12 +1,11 @@
 "use client";
 
 import { create } from "zustand";
-import type { Audience as MessageAudience } from "@/features/messages/types";
 
 export type ModalProps = {
   createTask: { boothId?: number; personId?: number; issueId?: number };
   newAnnouncement: Record<string, never>;
-  newMessage: { to?: MessageAudience; personId?: number; boothId?: number };
+  newGroup: Record<string, never>;
   importData: Record<string, never>;
   changePassword: Record<string, never>;
   reportIssue: { taskId?: number };

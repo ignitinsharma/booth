@@ -108,11 +108,16 @@ def test_daily_update_upsert(field, db):
 
 def test_messages_and_unread(leader, field, db):
     b14 = booth(db, 14)
-    leader.post_json("/api/v1/messages", {"to": "booth", "booth_ids": [b14.id], "body": "Hello Booth 14"})
-    assert "Hello Booth 14" in field.get("/api/v1/messages/threads").text
+    opened = leader.post_json(f"/api/v1/messages/booths/{b14.id}/open")
+    assert opened.status_code == 200
+    thread_id = opened.json()["thread_id"]
+    assert leader.post_json(f"/api/v1/messages/threads/{thread_id}", {"body": "Hello Booth 14"}).status_code == 204
+    field_thread = next(t for t in field.get("/api/v1/messages/threads").json() if t["id"] == thread_id)
+    assert field_thread["last"].endswith("Hello Booth 14") and field_thread["unread"] > 0
     # booth 30 team should not see it
     other = make_client("9800000003")  # Jaswinder, booth 18
     assert "Hello Booth 14" not in other.get("/api/v1/messages/threads").text
+    assert other.get(f"/api/v1/messages/threads/{thread_id}").status_code == 404
 
 
 def test_announcement_ack(leader, field, db):

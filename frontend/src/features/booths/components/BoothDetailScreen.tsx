@@ -7,7 +7,6 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ListCard } from "@/components/shared/ListCard";
 import { Button } from "@/components/ui/button";
 import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
-import { NewMessageButton } from "@/features/messages/components/NewMessageButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SkeletonDetail } from "@/components/skeleton/SkeletonDetail";
@@ -72,9 +71,9 @@ export function BoothDetailScreen() {
           }
           actions={
             <>
-              <NewMessageButton variant="outline" context={{ to: "booth", boothId: b.id }}>
+              <Button variant="outline" onClick={d.openMessage} disabled={d.openingMessage}>
                 <MessageSquare /> Message team
-              </NewMessageButton>
+              </Button>
               {d.canAssignTask && (
                 <CreateTaskButton context={{ boothId: b.id }}>
                   <ClipboardPlus /> Assign task

@@ -428,6 +428,8 @@ def test_messages_api(leader, field, db):
     threads = leader.get("/api/v1/messages/threads").json()
     mine = next(t for t in threads if t["id"] == thread.id)
     assert mine["kind"] == "direct" and mine["unread"] >= 1 and mine["last"].startswith("Harpreet:")
+    assert mine["direct_person_id"] == harpreet.id
+    assert all(t["direct_person_id"] is None for t in threads if t["kind"] != "direct")
 
     d = leader.get(f"/api/v1/messages/threads/{thread.id}").json()  # opening marks it read
     assert d["messages"][-1]["body"] == "Reached the booth" and not d["messages"][-1]["mine"]
@@ -455,34 +457,27 @@ def test_messages_api(leader, field, db):
     assert field.get(f"/api/v1/messages/threads/{other.id}").status_code == 404
 
 
-def test_new_message_api(leader, field, db):
-    from app.models import AuditLog, Message
-    csrf = leader.get("/api/v1/csrf").json()["token"]
-    send = lambda body: leader.post("/api/v1/messages", json=body, headers={"X-CSRF-Token": csrf})  # noqa: E731
-    o = leader.get("/api/v1/messages/new-options").json()
-    assert len(o["booths"]) == 24 and o["people"]
-    assert field.get("/api/v1/messages/new-options").status_code == 403
+def test_message_open_and_reply_api(leader, field, db):
+    from app.models import Message
+
     harpreet = db.scalar(select(User).where(User.phone == FIELD))
-    b14, b15 = (db.scalar(select(Booth).where(Booth.number == n)) for n in (14, 15))
+    b14 = db.scalar(select(Booth).where(Booth.number == 14))
+    assert harpreet.id in {p["id"] for p in leader.get("/api/v1/messages/directory").json()["people"]}
+    assert leader.get("/api/v1/messages/new-options").status_code == 404
+    assert leader.post_json("/api/v1/messages", {"to": "everyone", "body": "Retired"}).status_code == 404
+    assert leader.post_json("/api/v1/messages/direct", {"person_id": 999999}).status_code == 404
+    assert leader.post_json("/api/v1/messages/booths/999999/open").status_code == 404
 
-    assert send({"to": "person", "body": " "}).json()["detail"] == "Write a message first"
-    assert send({"to": "person", "body": "hi"}).json()["detail"] == "Choose who to send to"
-    out_of_scope = send({"to": "several", "body": "hi", "booth_ids": [999999]})
-    assert out_of_scope.status_code == 404 and out_of_scope.json()["detail"] == "Booth not found"
-
-    r = send({"to": "person", "body": "Hello Harpreet", "person_id": harpreet.id}).json()
-    assert r["label"] == harpreet.name and r["thread_id"]
-    r = send({"to": "booth", "body": "Booth note", "booth_ids": [b14.id, b15.id]}).json()  # booth team = first only
-    assert r["label"] == "Booth 14 team" and r["thread_id"]
-    r = send({"to": "several", "body": "Two booths", "booth_ids": [b14.id, b15.id]}).json()
-    assert r == {"thread_id": None, "label": "2 booth teams"}
     before = db.scalar(select(func.count()).select_from(Message))
-    r = send({"to": "everyone", "body": "Meeting at 6"}).json()
-    assert r["label"] == "24 booth teams"
-    assert db.scalar(select(func.count()).select_from(Message)) == before + 24
-    assert db.scalar(select(AuditLog).where(AuditLog.action == "Messaged 24 booth teams"))
-    assert field.post("/api/v1/messages", json={"to": "everyone", "body": "x"},
-                      headers={"X-CSRF-Token": csrf}).status_code == 403  # field people reply in their threads instead
+    direct_id = leader.post_json("/api/v1/messages/direct", {"person_id": harpreet.id}).json()["thread_id"]
+    booth_id = leader.post_json(f"/api/v1/messages/booths/{b14.id}/open").json()["thread_id"]
+    assert db.scalar(select(func.count()).select_from(Message)) == before  # opening sends nothing
+    assert leader.post_json(f"/api/v1/messages/threads/{direct_id}", {"body": "Hello Harpreet"}).status_code == 204
+    assert leader.post_json(f"/api/v1/messages/threads/{booth_id}", {"body": "Booth note"}).status_code == 204
+    assert leader.post_json(f"/api/v1/messages/threads/{booth_id}", {"body": "   "}).status_code == 204
+    assert db.scalar(select(func.count()).select_from(Message)) == before + 2
+    assert any(t["id"] == direct_id and t["last"].endswith("Hello Harpreet")
+               for t in field.get("/api/v1/messages/threads").json())
 
 
 def test_announcements_api(leader, field, db):
@@ -1175,6 +1170,187 @@ def test_field_messages_api(field, leader, db):
                       headers={"X-CSRF-Token": fc}).status_code == 404
     b14_thread = next(t for t in threads if t["title"] == "Booth 14 team")
     assert field.get(f"/api/v1/messages/threads/{b14_thread['id']}").json()["subtitle"].endswith(b14.village)
+
+
+def test_message_direct_directory_and_booth_open(field, leader, admin, db):
+    from app.models import Thread, ThreadKind
+    from tests.conftest import make_client
+
+    other = make_client(FIELD2)
+    me = db.scalar(select(User).where(User.phone == FIELD))
+    person = db.scalar(select(User).where(User.phone == FIELD2))
+    directory = field.get("/api/v1/messages/directory").json()
+    assert me.id not in {p["id"] for p in directory["people"]}
+    assert person.id in {p["id"] for p in directory["people"]}
+    assert directory["people"][0].keys() >= {"id", "name", "phone", "role", "booths"}
+    assert {b["number"] for b in directory["booths"]} == {14, 15}
+    person.is_active = False
+    db.commit()
+    try:
+        assert person.id not in {p["id"] for p in field.get("/api/v1/messages/directory").json()["people"]}
+        assert field.post_json("/api/v1/messages/direct", {"person_id": person.id}).status_code == 404
+    finally:
+        person.is_active = True
+        db.commit()
+
+    opened = field.post_json("/api/v1/messages/direct", {"person_id": person.id})
+    assert opened.status_code == 200
+    thread_id = opened.json()["thread_id"]
+    try:
+        assert other.post_json("/api/v1/messages/direct", {"person_id": me.id}).json() == {"thread_id": thread_id}
+        assert field.post_json("/api/v1/messages/direct", {"person_id": person.id}).json() == {"thread_id": thread_id}
+        assert db.scalar(select(func.count()).select_from(Thread).where(
+            Thread.kind == ThreadKind.direct, Thread.direct_key == f"{min(me.id, person.id)}-{max(me.id, person.id)}")) == 1
+        assert thread_id not in {t["id"] for t in field.get("/api/v1/messages/threads").json()}
+        detail = field.get(f"/api/v1/messages/threads/{thread_id}").json()
+        assert detail["search_phone"] == person.phone and detail["member_count"] == 2
+        assert detail["can_manage"] is False
+        assert detail["last_at"] is None
+    finally:
+        db.expire_all()
+        db.delete(db.get(Thread, thread_id))
+        db.commit()
+
+    b15 = db.scalar(select(Booth).where(Booth.number == 15))
+    b20 = db.scalar(select(Booth).where(Booth.number == 20))
+    booth_id = field.post_json(f"/api/v1/messages/booths/{b15.id}/open").json()["thread_id"]
+    assert field.get(f"/api/v1/messages/threads/{booth_id}").json()["can_manage"] is False
+    assert field.post_json(f"/api/v1/messages/booths/{b20.id}/open").status_code == 404
+    booth_thread = db.scalar(select(Thread).where(Thread.booth_id == b15.id))
+    previous_last = booth_thread.last_message_at
+    booth_thread.last_message_at = None  # earlier messaging tests have posted to every demo booth
+    db.commit()
+    try:
+        assert any(t["booth_id"] == b15.id for t in field.get("/api/v1/messages/threads").json())
+        assert all(t["booth_id"] != b15.id for t in leader.get("/api/v1/messages/threads").json())
+        assert all(t["booth_id"] != b15.id for t in admin.get("/api/v1/messages/threads").json())
+    finally:
+        booth_thread.last_message_at = previous_last
+        db.commit()
+
+
+def test_message_group_history_unread_and_departures(field, leader, db):
+    from app.models import Thread
+    from app.services import messaging
+    from tests.conftest import make_client
+
+    other = make_client(FIELD2)
+    newcomer = make_client("9800000004")
+    me = db.scalar(select(User).where(User.phone == FIELD))
+    lead = db.scalar(select(User).where(User.phone == LEADER))
+    second = db.scalar(select(User).where(User.phone == FIELD2))
+    fourth = db.scalar(select(User).where(User.phone == "9800000004"))
+    created = field.post_json("/api/v1/messages/groups", {"name": "  Cross booth  ",
+                                                           "member_ids": [lead.id, second.id]})
+    assert created.status_code == 200
+    thread_id = created.json()["thread_id"]
+    try:
+        assert newcomer.get(f"/api/v1/messages/threads/{thread_id}").status_code == 404
+        assert field.post_json(f"/api/v1/messages/threads/{thread_id}", {"body": "Before join"}).status_code == 204
+        assert field.post_json(f"/api/v1/messages/groups/{thread_id}/members", {"user_ids": [fourth.id]}).status_code == 200
+        item = next(t for t in newcomer.get("/api/v1/messages/threads").json() if t["id"] == thread_id)
+        assert item["kind"] == "group" and item["name"] == "Cross booth"
+        assert item["direct_person_id"] is None
+        assert item["last"] is None and item["last_at"] is None and item["unread"] == 0
+        assert newcomer.get(f"/api/v1/messages/threads/{thread_id}").json()["messages"] == []
+        assert lead.id in {m["id"] for m in newcomer.get(f"/api/v1/messages/threads/{thread_id}").json()["members"]}
+        assert leader.post_json(f"/api/v1/messages/threads/{thread_id}", {"body": "After join"}).status_code == 204
+        item = next(t for t in newcomer.get("/api/v1/messages/threads").json() if t["id"] == thread_id)
+        assert item["last"].endswith("After join") and item["last_at"].endswith("Z") and item["unread"] == 1
+        assert [m["body"] for m in newcomer.get(f"/api/v1/messages/threads/{thread_id}").json()["messages"]] == ["After join"]
+        assert field.delete(f"/api/v1/messages/groups/{thread_id}/members/{fourth.id}",
+                            headers={"X-CSRF-Token": field.csrf}).status_code == 200
+        assert newcomer.get(f"/api/v1/messages/threads/{thread_id}").status_code == 404
+        assert thread_id not in {t["id"] for t in newcomer.get("/api/v1/messages/threads").json()}
+        assert thread_id not in messaging.unread_by_thread(db, fourth)
+        assert other.delete(f"/api/v1/messages/groups/{thread_id}/members/{second.id}",
+                            headers={"X-CSRF-Token": other.csrf}).status_code == 200
+        assert other.get(f"/api/v1/messages/threads/{thread_id}").status_code == 404
+        assert thread_id not in messaging.unread_by_thread(db, second)
+    finally:
+        db.expire_all()
+        db.delete(db.get(Thread, thread_id))
+        db.commit()
+
+
+def test_message_group_management_and_validation(field, leader, admin, db):
+    from app.models import Thread
+
+    me = db.scalar(select(User).where(User.phone == FIELD))
+    lead = db.scalar(select(User).where(User.phone == LEADER))
+    second = db.scalar(select(User).where(User.phone == FIELD2))
+    fourth = db.scalar(select(User).where(User.phone == "9800000004"))
+    for name, ids in [("  ", [lead.id, second.id]), ("Few", [lead.id]), ("Same", [lead.id, lead.id])]:
+        assert field.post_json("/api/v1/messages/groups", {"name": name, "member_ids": ids}).status_code == 400
+    created = field.post_json("/api/v1/messages/groups", {"name": "Team", "member_ids": [lead.id, second.id]})
+    thread_id = created.json()["thread_id"]
+    path = f"/api/v1/messages/groups/{thread_id}"
+    try:
+        detail_path = f"/api/v1/messages/threads/{thread_id}"
+        assert field.get(detail_path).json()["can_manage"] is True
+        assert leader.get(detail_path).json()["can_manage"] is False
+        admin_detail = admin.get(detail_path)
+        assert admin_detail.status_code == 200
+        assert admin_detail.json()["can_manage"] is True
+        assert admin_detail.json()["messages"] == []  # non-member admin manages without reading history
+        assert thread_id not in {t["id"] for t in admin.get("/api/v1/messages/threads").json()}
+        assert leader.patch(path, json={"name": "Denied"}, headers={"X-CSRF-Token": leader.csrf}).status_code == 404
+        assert leader.post_json(path + "/members", {"user_ids": [fourth.id]}).status_code == 404
+        assert leader.delete(path + f"/members/{second.id}",
+                             headers={"X-CSRF-Token": leader.csrf}).status_code == 404
+        assert field.patch(path, json={"name": "Creator rename"}, headers={"X-CSRF-Token": field.csrf}).status_code == 200
+        assert admin.patch(path, json={"name": "Admin rename"}, headers={"X-CSRF-Token": admin.csrf}).status_code == 200
+        assert admin.post_json(path + "/members", {"user_ids": [fourth.id]}).status_code == 200
+        assert admin.delete(path + f"/members/{fourth.id}",
+                            headers={"X-CSRF-Token": admin.csrf}).status_code == 200
+        assert field.get(f"/api/v1/messages/threads/{thread_id}").json()["name"] == "Admin rename"
+        assert admin.get(f"/api/v1/messages/threads/{thread_id}").json()["can_manage"] is True
+    finally:
+        db.expire_all()
+        db.delete(db.get(Thread, thread_id))
+        db.commit()
+
+
+def test_message_migration_direct_key_collisions(caplog):
+    """Exercise the migration against a throwaway in-memory SQLite database."""
+    import importlib.util
+    from pathlib import Path
+
+    import sqlalchemy as sa
+    from alembic.operations import Operations
+    from alembic.runtime.migration import MigrationContext
+
+    migration_path = Path(__file__).resolve().parents[1] / "alembic/versions/e2a9b6c41d73_message_groups.py"
+    spec = importlib.util.spec_from_file_location("message_groups_migration_test", migration_path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    engine = sa.create_engine("sqlite:///:memory:")
+    meta = sa.MetaData()
+    sa.Table("users", meta, sa.Column("id", sa.Integer, primary_key=True))
+    threads = sa.Table("threads", meta, sa.Column("id", sa.Integer, primary_key=True),
+                       sa.Column("kind", sa.String(20), nullable=False),
+                       sa.Column("last_message_at", sa.DateTime))
+    members = sa.Table("thread_members", meta, sa.Column("thread_id", sa.Integer),
+                       sa.Column("user_id", sa.Integer), sa.Column("last_read_at", sa.DateTime))
+    with engine.begin() as conn:
+        meta.create_all(conn)
+        conn.execute(sa.insert(meta.tables["users"]), [{"id": i} for i in (1, 2, 3)])
+        conn.execute(sa.insert(threads), [
+            {"id": 10, "kind": "direct", "last_message_at": datetime(2026, 1, 1)},
+            {"id": 11, "kind": "direct", "last_message_at": datetime(2026, 2, 1)},
+            {"id": 12, "kind": "direct", "last_message_at": datetime(2026, 3, 1)},
+        ])
+        conn.execute(sa.insert(members), [{"thread_id": tid, "user_id": uid}
+                                          for tid, users in ((10, (1, 2)), (11, (2, 1)), (12, (1, 2, 3)))
+                                          for uid in users])
+        migration.op = Operations(MigrationContext.configure(conn))
+        with caplog.at_level("WARNING"):
+            migration.upgrade()
+        assert "1 collision(s) left with NULL direct_key" in caplog.text
+        assert {row.id: row.direct_key for row in conn.execute(sa.text("SELECT id, direct_key FROM threads"))} == \
+            {10: None, 11: "1-2", 12: None}
+        migration.downgrade()
+        assert "direct_key" not in {c["name"] for c in sa.inspect(conn).get_columns("threads")}
 
 
 def test_field_me_api(field, leader, db):

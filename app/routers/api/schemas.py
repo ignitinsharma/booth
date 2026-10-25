@@ -365,8 +365,13 @@ class ThreadSummaryOut(BaseModel):
     id: int
     title: str
     subtitle: str
-    kind: str  # booth | direct
+    kind: str  # booth | direct | group
     booth_id: int | None
+    name: str | None
+    member_count: int
+    last_at: str | None
+    search_phone: str | None
+    direct_person_id: int | None
     last: str | None  # "You: …" / "Harpreet: …"
     when: str
     unread: int
@@ -388,42 +393,64 @@ class ThreadOut(BaseModel):
     subtitle: str
     kind: str
     booth_id: int | None
+    name: str | None
+    member_count: int
+    last_at: str | None
+    search_phone: str | None
+    members: list["ThreadMemberOut"]
+    can_manage: bool
     timezone: str
     messages: list[MessageOut]
 
 
-class ReplyIn(BaseModel):
-    body: str
+class ThreadMemberOut(BaseModel):
+    id: int
+    name: str
+    role: str
 
 
-class MessageBoothOut(BaseModel):
+class MessageDirectoryPersonOut(BaseModel):
+    id: int
+    name: str
+    phone: str | None
+    role: str
+    booths: list[int]
+
+
+class MessageDirectoryBoothOut(BaseModel):
     id: int
     number: int
     village: str
-    people: int
 
 
-class MessagePersonOut(BaseModel):
-    id: int
+class MessageDirectoryOut(BaseModel):
+    people: list[MessageDirectoryPersonOut]
+    booths: list[MessageDirectoryBoothOut]
+
+
+class OpenDirectIn(BaseModel):
+    person_id: int
+
+
+class CreateGroupIn(BaseModel):
     name: str
-    booths: str
+    member_ids: list[int]
 
 
-class NewMessageOptionsOut(BaseModel):
-    booths: list[MessageBoothOut]
-    people: list[MessagePersonOut]
+class RenameGroupIn(BaseModel):
+    name: str
 
 
-class NewMessageIn(BaseModel):
-    to: str  # person | booth | several | everyone
+class AddGroupMembersIn(BaseModel):
+    user_ids: list[int]
+
+
+class ThreadIdOut(BaseModel):
+    thread_id: int
+
+
+class ReplyIn(BaseModel):
     body: str
-    person_id: int | None = None
-    booth_ids: list[int] = []
-
-
-class NewMessageOut(BaseModel):
-    thread_id: int | None  # set when exactly one conversation received it
-    label: str
 
 
 class AnnouncementOut(BaseModel):
