@@ -208,7 +208,7 @@ export function FieldHomeScreen() {
 
           <motion.div variants={fadeUp} className="grid gap-4 sm:grid-cols-3">
             {h.tiles.map((t) => (
-              <StatTile key={t.key} label={t.label} value={t.value} icon={t.icon} href={t.href} hint={t.hint} tone={t.tone} />
+              <StatTile key={t.key} label={t.label} value={t.value} icon={t.icon} iconStyle="primary" href={t.href} hint={t.hint} tone={t.tone} />
             ))}
           </motion.div>
 
