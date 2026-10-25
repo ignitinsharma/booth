@@ -1,7 +1,9 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMe } from "@/features/auth/hooks/useMe";
+import { toastManager } from "@/components/ui/ToastProvider";
+import { messagesApi } from "@/features/messages/api";
 import { ApiError } from "@/lib/api";
 import { plural } from "@/lib/format";
 import { HEALTH } from "@/lib/health";
@@ -20,6 +22,14 @@ export function useBoothDetail() {
   const tabParam = useSearchParams().get("tab");
   const tab: BoothTab = TABS.find((t) => t === tabParam) ?? "overview";
   const { can } = useMe();
+  const openMessage = useMutation({
+    mutationFn: () => messagesApi.openBooth(id),
+    onSuccess: ({ thread_id }) => {
+      if (Number.isInteger(thread_id) && thread_id > 0) router.push(`/messages?thread=${thread_id}`);
+      else toastManager.add({ title: "Couldn't open conversation", description: "No thread was returned.", type: "error" });
+    },
+    onError: (error: Error) => toastManager.add({ title: "Couldn't open conversation", description: error.message, type: "error" }),
+  });
 
   const { data: b, isPending, error, refetch } = useQuery({
     queryKey: ["booth", id],
@@ -35,6 +45,8 @@ export function useBoothDetail() {
     retry: () => refetch(),
     canAssignTask: can("create_task"),
     canAssignPeople: can("assign_people"),
+    openMessage: () => openMessage.mutate(),
+    openingMessage: openMessage.isPending,
     tab,
     setTab: (t: BoothTab) => router.replace(t === "overview" ? pathname : `${pathname}?tab=${t}`, { scroll: false }),
     tabs: b

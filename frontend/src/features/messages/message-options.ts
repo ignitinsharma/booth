@@ -1,8 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { messagesApi } from "./api";
 
-export const messageOptionsQuery = () => queryOptions({
-  queryKey: ["message-options"] as const,
-  queryFn: messagesApi.newOptions,
+export const messageDirectoryQuery = () => queryOptions({
+  queryKey: ["message-directory"] as const,
+  queryFn: messagesApi.directory,
   staleTime: 5 * 60 * 1000,
 });

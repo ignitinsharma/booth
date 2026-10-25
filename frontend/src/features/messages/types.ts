@@ -1,10 +1,15 @@
-/** GET /api/v1/messages/threads and /threads/{id} (app/routers/api.py) */
+/** GET /api/v1/messages/threads and /threads/{id}. */
 export type ThreadSummary = {
   id: number;
   title: string;
   subtitle: string;
-  kind: "booth" | "direct";
+  kind: "booth" | "direct" | "group";
   booth_id: number | null;
+  name: string | null;
+  member_count: number;
+  last_at: string | null;
+  search_phone: string | null;
+  direct_person_id: number | null;
   last: string | null;
   when: string;
   unread: number;
@@ -16,16 +21,23 @@ export type Thread = {
   id: number;
   title: string;
   subtitle: string;
-  kind: "booth" | "direct";
+  kind: "booth" | "direct" | "group";
   booth_id: number | null;
+  name: string | null;
+  member_count: number;
+  last_at: string | null;
+  search_phone: string | null;
+  members: { id: number; name: string; role: string }[];
+  can_manage: boolean;
   timezone: string;
   messages: ChatMessage[];
 };
 
-/** GET /api/v1/messages/new-options and POST /api/v1/messages (app/routers/api.py) */
-export type Audience = "person" | "booth" | "several" | "everyone";
-export type NewMessageOptions = {
-  booths: { id: number; number: number; village: string; people: number }[];
-  people: { id: number; name: string; booths: string }[];
+export type MessageDirectory = {
+  people: { id: number; name: string; phone: string | null; role: string; booths: number[] }[];
+  booths: { id: number; number: number; village: string }[];
 };
-export type NewMessageInput = { to: Audience; body: string; person_id?: number; booth_ids?: number[] };
+
+export type InboxPerson = MessageDirectory["people"][number] & { thread?: ThreadSummary; selected: boolean };
+export type InboxBooth = MessageDirectory["booths"][number] & { selected: boolean };
+export type InboxGroup = ThreadSummary & { selected: boolean };
