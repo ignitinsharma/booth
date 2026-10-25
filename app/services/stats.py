@@ -110,3 +110,21 @@ def _score(s: BoothStats, now: datetime) -> None:
 
 COMPONENT_LABELS = {"activity": "Activity", "tasks": "Task completion", "issues": "Issue resolution",
                     "coverage": "Coverage", "updates": "Daily updates"}
+
+ATTENTION_REASONS = ("no_assignment", "serious_issues", "overdue_tasks", "inactive_3_days", "no_updates_7_days")
+
+
+def attention_reasons(s: BoothStats, now: datetime) -> tuple[str, ...]:
+    """Reason membership shared by dashboard totals and the Booths list."""
+    reasons = []
+    if not s.covered:
+        return ("no_assignment",)
+    if s.serious_issues:
+        reasons.append("serious_issues")
+    if s.overdue:
+        reasons.append("overdue_tasks")
+    if s.last_activity is None or now - s.last_activity >= timedelta(days=3):
+        reasons.append("inactive_3_days")
+    if s.update_days == 0:
+        reasons.append("no_updates_7_days")
+    return tuple(reasons)

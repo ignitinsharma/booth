@@ -16,11 +16,20 @@ const FILTERS = [
   { value: "Critical", label: "Critical" },
   { value: "Uncovered", label: "No active worker" },
 ] as const;
-export type BoothFilter = (typeof FILTERS)[number]["value"];
+const REASON_FILTERS = [
+  { value: "NoAssignment", label: "Nobody assigned", reason: "no_assignment" },
+  { value: "SeriousIssues", label: "Urgent or high issues", reason: "serious_issues" },
+  { value: "OverdueTasks", label: "Overdue tasks", reason: "overdue_tasks" },
+  { value: "Inactive3Days", label: "No activity in 3+ days", reason: "inactive_3_days" },
+  { value: "NoUpdates7Days", label: "No daily update in 7 days", reason: "no_updates_7_days" },
+] as const;
+export type BoothFilter = (typeof FILTERS)[number]["value"] | (typeof REASON_FILTERS)[number]["value"];
 
 function inFilter(b: Booth, filter: BoothFilter) {
   if (filter === "All") return true;
   if (filter === "Uncovered") return !b.covered;
+  const reason = REASON_FILTERS.find((item) => item.value === filter);
+  if (reason) return b.attention_reasons.includes(reason.reason);
   return b.status === filter.toLowerCase();
 }
 
@@ -34,7 +43,7 @@ export function useBoothList() {
   const pathname = usePathname();
   const params = useSearchParams();
   const { me, can } = useMe();
-  const filter = (FILTERS.find((f) => f.value === params.get("filter"))?.value ?? "All") as BoothFilter;
+  const filter = ([...FILTERS, ...REASON_FILTERS].find((f) => f.value === params.get("filter"))?.value ?? "All") as BoothFilter;
   const [query, setQuery] = useState(params.get("q") ?? "");
 
   const { data, isPending, error, refetch } = useQuery({ queryKey: ["booths"], queryFn: boothsApi.list });
@@ -61,7 +70,7 @@ export function useBoothList() {
     canImport: can("import_data"),
     canAssign: can("assign_people"),
     filter,
-    filters: FILTERS.map((f) => ({ ...f, count: data ? searched.filter((b) => inFilter(b, f.value)).length : undefined })),
+    filters: [...FILTERS, ...(REASON_FILTERS.filter((item) => item.value === filter))].map((f) => ({ ...f, count: data ? searched.filter((b) => inFilter(b, f.value)).length : undefined })),
     setFilter: (f: BoothFilter) => sync({ filter: f }),
     query,
     setQuery: (q: string) => {

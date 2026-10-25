@@ -2,22 +2,26 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { tasksApi } from "@/features/tasks/api";
-import { plural } from "@/lib/format";
 import { HEALTH, type Health } from "@/lib/health";
 import { PRIORITY } from "@/lib/status";
 import { dashboardApi } from "../api";
-import type { AttentionBooth } from "../types";
+import type { Dashboard } from "../types";
 
-function attentionDetail(b: AttentionBooth) {
-  return [
-    !b.covered && "Nobody assigned",
-    b.open_issues > 0 && plural(b.open_issues, "open issue"),
-    b.overdue > 0 && plural(b.overdue, "overdue task"),
-    b.last_activity === "never" ? "No activity yet" : `Active ${b.last_activity}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
+const REASONS: Record<Dashboard["reason_groups"][number]["reason"], { label: string; filter: string; severity: "danger" | "warning" }> = {
+  no_assignment: { label: "nobody assigned", filter: "NoAssignment", severity: "danger" },
+  serious_issues: { label: "urgent or high issues", filter: "SeriousIssues", severity: "danger" },
+  overdue_tasks: { label: "overdue tasks", filter: "OverdueTasks", severity: "warning" },
+  inactive_3_days: { label: "no activity in 3+ days", filter: "Inactive3Days", severity: "warning" },
+  no_updates_7_days: { label: "no daily update in 7 days", filter: "NoUpdates7Days", severity: "warning" },
+};
+
+const CAUSES: Record<NonNullable<Dashboard["critical_leading_cause"]>["component"], string> = {
+  activity: "activity has been sparse",
+  tasks: "tasks are unfinished or late",
+  issues: "issues remain open",
+  coverage: "nobody is assigned",
+  updates: "daily updates are missing",
+};
 
 export function useDashboard() {
   const { me, can } = useMe();
@@ -45,7 +49,7 @@ export function useDashboard() {
           { label: "Booths", value: data.booths, href: "/booths" },
           { label: "People", value: data.people, href: "/people" },
           { label: "Activities today", value: data.activities_today },
-          { label: "Booths with nobody", value: data.uncovered, href: "/booths?filter=Uncovered", alert: data.uncovered > 0 },
+          { label: "Open issues", value: data.issues.open, href: "/issues?status=open" },
         ]
       : [],
 
@@ -53,20 +57,27 @@ export function useDashboard() {
       total: data.booths,
       uncovered: data.uncovered,
       segments: (Object.keys(HEALTH) as Health[]).map((h) => ({
-        label: HEALTH[h].label,
+        label: h === "attention" ? "Needs attention" : HEALTH[h].label,
         value: data.health[h],
-        color: HEALTH[h].color,
+        color: h === "good" ? "var(--color-success)" : h === "attention" ? "var(--color-warning)" : "var(--color-danger)",
         href: `/booths?filter=${HEALTH[h].label}`,
+        percentage: data.booths ? Math.round(100 * data.health[h] / data.booths) : 0,
       })),
+      leadingCause: data.critical_leading_cause && {
+        text: `The largest source of lost points across Critical booths is that ${CAUSES[data.critical_leading_cause.component]} (${data.critical_leading_cause.affected} of ${data.critical_leading_cause.total}, ${Math.round(100 * data.critical_leading_cause.affected / data.critical_leading_cause.total)}% affected).`,
+        href: data.critical_leading_cause.component === "coverage" ? "/booths?filter=NoAssignment" : undefined,
+      },
+      canAssign: can("assign_people"),
     },
 
-    attention: (data?.attention ?? []).map((b) => ({
-      id: b.id,
-      key: `B-${b.number}`,
-      title: b.village,
-      detail: attentionDetail(b),
-      score: b.score,
-      health: HEALTH[b.status],
+    attention: (data?.reason_groups ?? []).filter((group) => group.count > 0).map((group) => ({
+      key: group.reason,
+      count: group.count,
+      sentence: `${group.count} ${group.count === 1 ? "booth has" : "booths have"} ${REASONS[group.reason].label}`,
+      href: `/booths?filter=${REASONS[group.reason].filter}`,
+      severity: REASONS[group.reason].severity,
+      booths: group.booths,
+      detail: group.overdue_tasks === null ? undefined : `${group.overdue_tasks} ${group.overdue_tasks === 1 ? "task" : "tasks"} across ${group.count} ${group.count === 1 ? "booth" : "booths"}`,
     })),
 
     issues: data
