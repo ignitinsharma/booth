@@ -5,8 +5,8 @@ import { EmptyCard } from "@/components/shared/EmptyCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 import { Button } from "@/components/ui/button";
+import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
 import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
-import { SkeletonList } from "@/components/skeleton/SkeletonList";
 import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { useSessionFlag } from "@/hooks/useStoredFlag";
@@ -39,13 +39,23 @@ export function FieldTasksScreen() {
           {[0, 1, 2].map((i) => <SkeletonPill key={i} className="h-7 w-28" />)}
         </div>
         {[0, 1].map((i) => (
-          <div key={i} className="flex flex-col gap-2">
+          <SkeletonCard key={i} className="gap-3 px-5 py-4">
             <div className="flex items-center justify-between gap-3">
               <SkeletonLine className="h-5 w-40" />
               <SkeletonLine className="h-3 w-32" />
             </div>
-            <SkeletonList count={3} rowClassName="h-16" />
-          </div>
+            <div className="flex flex-col gap-2">
+              {[0, 1, 2].map((row) => (
+                <div key={row} className="flex min-h-16 items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <SkeletonLine className="h-3.5 w-2/3" />
+                    <SkeletonLine className="h-3 w-24" />
+                  </div>
+                  <SkeletonLine className="h-3 w-20 shrink-0" />
+                </div>
+              ))}
+            </div>
+          </SkeletonCard>
         ))}
       </SkeletonRegion>
     );
@@ -119,6 +129,7 @@ function BoothSection({ booth }: { booth: FieldBoardBooth }) {
       {open.length === 0 && (
         <EmptyCard
           icon={done.length === 0 ? ClipboardList : CheckCheck}
+          className="min-h-48 rounded-xl border border-border bg-surface px-4 py-8"
           title={done.length === 0 ? `No tasks assigned for Booth ${booth.number}` : `All tasks done for Booth ${booth.number}`}
         >
           New work will show up here.

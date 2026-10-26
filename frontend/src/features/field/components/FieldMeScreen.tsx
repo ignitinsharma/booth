@@ -144,7 +144,7 @@ export function FieldMeScreen() {
             <ChangePasswordButton variant="outline">
               <KeyRound /> Change password
             </ChangePasswordButton>
-            <Button variant="ghost" onClick={m.logout}>
+            <Button variant="destructive" onClick={m.logout}>
               <LogOut /> Sign out
             </Button>
           </div>
