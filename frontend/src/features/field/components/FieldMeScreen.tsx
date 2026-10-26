@@ -2,6 +2,7 @@
 import { ClipboardList, CloudOff, KeyRound, Loader2, LogOut, Send } from "lucide-react";
 import { EmptyCard } from "@/components/shared/EmptyCard";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { MessageAlertsCard } from "@/components/shared/MessageAlertsCard";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ChangePasswordButton } from "@/features/auth/components/ChangePasswordButton";
@@ -80,6 +81,8 @@ export function FieldMeScreen() {
               </div>
             ))}
           </dl>
+
+          <MessageAlertsCard />
 
           <Card>
             <CardHeader>

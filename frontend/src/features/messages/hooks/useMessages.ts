@@ -9,7 +9,7 @@ import { preloadModal } from "@/lib/modal-registry";
 import { fieldActions } from "@/features/field/api";
 import { useOfflineQueue } from "@/features/field/offline/useOfflineQueue";
 import { messagesApi } from "../api";
-import { messageDirectoryQuery } from "../message-options";
+import { messageDirectoryQuery, messageThreadsQuery } from "../message-options";
 import type { InboxBooth, InboxGroup, InboxPerson } from "../types";
 import { useConversation } from "./useConversation";
 
@@ -23,7 +23,7 @@ export function useMessages() {
   const offline = useOfflineQueue();
   const isField = me?.role === "field";
   const selectedId = Number(params.get("thread")) || null;
-  const threads = useQuery({ queryKey: ["message-threads"], queryFn: messagesApi.threads, refetchInterval: 30_000 });
+  const threads = useQuery(messageThreadsQuery());
   const directory = useQuery(messageDirectoryQuery());
   const [managementMode, setManagementMode] = useState<"list" | "rename" | "add">("list");
   const [managementThreadId, setManagementThreadId] = useState<number | null>(null);

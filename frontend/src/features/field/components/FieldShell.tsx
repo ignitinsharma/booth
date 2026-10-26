@@ -6,6 +6,7 @@ import { BottomNav } from "@/components/layout/BottomNav";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useFieldShell } from "../hooks/useFieldShell";
+import { useMessageAlerts } from "@/features/messages/hooks/useMessageAlerts";
 import { useAutoFlush } from "../offline/useOfflineQueue";
 import { useServiceWorker } from "../offline/useServiceWorker";
 import { FieldTopbar } from "./FieldTopbar";
@@ -13,6 +14,7 @@ import { FieldTopbar } from "./FieldTopbar";
 /** The field app frame (DESIGN.md §7): labeled sidebar on desktop, four tabs + "More" on phones. */
 export function FieldShell({ children }: { children: React.ReactNode }) {
   const s = useFieldShell();
+  useMessageAlerts();
   const [navOpen, setNavOpen] = useState(false);
   const closeNav = () => setNavOpen(false);
   useServiceWorker();

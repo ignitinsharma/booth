@@ -1,6 +1,7 @@
 "use client";
 import { KeyRound, MapPinOff } from "lucide-react";
 import { EmptyCard } from "@/components/shared/EmptyCard";
+import { MessageAlertsCard } from "@/components/shared/MessageAlertsCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ChangePasswordButton } from "./ChangePasswordButton";
@@ -81,6 +82,8 @@ export function AccountScreen() {
           </CardContent>
         </Card>
       </div>
+
+      <MessageAlertsCard />
     </div>
   );
 }

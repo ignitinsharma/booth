@@ -11,9 +11,11 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useShell } from "../hooks/useShell";
 import { AssignBoothsDialog } from "@/features/assign/components/AssignBoothsDialog";
+import { useMessageAlerts } from "@/features/messages/hooks/useMessageAlerts";
 
 export function StaffShell({ children }: { children: React.ReactNode }) {
   const shell = useShell();
+  useMessageAlerts();
   const [navOpen, setNavOpen] = useState(false);
   const closeNav = () => setNavOpen(false);
 
