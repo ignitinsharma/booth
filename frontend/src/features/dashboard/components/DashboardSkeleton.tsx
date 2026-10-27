@@ -3,6 +3,7 @@ import { SkeletonCardFooter } from "@/components/skeleton/SkeletonCardFooter";
 import { SkeletonCardHeader } from "@/components/skeleton/SkeletonCardHeader";
 import { SkeletonCircle } from "@/components/skeleton/SkeletonCircle";
 import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
+import { SkeletonList } from "@/components/skeleton/SkeletonList";
 import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { cn } from "@/lib/utils";
@@ -62,14 +63,20 @@ export function DashboardSkeleton() {
   return (
     <SkeletonRegion label="Loading dashboard">
       <div className={GADGET_GRID}>
-        <DashboardWidget titleWidth="w-28" className="xl:col-span-12">
-          <div className="grid grid-cols-2 divide-border md:grid-cols-4 md:divide-x">
+        <DashboardWidget titleWidth="w-28" className="md:col-span-12 xl:col-span-4">
+          <div className="grid h-full grid-cols-2 gap-px bg-border md:grid-cols-4 xl:grid-cols-2">
             {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="flex flex-col gap-2 px-4 py-3">
+              <div key={i} className="flex h-full flex-col justify-center gap-2 bg-surface px-4 py-3">
                 <SkeletonLine className="h-3 w-20" />
                 <SkeletonLine className="h-6 w-10" />
               </div>
             ))}
+          </div>
+        </DashboardWidget>
+
+        <DashboardWidget titleWidth="w-32" className="md:col-span-12 xl:col-span-8">
+          <div className="max-h-96 overflow-hidden px-4">
+            <SkeletonList count={4} compact />
           </div>
         </DashboardWidget>
 

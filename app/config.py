@@ -25,6 +25,13 @@ def _load_dotenv(path: Path) -> None:
 _load_dotenv(BASE_DIR / ".env")
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
 def _resolve_sqlite(url: str) -> str:
     # make relative sqlite paths relative to the project root, not the cwd
     if url.startswith("sqlite:///./"):
@@ -63,6 +70,16 @@ class Settings:
         self.upload_daily_mb = int(env("UPLOAD_DAILY_MB", "500"))
         self.upload_max_pending_per_hour = int(env("UPLOAD_MAX_PENDING_PER_HOUR", "20"))
         self.password_iterations = int(env("PASSWORD_ITERATIONS", "390000"))
+        self.summary_enabled = _env_bool("SUMMARY_ENABLED", False)
+        self.summary_provider = env("SUMMARY_PROVIDER", "openai_compatible").strip().lower()
+        self.summary_base_url = env("SUMMARY_BASE_URL", "").strip().rstrip("/")
+        self.summary_api_key = env("SUMMARY_API_KEY", "").strip()
+        self.summary_model = env("SUMMARY_MODEL", "").strip()
+        self.summary_timeout_seconds = int(env("SUMMARY_TIMEOUT_SECONDS", "120"))
+        self.summary_max_input_chars = max(500, int(env("SUMMARY_MAX_INPUT_CHARS", "6000")))
+        self.summary_temperature = float(env("SUMMARY_TEMPERATURE", "0.2"))
+        self.summary_include_direct = _env_bool("SUMMARY_INCLUDE_DIRECT", True)
+        self.summary_run_hour = int(env("SUMMARY_RUN_HOUR", "6"))
         # Booth health score weights (must sum to 1.0) — configurable per campaign
         self.score_weights = {
             "activity": float(env("SCORE_W_ACTIVITY", "0.25")),
