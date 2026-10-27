@@ -38,16 +38,25 @@ const KIND: Record<ActivityItem["kind"], { icon: LucideIcon; className: string }
   info: { icon: Dot, className: "bg-neutral-subtle text-text-subtle" },
 };
 
-type Props = { items: ActivityItem[]; showBooth?: boolean; empty?: string; staff?: boolean };
+type Props = {
+  items: ActivityItem[];
+  showBooth?: boolean;
+  empty?: string;
+  staff?: boolean;
+  personActivityHref?: (personId: number) => string;
+};
 
 /** Icon + "Booth 14 · action" + "actor · when" rows. */
-export function ActivityList({ items, showBooth = true, empty = "No activity yet.", staff = false }: Props) {
+export function ActivityList({ items, showBooth = true, empty = "No activity yet.", staff = false,
+                               personActivityHref }: Props) {
   if (items.length === 0) return <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-text-subtle">{empty}</div>;
   return (
     <ol className="flex flex-col gap-4">
       {items.map((item) => {
         const { icon: Icon, className } = KIND[item.kind] ?? KIND.info;
         const booth = showBooth && item.booth_id;
+        const personHref = item.actor_id && item.actor_role === "field" ? `/people/${item.actor_id}` :
+          item.actor_id && personActivityHref ? personActivityHref(item.actor_id) : null;
         return (
           <li key={item.id} className="flex gap-3">
             {staff ? (
@@ -63,8 +72,8 @@ export function ActivityList({ items, showBooth = true, empty = "No activity yet
               {staff ? (
                 <>
                   <p className="font-medium text-text">
-                    {item.actor_id && item.actor_role === "field"
-                      ? <Link href={`/people/${item.actor_id}`} className="hover:underline">{item.actor}</Link>
+                    {personHref
+                      ? <Link href={personHref} className="hover:underline">{item.actor}</Link>
                       : item.actor}
                     <span className="ml-2 font-normal text-text-subtle">{item.time ?? item.when}</span>
                   </p>
@@ -97,7 +106,7 @@ export function ActivityList({ items, showBooth = true, empty = "No activity yet
                   {item.daily_update.summary && <p className="line-clamp-2 whitespace-pre-wrap">{item.daily_update.summary}</p>}
                   <details className="mt-1">
                     <summary className="cursor-pointer text-primary focus-visible:outline-2 focus-visible:outline-focus">Full update</summary>
-                    <div className="mt-2 flex flex-col gap-1 rounded-md bg-neutral-subtle p-3">
+                    <div className="mt-2 flex flex-col gap-1 rounded-lg bg-neutral-subtle p-3">
                       <p>{item.actor} · {item.when}</p>
                       {item.booth_village && <p>Booth {item.booth_number} · {item.booth_village}</p>}
                       <p>{item.daily_update.households_visited} households visited</p>
@@ -106,8 +115,10 @@ export function ActivityList({ items, showBooth = true, empty = "No activity yet
                       {item.daily_update.has_problem !== null &&
                         <p>Problem flagged: {item.daily_update.has_problem ? "Yes" : "No"}</p>}
                       {item.daily_update.summary && <p className="whitespace-pre-wrap">{item.daily_update.summary}</p>}
-                      {item.actor_id && item.actor_role === "field" &&
-                        <Link href={`/people/${item.actor_id}`} className="text-primary underline">View person</Link>}
+                      {personHref &&
+                        <Link href={personHref} className="text-primary underline">
+                          {item.actor_role === "field" ? "View person" : "View their activity"}
+                        </Link>}
                     </div>
                   </details>
                 </div>

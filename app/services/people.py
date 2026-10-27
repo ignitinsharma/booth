@@ -33,10 +33,12 @@ def detail(db: Session, user: User, person: User) -> dict:
                             .order_by(Task.status, Task.due_at)
                             .limit(30).options(selectinload(Task.booth))))
     visible = set(db.scalars(scope.booth_ids(user)))
-    feed = list(db.scalars(select(AuditLog).where(AuditLog.actor_id == person.id,
-                                                  or_(AuditLog.booth_id.in_(visible), AuditLog.booth_id.is_(None)))
-                           .order_by(AuditLog.created_at.desc()).limit(10)
-                           .options(selectinload(AuditLog.booth), selectinload(AuditLog.actor))))
+    feed = audit.deduplicate_rows(db, user, list(db.scalars(
+        select(AuditLog).where(AuditLog.actor_id == person.id,
+                               or_(AuditLog.booth_id.in_(visible), AuditLog.booth_id.is_(None)))
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(20)
+        .options(selectinload(AuditLog.booth), selectinload(AuditLog.actor),
+                 selectinload(AuditLog.daily_update)))), 10, person_id=person.id)
     return {"person": person, "tasks": tasks, "feed": feed, "visible": visible,
             "done": sum(1 for t in tasks if t.status == TaskStatus.done)}
 

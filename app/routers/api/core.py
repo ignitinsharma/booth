@@ -119,7 +119,9 @@ def activity_csv(from_date: date | None = Query(None, alias="from"), to_date: da
     filters = _activity_filter(db, user, from_date, to_date, booth_id, person_id, kind, order)
     zone = ZoneInfo(user.organisation.timezone)
     rows = []
-    for entry in db.scalars(audit_service.activity_query(user, filters)):
+    entries = list(db.scalars(audit_service.activity_query(user, filters)))
+    for entry in audit_service.deduplicate_rows(db, user, entries, len(entries),
+                                                booth_id=filters.booth_id, person_id=filters.person_id):
         local = entry.created_at.replace(tzinfo=timezone.utc).astimezone(zone)
         update = entry.daily_update
         values = (entry.booth.number if entry.booth else "", entry.booth.village if entry.booth else "",
@@ -331,8 +333,10 @@ def booth_detail(booth_id: int, user: User = Depends(staff_required), db: Sessio
                        .options(selectinload(Task.assignee)))
     issues = db.scalars(select(Issue).where(Issue.booth_id == booth.id).order_by(Issue.created_at.desc()).limit(50)
                         .options(selectinload(Issue.reported_by)))
-    feed = db.scalars(select(AuditLog).where(AuditLog.booth_id == booth.id).order_by(AuditLog.created_at.desc())
-                      .limit(50).options(selectinload(AuditLog.actor)))
+    feed = audit_service.deduplicate_rows(db, user, list(db.scalars(
+        select(AuditLog).where(AuditLog.booth_id == booth.id)
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(100)
+        .options(selectinload(AuditLog.actor), selectinload(AuditLog.daily_update)))), 50, booth_id=booth.id)
     weights = settings.score_weights
     return BoothDetailOut(
         id=booth.id, number=booth.number, village=booth.village, constituency=booth.constituency.name,

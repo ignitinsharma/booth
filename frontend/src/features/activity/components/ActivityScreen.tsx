@@ -24,12 +24,6 @@ const COLUMNS = "md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)
 export function ActivityScreen() {
   const a = useActivity();
   const sentinel = useInfiniteScroll(!!a.hasNextPage && !a.isFetchingNextPage && !a.error, a.loadMore);
-  const days = new Map<string, typeof a.items>();
-  for (const item of a.items) days.set(item.day, [...(days.get(item.day) ?? []), item]);
-  const boothItems = [{ value: "all", label: "All booths" },
-    ...a.boothOptions.map((item) => ({ value: String(item.id), label: item.label }))];
-  const personItems = [{ value: "all", label: "All people" },
-    ...a.personOptions.map((item) => ({ value: String(item.id), label: item.label }))];
 
   return (
     <div className="flex flex-col gap-6">
@@ -49,9 +43,9 @@ export function ActivityScreen() {
           <div className="flex flex-col gap-2"><Label htmlFor="activity-to">To</Label>
             <Input id="activity-to" type="date" value={a.to} onChange={(event) => a.setTo(event.target.value)} /></div>
           <div className="flex flex-col gap-2"><Label htmlFor="activity-person">Person</Label>
-            <Select items={personItems} value={a.personId} onValueChange={(value) => a.setPerson(String(value))}>
+            <Select items={a.personItems} value={a.personId} onValueChange={(value) => a.setPerson(String(value))}>
               <SelectTrigger id="activity-person" className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>{personItems.map((item) =>
+              <SelectContent>{a.personItems.map((item) =>
                 <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
             </Select></div>
           <div className="flex flex-col gap-2"><Label htmlFor="activity-type">Type</Label>
@@ -64,9 +58,9 @@ export function ActivityScreen() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Label htmlFor="activity-booth">Booth</Label>
-            <Select items={boothItems} value={a.boothId} onValueChange={(value) => a.setBooth(String(value))}>
+            <Select items={a.boothItems} value={a.boothId} onValueChange={(value) => a.setBooth(String(value))}>
               <SelectTrigger id="activity-booth" className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>{boothItems.map((item) =>
+              <SelectContent>{a.boothItems.map((item) =>
                 <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -106,10 +100,10 @@ export function ActivityScreen() {
         <EmptyState icon={CircleCheck} title="No activity in this range" message="Try a different date or filter." />
       ) : a.view === "feed" ? (
         <div className="flex flex-col gap-6">
-          {[...days].map(([day, items]) => <section key={day} className="flex flex-col gap-3">
+          {a.days.map(([day, items]) => <section key={day} className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold text-text">{new Date(`${day}T12:00:00`).toLocaleDateString(undefined,
               { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
-            <Card size="sm" className="px-4 py-4"><ActivityList items={items} staff /></Card>
+            <Card size="sm" className="px-4 py-4"><ActivityList items={items} staff personActivityHref={a.personActivityHref} /></Card>
           </section>)}
         </div>
       ) : (

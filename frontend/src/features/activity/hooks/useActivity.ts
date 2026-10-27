@@ -65,6 +65,11 @@ export function useActivity() {
     }
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   };
+  const personActivityHref = (personId: number) => {
+    const next = new URLSearchParams(params.toString());
+    next.set("person_id", String(personId));
+    return `${pathname}?${next}`;
+  };
   const first = pages.data?.pages[0];
   const from = filters.from ?? first?.start_date ?? "";
   const to = filters.to ?? first?.end_date ?? "";
@@ -86,6 +91,13 @@ export function useActivity() {
   const allBooths = options.data?.booths ?? [];
   const boothOptions = allBooths.filter((item) =>
     item.label.toLowerCase().includes(boothSearch.toLowerCase()) || item.id === filters.booth_id);
+  const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const days = new Map<string, typeof items>();
+  for (const item of items) days.set(item.day, [...(days.get(item.day) ?? []), item]);
+  const boothItems = [{ value: "all", label: "All booths" },
+    ...boothOptions.map((item) => ({ value: String(item.id), label: item.label }))];
+  const personItems = [{ value: "all", label: "All people" },
+    ...(options.data?.people ?? []).map((item) => ({ value: String(item.id), label: item.label }))];
 
   return {
     from, to, preset,
@@ -94,8 +106,7 @@ export function useActivity() {
     setPreset: (days: number) => {
       if (to) updateUrl({ from: earlier(to, days - 1), to });
     },
-    boothSearch, setBoothSearch, boothOptions,
-    personOptions: options.data?.people ?? [],
+    boothSearch, setBoothSearch, boothItems, personItems,
     optionsError: options.error?.message ?? "",
     boothId: filters.booth_id ? String(filters.booth_id) : "all",
     setBooth: (value: string) => updateUrl({ booth_id: value === "all" ? null : value }),
@@ -111,7 +122,7 @@ export function useActivity() {
     error: pages.error?.message ?? "",
     retry: () => first ? pages.fetchNextPage() : pages.refetch(),
     hasRows: (pages.data?.pages.some((page) => page.items.length > 0) ?? false),
-    items: pages.data?.pages.flatMap((page) => page.items) ?? [],
+    items, days: [...days], personActivityHref,
     stats: first?.stats,
     hasNextPage: pages.hasNextPage,
     isFetchingNextPage: pages.isFetchingNextPage,

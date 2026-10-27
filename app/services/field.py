@@ -314,12 +314,14 @@ def save_daily(db: Session, user: User, booth: Booth, summary: str, households: 
     completed = db.scalar(select(func.count()).select_from(Task).where(
         Task.booth_id == booth.id, Task.assignee_id == user.id, Task.status == TaskStatus.done,
         Task.completed_at >= utcnow() - timedelta(hours=24))) or 0
+    moment = utcnow()
     upd = DailyUpdate(booth_id=booth.id, user_id=user.id, date=today, update_day=today, summary=summary.strip(),
-                      households_visited=households, has_problem=None, tasks_completed_24h=completed)
+                      households_visited=households, has_problem=None, tasks_completed_24h=completed,
+                      created_at=moment)
     db.add(upd)
     db.flush()
     db.add(AuditLog(actor_id=user.id, booth_id=booth.id, daily_update_id=upd.id, kind=AUDIT_UPDATE,
-                    action=f"Daily update submitted for Booth {booth.number}"))
+                    action=f"Daily update submitted for Booth {booth.number}", created_at=moment))
     return upd
 
 
@@ -331,11 +333,12 @@ def me_summary(db: Session, user: User) -> dict:
         "task_done": count(Task, Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user)),
                            Task.status == TaskStatus.done),
         "issues": count(Issue, Issue.reported_by_id == user.id, Issue.booth_id.in_(scope.org_booth_ids(user))),
-        "today": list(db.scalars(select(AuditLog).where(AuditLog.actor_id == user.id,
-                                                         or_(AuditLog.booth_id.is_(None),
-                                                             AuditLog.booth_id.in_(scope.org_booth_ids(user))),
-                                                         AuditLog.created_at >= day_start_utc(
-                                                             organisation_today(user.organisation.timezone),
-                                                             user.organisation.timezone))
-                                 .order_by(AuditLog.created_at).limit(30))),
+        "today": audit.deduplicate_rows(db, user, list(db.scalars(
+            select(AuditLog).where(AuditLog.actor_id == user.id,
+                                   or_(AuditLog.booth_id.is_(None),
+                                       AuditLog.booth_id.in_(scope.org_booth_ids(user))),
+                                   AuditLog.created_at >= day_start_utc(
+                                       organisation_today(user.organisation.timezone),
+                                       user.organisation.timezone))
+            .order_by(AuditLog.created_at, AuditLog.id).limit(60))), 30, person_id=user.id),
     }

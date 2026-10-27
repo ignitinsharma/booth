@@ -51,6 +51,10 @@ def test_task_lifecycle(leader, field, db):
     field.post_json(f"/api/v1/m/tasks/{task.id}/complete", {"note": ""})
     db.expire_all()
     assert task.status == TaskStatus.done and task.completed_at
+    completed_event = next(event for event in task.events if event.kind == "completed")
+    completed_audit = db.scalar(select(AuditLog).where(AuditLog.action == f"Task #{task.id} marked complete",
+                                                      AuditLog.created_at == completed_event.created_at))
+    assert completed_audit is not None and completed_event.created_at == task.completed_at
 
 
 def test_task_cannot_go_to_person_outside_booth(leader, db):

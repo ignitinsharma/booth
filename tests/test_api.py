@@ -1347,6 +1347,7 @@ def test_daily_update_complete_record_validation_and_duplicate_codes(field, lead
         assert update.created_at is not None
         audit = db.scalar(select(AuditLog).where(AuditLog.daily_update_id == update.id))
         assert audit is not None and audit.actor_id == worker.id and audit.booth_id == booth.id
+        assert audit.created_at == update.created_at
         feed = next(row for row in leader.get(f"/api/v1/booths/{booth.id}").json()["feed"]
                     if row["id"] == audit.id)
         assert feed["daily_update"] == {"id": update.id, "summary": base["summary"],
@@ -1995,7 +1996,7 @@ def test_activity_page_scope_filters_cursor_stats_and_csv(admin, leader, field, 
         AuditLog(booth_id=foreign.id, actor_id=foreign_actor.id, daily_update_id=updates[2].id,
                  kind="update", action="Foreign activity", created_at=moment),
         AuditLog(booth_id=inside.id, actor_id=worker.id, kind="task",
-                 action="Task completed", created_at=moment),
+                 action=f"Task #{task.id} marked complete", created_at=moment),
     ]
     rows.extend(AuditLog(booth_id=inside.id, actor_id=worker.id, kind="info",
                          action="=bad" if index == 0 else f"Pagination {index}", created_at=moment)
@@ -2067,5 +2068,127 @@ def test_activity_page_scope_filters_cursor_stats_and_csv(admin, leader, field, 
         for update in updates:
             db.delete(update)
         for row in (foreign_actor, foreign, foreign_constituency, foreign_org, outside):
+            db.delete(row)
+        db.commit()
+
+
+def test_activity_keeps_ambiguous_old_messages_without_duplicate_entries(leader, db):
+    from app.models import AuditLog, DailyUpdate
+
+    worker = db.scalar(select(User).where(User.phone == FIELD))
+    inside = db.scalar(select(Booth).where(Booth.number == 14))
+    booth = Booth(constituency=inside.constituency, number=9803, village="Legacy activity")
+    db.add(booth)
+    db.flush()
+    day = datetime(2030, 1, 1, 6)
+    updates = [
+        DailyUpdate(booth_id=booth.id, user_id=worker.id, date=day.date(),
+                    update_day=day.date() if index == 0 else None,
+                    summary=f"Old note {index}", households_visited=index + 2,
+                    created_at=day.replace(minute=index))
+        for index in range(41)
+    ]
+    db.add_all(updates)
+    db.flush()
+    action = "Daily update submitted for Booth 9803"
+    old_rows = [AuditLog(booth_id=booth.id, actor_id=worker.id, kind="update", action=action,
+                         created_at=day.replace(minute=index, second=5)) for index in range(41)]
+    generated_rows = [AuditLog(booth_id=booth.id, actor_id=worker.id, daily_update_id=update.id,
+                               kind="update", action=action, created_at=update.created_at)
+                      for update in updates]
+    db.add_all([*old_rows, *generated_rows])
+    db.commit()
+    params = {"from": "2030-01-01", "to": "2030-01-01", "kind": "update", "booth_id": booth.id}
+    try:
+        response = leader.get("/api/v1/activity", params=params)
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        next_page = leader.get("/api/v1/activity", params={**params, "after": payload["next_cursor"]}).json()
+        items = payload["items"] + next_page["items"]
+        assert len(payload["items"]) == 40 and len(next_page["items"]) == 1
+        assert {row["id"] for row in items} == {row.id for row in old_rows}
+        assert all(row["daily_update"] is None for row in items)
+        assert payload["stats"]["updates_submitted"] == 41
+        assert payload["stats"]["households_visited"] == sum(index + 2 for index in range(41))
+        export = leader.get("/api/v1/activity.csv", params=params)
+        assert len(list(csv.reader(io.StringIO(export.text.lstrip("\ufeff"))))) == 42
+        booth_feed = leader.get(f"/api/v1/booths/{booth.id}").json()["feed"]
+        assert {row["id"] for row in booth_feed if row["action"] == action} == {row.id for row in old_rows}
+        dashboard_feed = leader.get("/api/v1/dashboard").json()["feed"]
+        assert all(row["id"] not in {entry.id for entry in generated_rows} for row in dashboard_feed)
+        person_feed = leader.get(f"/api/v1/people/{worker.id}").json()["feed"]
+        assert all(row["id"] not in {entry.id for entry in generated_rows} for row in person_feed)
+    finally:
+        for row in [*old_rows, *generated_rows, *updates, booth]:
+            db.delete(row)
+        db.commit()
+
+
+def test_activity_update_stats_use_audit_day_at_midnight(leader, db):
+    from app.models import AuditLog, DailyUpdate
+
+    worker = db.scalar(select(User).where(User.phone == FIELD))
+    inside = db.scalar(select(Booth).where(Booth.number == 14))
+    booth = Booth(constituency=inside.constituency, number=9804, village="Date boundary")
+    db.add(booth)
+    db.flush()
+    before = datetime(2030, 1, 1, 18, 29, 59)
+    after = datetime(2030, 1, 1, 18, 30, 1)
+    update = DailyUpdate(booth_id=booth.id, user_id=worker.id, date=after.date(),
+                         update_day=after.date(), summary="Boundary note", households_visited=7,
+                         created_at=before)
+    db.add(update)
+    db.flush()
+    entries = [AuditLog(booth_id=booth.id, actor_id=worker.id, daily_update_id=update.id,
+                        kind="update", action="Daily update submitted for Booth 9804", created_at=after)]
+    db.add_all(entries)
+    db.commit()
+    params = {"from": "2030-01-02", "to": "2030-01-02", "booth_id": booth.id}
+    try:
+        payload = leader.get("/api/v1/activity", params=params).json()
+        assert {row["id"] for row in payload["items"]} == {row.id for row in entries}
+        assert payload["stats"]["updates_submitted"] == 1
+        assert payload["stats"]["households_visited"] == 7
+        assert payload["stats"]["tasks_completed"] == 0
+    finally:
+        for row in [*entries, update, booth]:
+            db.delete(row)
+        db.commit()
+
+
+def test_ambiguous_old_update_uses_plain_message_day_for_stats(leader, db):
+    from app.models import AuditLog, DailyUpdate
+
+    worker = db.scalar(select(User).where(User.phone == FIELD))
+    inside = db.scalar(select(Booth).where(Booth.number == 14))
+    booth = Booth(constituency=inside.constituency, number=9805, village="Old boundary")
+    db.add(booth)
+    db.flush()
+    before = datetime(2030, 1, 1, 18, 29, 59)
+    after = datetime(2030, 1, 1, 18, 30, 1)
+    local_day = datetime(2030, 1, 2).date()
+    update = DailyUpdate(booth_id=booth.id, user_id=worker.id, date=local_day,
+                         update_day=local_day, summary="Old boundary note",
+                         households_visited=8, created_at=before)
+    db.add(update)
+    db.flush()
+    action = "Daily update submitted for Booth 9805"
+    old = AuditLog(booth_id=booth.id, actor_id=worker.id, kind="update", action=action, created_at=after)
+    generated = AuditLog(booth_id=booth.id, actor_id=worker.id, daily_update_id=update.id,
+                         kind="update", action=action, created_at=before)
+    db.add_all([old, generated])
+    db.commit()
+    try:
+        today = leader.get("/api/v1/activity", params={"from": "2030-01-02", "to": "2030-01-02",
+                                                        "kind": "update", "booth_id": booth.id}).json()
+        assert [row["id"] for row in today["items"]] == [old.id]
+        assert today["stats"]["updates_submitted"] == 1
+        assert today["stats"]["households_visited"] == 8
+        yesterday = leader.get("/api/v1/activity", params={"from": "2030-01-01", "to": "2030-01-01",
+                                                            "kind": "update", "booth_id": booth.id}).json()
+        assert yesterday["items"] == []
+        assert yesterday["stats"]["updates_submitted"] == 0
+    finally:
+        for row in [old, generated, update, booth]:
             db.delete(row)
         db.commit()
