@@ -27,7 +27,7 @@ export function DashboardScreen() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="Dashboard" description="Your campaign at a glance" />
-        <DashboardSkeleton />
+        <DashboardSkeleton summaryEnabled={d.summaryEnabled} />
       </div>
     );
   }

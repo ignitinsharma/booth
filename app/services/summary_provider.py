@@ -61,7 +61,7 @@ class SummaryProvider(Protocol):
         ...
 
 
-_THINK = re.compile(r"(?is)<think\b[^>]*>.*?(?:</think[^>]*>|$)")
+_THINK = re.compile(r"(?is)<think(?:ing)?\b[^>]*>.*?(?:</think(?:ing)?[^>]*>|$)")
 _FENCE_START = re.compile(r"(?is)^\s*```(?:json)?\s*")
 _FENCE_END = re.compile(r"(?is)\s*```\s*$")
 _TAGS = re.compile(r"(?is)<[^>]+>")
@@ -112,19 +112,16 @@ def parse_summary_response(raw: str) -> SummaryResult:
         try:
             obj, _end = json.JSONDecoder().raw_decode(text[start:])
         except json.JSONDecodeError:
-            if stripped.startswith("{"):
-                raise SummaryProviderError("malformed_output") from None
-            obj = None
-        if obj is not None:
-            if not isinstance(obj, dict):
-                raise SummaryProviderError("malformed_output")
-            summary = obj.get("summary")
-            if not isinstance(summary, str) or not summary.strip():
-                raise SummaryProviderError("malformed_output")
-            cleaned = _cap(summary, 600)
-            if not cleaned:
-                raise SummaryProviderError("empty_output")
-            return SummaryResult(cleaned, _bullets(obj.get("bullets", [])))
+            raise SummaryProviderError("malformed_output") from None
+        if not isinstance(obj, dict):
+            raise SummaryProviderError("malformed_output")
+        summary = obj.get("summary")
+        if not isinstance(summary, str) or not summary.strip():
+            raise SummaryProviderError("malformed_output")
+        cleaned = _cap(summary, 600)
+        if not cleaned:
+            raise SummaryProviderError("empty_output")
+        return SummaryResult(cleaned, _bullets(obj.get("bullets", [])))
 
     if stripped.startswith("{"):
         raise SummaryProviderError("malformed_output")
@@ -170,23 +167,24 @@ def build_prompt(messages: list[SummaryMessage], context: SummaryContext) -> tup
 
 
 def split_messages(messages: list[SummaryMessage], max_chars: int) -> list[list[SummaryMessage]]:
+    """Chunk messages without dropping text from an oversized single message."""
     limit = max(500, max_chars)
     chunks: list[list[SummaryMessage]] = []
     current: list[SummaryMessage] = []
     size = 0
     for message in messages:
         sender = message.sender[:120]
-        text = message.text
         text_limit = max(1, limit - len(sender) - 80)
-        if len(text) > text_limit:
-            text = text[:text_limit].rstrip() + "…"
-        cost = len(sender) + len(text) + 40
-        if current and size + cost > limit:
-            chunks.append(current)
-            current = []
-            size = 0
-        current.append(SummaryMessage(sender, text))
-        size += cost
+        parts = [message.text[index:index + text_limit]
+                 for index in range(0, len(message.text), text_limit)] or [""]
+        for part in parts:
+            cost = len(sender) + len(part) + 40
+            if current and size + cost > limit:
+                chunks.append(current)
+                current = []
+                size = 0
+            current.append(SummaryMessage(sender, part))
+            size += cost
     if current:
         chunks.append(current)
     return chunks

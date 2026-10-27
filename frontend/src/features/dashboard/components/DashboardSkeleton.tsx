@@ -59,11 +59,11 @@ function TaskRowSkeleton() {
   );
 }
 
-export function DashboardSkeleton() {
+export function DashboardSkeleton({ summaryEnabled = false }: { summaryEnabled?: boolean }) {
   return (
     <SkeletonRegion label="Loading dashboard">
       <div className={GADGET_GRID}>
-        <DashboardWidget titleWidth="w-28" className="md:col-span-12 xl:col-span-4">
+        <DashboardWidget titleWidth="w-28" className={summaryEnabled ? "md:col-span-12 xl:col-span-4" : "xl:col-span-12"}>
           <div className="grid h-full grid-cols-2 gap-px bg-border md:grid-cols-4 xl:grid-cols-2">
             {Array.from({ length: 4 }, (_, i) => (
               <div key={i} className="flex h-full flex-col justify-center gap-2 bg-surface px-4 py-3">
@@ -74,11 +74,13 @@ export function DashboardSkeleton() {
           </div>
         </DashboardWidget>
 
-        <DashboardWidget titleWidth="w-32" className="md:col-span-12 xl:col-span-8">
-          <div className="max-h-96 overflow-hidden px-4">
-            <SkeletonList count={4} compact />
-          </div>
-        </DashboardWidget>
+        {summaryEnabled && (
+          <DashboardWidget titleWidth="w-32" className="md:col-span-12 xl:col-span-8">
+            <div className="max-h-96 overflow-hidden px-4">
+              <SkeletonList count={4} compact />
+            </div>
+          </DashboardWidget>
+        )}
 
         <DashboardWidget titleWidth="w-32" footerWidth="w-24" className="md:col-span-6 xl:col-span-6">
           <div className="flex flex-col gap-4">

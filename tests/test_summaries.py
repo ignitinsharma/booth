@@ -8,7 +8,7 @@ from app.models import Booth, Message, Thread, ThreadDailySummary, ThreadKind, T
 from app.services import messaging, summary_provider, summaries
 from app.services.summary_provider import (AnthropicProvider, OpenAICompatibleProvider, SummaryMessage,
                                           SummaryProviderError, SummaryResult, build_prompt, get_provider,
-                                          parse_summary_response)
+                                          parse_summary_response, split_messages)
 from app.timeutil import day_start_utc, organisation_today, utcnow
 from tests.conftest import ADMIN, FIELD2, make_client
 
@@ -248,3 +248,79 @@ def test_provider_selection_supports_local_openai_and_anthropic(monkeypatch):
     assert isinstance(anthropic, AnthropicProvider)
     assert anthropic.base_url == "https://api.anthropic.com/v1"
     assert anthropic.model == "claude-3-5-haiku-latest"
+
+
+def test_disabled_summaries_reject_generate(field, monkeypatch):
+    monkeypatch.setattr(settings, "summary_enabled", False)
+    response = field.post_json("/api/v1/messages/summaries/1/generate")
+    assert response.status_code == 404
+
+
+def test_retry_claims_failed_row_but_skips_fresh_pending(field, db, monkeypatch):
+    monkeypatch.setattr(settings, "summary_enabled", True)
+    user = _user(db, ADMIN)
+    zone = user.organisation.timezone
+    day = _yesterday(zone)
+    thread = messaging.booth_thread(db, _booth(db, 14))
+    _message(db, thread, user, "summary-test-retry", day_start_utc(day, zone) + timedelta(hours=9))
+    row = ThreadDailySummary(thread_id=thread.id, summary_date=day, status="failed",
+                             error_code="provider_error", started_at=utcnow() - timedelta(minutes=5),
+                             attempts=1)
+    db.add(row)
+    db.commit()
+
+    retried = summaries.retry_day(db, user, thread.id, day)
+    assert [claim[0] for claim in retried.claims] == [row.id]
+    assert retried.item["status"] == "pending"
+    db.refresh(row)
+    assert row.status == "pending"
+    assert row.error_code is None
+    assert row.attempts == 2
+
+    row.started_at = utcnow()
+    db.commit()
+    already_running = summaries.retry_day(db, user, thread.id, day)
+    assert already_running.claims == []
+    assert already_running.item["status"] == "pending"
+
+
+def test_generate_post_retries_failed_summary(admin, db, monkeypatch):
+    monkeypatch.setattr(settings, "summary_enabled", True)
+    user = _user(db, ADMIN)
+    zone = user.organisation.timezone
+    day = _yesterday(zone)
+    thread = messaging.booth_thread(db, _booth(db, 14))
+    _message(db, thread, user, "summary-test-post-retry", day_start_utc(day, zone) + timedelta(hours=9))
+    db.add(ThreadDailySummary(thread_id=thread.id, summary_date=day, status="failed",
+                              error_code="provider_error", started_at=utcnow() - timedelta(minutes=5),
+                              attempts=1))
+    db.commit()
+    fake = FakeProvider()
+    monkeypatch.setattr(summary_provider, "get_provider", lambda: fake)
+
+    response = admin.post_json(
+        f"/api/v1/messages/summaries/{thread.id}/generate?date={day.isoformat()}")
+    assert response.status_code == 200
+    assert response.json()["status"] in ("pending", "completed")
+    assert fake.calls > 0
+    db.expire_all()
+    row = db.scalar(select(ThreadDailySummary).where(ThreadDailySummary.thread_id == thread.id,
+                                                     ThreadDailySummary.summary_date == day))
+    assert row is not None
+    assert row.status == "completed"
+
+
+def test_split_messages_keeps_oversized_single_message():
+    text = "a" * 2000
+    chunks = split_messages([SummaryMessage("A", text)], 500)
+    assert len(chunks) > 1
+    assert "".join(message.text for chunk in chunks for message in chunk) == text
+
+
+def test_parse_summary_strips_thinking_tags_and_rejects_json_in_prose():
+    result = parse_summary_response(
+        "<thinking>hidden reasoning</thinking>{\"summary\":\"Water issue discussed.\",\"bullets\":[]}")
+    assert result.summary == "Water issue discussed."
+    with pytest.raises(SummaryProviderError) as malformed:
+        parse_summary_response('Here is the JSON: {"summary": }')
+    assert malformed.value.code == "malformed_output"

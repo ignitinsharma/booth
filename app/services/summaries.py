@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -191,6 +191,30 @@ def _claim(db: Session, row: ThreadDailySummary, cutoff: datetime) -> datetime |
     return claimed_at
 
 
+def _claim_for_retry(db: Session, row: ThreadDailySummary, cutoff: datetime) -> datetime | None:
+    """Claim a failed row, or a pending row that is unstarted/stale."""
+    claimed_at = utcnow()
+    result = db.execute(update(ThreadDailySummary).where(
+        ThreadDailySummary.id == row.id,
+        or_(
+            ThreadDailySummary.status == SUMMARY_FAILED,
+            and_(
+                ThreadDailySummary.status == SUMMARY_PENDING,
+                or_(ThreadDailySummary.started_at.is_(None), ThreadDailySummary.started_at < cutoff),
+            ),
+        ),
+    ).values(status=SUMMARY_PENDING, error_code=None, started_at=claimed_at,
+             attempts=ThreadDailySummary.attempts + 1, updated_at=claimed_at))
+    if not result.rowcount:
+        return None
+    row.status = SUMMARY_PENDING
+    row.error_code = None
+    row.started_at = claimed_at
+    row.attempts = (row.attempts or 0) + 1
+    row.updated_at = claimed_at
+    return claimed_at
+
+
 def list_day(db: Session, user: User, day: date) -> DayResult:
     rows = _thread_day_rows(db, day, _user_timezone(user), settings.summary_include_direct,
                             visible=messaging.visible_filter(user))
@@ -246,16 +270,10 @@ def retry_day(db: Session, user: User, thread_id: int, day: date) -> RetryResult
     if row.status == SUMMARY_COMPLETED:
         return RetryResult(_row_item(day_thread, row, user), [])
 
-    claimed_at = utcnow()
-    db.execute(update(ThreadDailySummary).where(ThreadDailySummary.id == row.id).values(
-        status=SUMMARY_PENDING, error_code=None, started_at=claimed_at,
-        attempts=ThreadDailySummary.attempts + 1, updated_at=claimed_at))
-    row.status = SUMMARY_PENDING
-    row.error_code = None
-    row.started_at = claimed_at
-    row.attempts = (row.attempts or 0) + 1
-    row.updated_at = claimed_at
-    return RetryResult(_row_item(day_thread, row, user), [(row.id, claimed_at)])
+    cutoff = utcnow() - timedelta(minutes=SUMMARY_STALE_MINUTES)
+    claimed_at = _claim_for_retry(db, row, cutoff)
+    claims = [(row.id, claimed_at)] if claimed_at is not None else []
+    return RetryResult(_row_item(day_thread, row, user), claims)
 
 
 def _messages_for(db: Session, thread: Thread, day: date, timezone_name: str) -> list[Message]:
@@ -358,12 +376,12 @@ def _org_thread_ids(org_id: int):
 
 
 def _thread_label(thread: Thread) -> str:
-    if thread.kind == ThreadKind.group:
-        return thread.name or "Group"
+    user = next((member.user for member in thread.members if member.user), None)
+    if user is not None:
+        return messaging.title_for(thread, user)[0]
     if thread.kind == ThreadKind.booth and thread.booth:
         return f"Booth {thread.booth.number} team"
-    names = [member.user.name for member in thread.members if member.user]
-    return " & ".join(names[:2]) or "Direct chat"
+    return thread.name or "Conversation"
 
 
 def _print_result(label: str, day: date, outcome: GenerationOutcome) -> None:
@@ -401,16 +419,17 @@ def _cli_one(db: Session, day_thread: DayThread, day: date, timezone_name: str, 
     if row is None:
         row = ThreadDailySummary(thread_id=day_thread.thread.id, summary_date=day, status=SUMMARY_PENDING)
         db.add(row)
-    claimed_at = utcnow()
-    row.status = SUMMARY_PENDING
-    row.error_code = None
-    row.started_at = claimed_at
-    row.attempts = (row.attempts or 0) + 1
+        db.flush()
+
+    cutoff = utcnow() - timedelta(minutes=SUMMARY_STALE_MINUTES)
+    claimed_at = _claim_for_retry(db, row, cutoff)
+    if claimed_at is None:
+        print(f"{label} · {day}: skipped (already in progress)")
+        return
     row.message_count = day_thread.message_count
     row.first_message_id = day_thread.first_message_id
     row.last_message_id = day_thread.last_message_id
     row.first_message_at = day_thread.first_message_at
-    row.updated_at = claimed_at
     db.commit()
 
     outcome = run_generation(row.id, claimed_at)
