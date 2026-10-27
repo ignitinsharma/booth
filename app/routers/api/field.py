@@ -2,16 +2,18 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from ...constants import (MSG_ADD_NOTE_OR_PHOTO, UPLOAD_ISSUE_PHOTO, UPLOAD_ISSUE_VOICE, UPLOAD_KIND_AUDIO,
                          UPLOAD_KIND_IMAGE, UPLOAD_TASK_PHOTO)
 from ...db import get_db
-from ...models import User
+from ...models import DailyUpdate, User
 from ...security import field_required
 from ...labels import ISSUE_KIND, booth_label
 from ...services import announcements as announcement_service, messaging, uploads
 from ...services import field as field_service
-from ...timeutil import ago, clock, greeting, long_date, when
+from ...timeutil import ago, clock, greeting, long_date, organisation_today, when
 from .tasks import _task_detail_out, _task_out
 from .schemas import (
     CreatedOut, FieldActivityOut, FieldAnnouncementOut, FieldBadgesOut, FieldBoothOut, FieldBoothProgressOut,
@@ -25,7 +27,7 @@ router = APIRouter()
 
 
 def _field_booth(b) -> FieldBoothOut:
-    return FieldBoothOut(id=b.id, number=b.number, village=b.village)
+    return FieldBoothOut(id=b.id, number=b.number, village=b.village, electors=b.electors)
 
 
 @router.get("/m/home", response_model=FieldHomeOut)
@@ -33,9 +35,11 @@ def field_home(request: Request, booth: int | None = None, user: User = Depends(
                db: Session = Depends(get_db)):
     b = field_service.current_booth(request, user, booth)
     h = field_service.home_summary(db, user, b)
+    booths = field_service.own_booths(user)
     return FieldHomeOut(
-        greeting=greeting(), first_name=user.first_name, covers=booth_label(user.booth_numbers) if user.booths else "",
-        booths=[_field_booth(x) for x in user.booths], booth=_field_booth(b) if b else None,
+        greeting=greeting(), first_name=user.first_name,
+        covers=booth_label([x.number for x in booths]) if booths else "",
+        booths=[_field_booth(x) for x in booths], booth=_field_booth(b) if b else None,
         pending=h["pending"], open_issues=h["open_issues"], streak=h["streak"], updated_today=h["updated_today"],
         unread=messaging.unread_total(db, user),
         announcements=[FieldAnnouncementOut(id=a.id, title=a.title, body=a.body, priority=a.priority.value,
@@ -82,7 +86,7 @@ def field_badges(user: User = Depends(field_required), db: Session = Depends(get
 def field_tasks(request: Request, booth: int | None = None, user: User = Depends(field_required),
                 db: Session = Depends(get_db)):
     b = field_service.current_booth(request, user, booth)
-    return FieldTasksOut(booths=[_field_booth(x) for x in user.booths], booth=_field_booth(b) if b else None,
+    return FieldTasksOut(booths=[_field_booth(x) for x in field_service.own_booths(user)], booth=_field_booth(b) if b else None,
                          tasks=[_task_out(t) for t in field_service.my_tasks(db, user, b)])
 
 
@@ -138,7 +142,7 @@ def field_report_options(request: Request, task: int | None = None, user: User =
     blocking = field_service.my_task(db, user, task) if task else None
     b = blocking.booth if blocking else field_service.current_booth(request, user)
     return FieldReportOptionsOut(
-        booths=[_field_booth(x) for x in user.booths], booth=_field_booth(b) if b else None,
+        booths=[_field_booth(x) for x in field_service.own_booths(user)], booth=_field_booth(b) if b else None,
         blocking={"id": blocking.id, "title": blocking.title} if blocking else None,
         kinds=[{"value": k, "label": label} for k, label in ISSUE_KIND.items()])
 
@@ -192,7 +196,7 @@ def field_booths(request: Request, user: User = Depends(field_required), db: Ses
     return FieldBoothsOut(booth=_field_booth(b) if b else None, booths=[
         FieldBoothProgressOut(id=x.id, number=x.number, village=x.village, electors=x.electors or 0,
                               polling_location=x.polling_location or "", done=progress.get(x.id, (0, 0))[0],
-                              total=progress.get(x.id, (0, 0))[1]) for x in user.booths])
+                              total=progress.get(x.id, (0, 0))[1]) for x in field_service.own_booths(user)])
 
 
 @router.get("/m/daily", response_model=FieldDailyOut)
@@ -200,12 +204,13 @@ def field_daily(request: Request, booth: int | None = None, user: User = Depends
                 db: Session = Depends(get_db)):
     b = field_service.current_booth(request, user)
     if booth is not None:
-        b = next((x for x in user.booths if x.id == booth), b)
+        b = field_service.own_booth(user, booth)
     d = field_service.daily_summary(db, user, b)
     e = d["existing"]
     return FieldDailyOut(
-        date=long_date(), booths=[_field_booth(x) for x in user.booths], booth=_field_booth(b) if b else None,
-        done_today=d["done_today"] or 0, remaining=d["remaining"],
+        date=long_date(organisation_today(user.organisation.timezone)),
+        booths=[_field_booth(x) for x in field_service.own_booths(user)], booth=_field_booth(b) if b else None,
+        done_today=d["done_today"] or 0, remaining=d["remaining"], submitted_today=d["submitted_today"],
         existing=FieldDailyExistingOut(summary=e.summary, households_visited=e.households_visited,
                                        has_problem=e.has_problem) if e else None)
 
@@ -213,15 +218,30 @@ def field_daily(request: Request, booth: int | None = None, user: User = Depends
 @router.post("/m/daily", response_model=FieldDailySavedOut)
 def field_daily_save(body: FieldDailyIn, user: User = Depends(field_required), db: Session = Depends(get_db)):
     booth = field_service.own_booth(user, body.booth_id)
-    created = field_service.save_daily(db, user, booth, body.summary, body.households_visited, body.has_problem)
-    db.commit()
-    return FieldDailySavedOut(created=created, booth_number=booth.number)
+    try:
+        field_service.save_daily(db, user, booth, body.summary, body.households_visited)
+        db.commit()
+    except field_service.DailyDuplicate as error:
+        raise HTTPException(409, {"code": error.code, "message": str(error)}) from error
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    except IntegrityError as error:
+        db.rollback()
+        existing = db.scalar(select(DailyUpdate).where(
+            DailyUpdate.booth_id == booth.id, DailyUpdate.date == organisation_today(user.organisation.timezone)))
+        if not existing:
+            raise
+        duplicate = field_service.DailyDuplicate("already_submitted_by_you" if existing.user_id == user.id
+                                                 else "already_submitted_by_other")
+        raise HTTPException(409, {"code": duplicate.code, "message": str(duplicate)}) from error
+    return FieldDailySavedOut(created=True, booth_number=booth.number)
 
 
 @router.get("/m/me", response_model=FieldMeOut)
 def field_me(user: User = Depends(field_required), db: Session = Depends(get_db)):
     m = field_service.me_summary(db, user)
+    booths = field_service.own_booths(user)
     return FieldMeOut(name=user.name, initials=user.initials, phone=user.phone,
-                      covers=booth_label(user.booth_numbers) if user.booths else "", booths=len(user.booths),
+                      covers=booth_label([b.number for b in booths]) if booths else "", booths=len(booths),
                       tasks_total=m["task_total"], tasks_done=m["task_done"], issues=m["issues"],
                       today=[FieldActivityOut(time=clock(e.created_at), action=e.action) for e in m["today"]])

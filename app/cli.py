@@ -4,6 +4,7 @@ import getpass
 import random
 import sys
 import time
+from datetime import date
 
 from alembic import command
 from alembic.config import Config
@@ -136,11 +137,17 @@ def seed_demo() -> None:
             db.add(iss)
             db.add(AuditLog(actor=p, booth=iss.booth, kind=AUDIT_ISSUE, created_at=created, action="Issue reported"))
 
+        seeded_update_days: set[tuple[int, date]] = set()
         for p in people[:9]:
             for d in range(rnd.randint(0, 6)):
                 day = local_today() - timedelta(days=d)
                 for b in p.booths:
-                    db.add(DailyUpdate(booth=b, user=p, date=day, households_visited=rnd.randint(4, 20),
+                    key = (b.id, day)
+                    if key in seeded_update_days:
+                        continue
+                    seeded_update_days.add(key)
+                    db.add(DailyUpdate(booth=b, user=p, date=day, update_day=day,
+                                       households_visited=rnd.randint(4, 20),
                                        summary="Visited households, updated the list.",
                                        created_at=now - timedelta(days=d, hours=2)))
         db.flush()

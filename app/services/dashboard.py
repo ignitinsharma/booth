@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..models import AuditLog, Issue, IssueStatus, Priority, User
-from ..timeutil import day_start_utc, local_today, timedelta, utcnow
+from ..timeutil import day_start_utc, organisation_today, timedelta, utcnow
 from . import audit, scope, stats
 
 
@@ -47,9 +47,13 @@ def summary(db: Session, user: User) -> dict:
                                             Issue.resolved_at >= utcnow() - timedelta(days=7))),
     }
     people = db.scalar(select(func.count()).select_from(scope.people_query(user).subquery()))
-    activities_today = db.scalar(select(func.count()).select_from(
-        audit.visible(user).where(AuditLog.created_at >= day_start_utc(local_today())).subquery()))
-    feed = list(db.scalars(audit.visible(user).limit(12)))
+    today = organisation_today(user.organisation.timezone)
+    start = day_start_utc(today, user.organisation.timezone)
+    end = day_start_utc(today + timedelta(days=1), user.organisation.timezone)
+    today_feed = audit.without_legacy_duplicates(db, user, audit.visible(user).where(
+        AuditLog.created_at >= start, AuditLog.created_at < end), audit.ActivityFilter(start, end))
+    activities_today = db.scalar(select(func.count()).select_from(today_feed.subquery()))
+    feed = audit.deduplicate_rows(db, user, list(db.scalars(audit.visible(user).limit(24))), 12)
     return {
         "booth_count": len(booths), "people_count": people, "activities_today": activities_today,
         "counts": counts, "uncovered": uncovered, "attention": attention, "issues": issues, "feed": feed,

@@ -113,7 +113,7 @@ def test_ticket_scope(s3, field, db):
     assert _ticket(field, task_id=other_task.id).status_code == 404
     own = {b.id for b in user.booths}
     other_booth = db.scalar(select(Booth.id).where(Booth.id.not_in(own)))
-    assert other_booth and _ticket(field, purpose="issue_photo", booth_id=other_booth).status_code == 403
+    assert other_booth and _ticket(field, purpose="issue_photo", booth_id=other_booth).status_code == 404
 
 
 def test_ticket_field_only(field, leader):

@@ -28,7 +28,12 @@ export function useFieldMe() {
       status: q.items.length ? `${q.items.length} waiting` : "Nothing waiting",
       tone: q.items.length ? ("warning" as const) : ("success" as const),
       items: q.items.map((i) => ({ id: i.id, label: i.label, at: `Saved ${time(i.at)}` })),
-      refused: q.refused.map((i) => ({ id: i.id, label: i.label, reason: i.reason })),
+      refused: q.refused.map((i) => {
+        const body = i.body && "json" in i.body ? i.body.json : null;
+        const note = i.path === "/m/daily" && typeof body === "object" && body !== null &&
+          "summary" in body && typeof body.summary === "string" ? body.summary : null;
+        return { id: i.id, label: i.label, reason: i.reason, note };
+      }),
       canSend: q.isOnline && q.items.length > 0 && !q.sending,
       sending: q.sending,
       offline: !q.isOnline,

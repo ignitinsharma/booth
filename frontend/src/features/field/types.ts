@@ -1,7 +1,7 @@
 import type { TaskBucket } from "@/lib/status";
 
 /** GET /api/v1/m/home (app/routers/api.py) */
-export type FieldBooth = { id: number; number: number; village: string };
+export type FieldBooth = { id: number; number: number; village: string; electors?: number | null };
 export type FieldHomeTotals = { open_tasks: number; overdue: number; open_issues: number; booths: number; streak: number };
 export type FieldHomeBoothRow = {
   id: number; number: number; village: string;
@@ -110,9 +110,10 @@ export type FieldDaily = {
   booth: FieldBooth | null;
   done_today: number;
   remaining: number;
-  existing: { summary: string; households_visited: number; has_problem: boolean } | null;
+  submitted_today: number[];
+  existing: { summary: string; households_visited: number; has_problem: boolean | null } | null;
 };
-export type DailyInput = { booth_id: number; summary: string; households_visited: number; has_problem: boolean };
+export type DailyInput = { booth_id: number; summary: string; households_visited: number };
 
 /** GET /api/v1/m/me */
 export type FieldMe = {

@@ -67,3 +67,8 @@ def get_person(db: Session, user: User, person_id: int) -> User:
     if not person:
         raise HTTPException(404, "Person not found")
     return person
+
+
+def person_booth_numbers(person: User, visible_ids: set[int]) -> list[int]:
+    """Only the person's booths the viewer may see."""
+    return sorted(a.booth.number for a in person.assignments if a.booth_id in visible_ids)

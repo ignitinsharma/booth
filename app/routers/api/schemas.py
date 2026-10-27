@@ -1,7 +1,7 @@
 """JSON API request and response models."""
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class OrganisationSummaryOut(BaseModel):
@@ -41,14 +41,58 @@ class AttentionOut(BaseModel):
     last_activity: str
 
 
+class FeedDailyUpdateOut(BaseModel):
+    id: int
+    households_visited: int
+    summary: str
+    tasks_completed_24h: int | None
+    has_problem: bool | None
+
+
 class FeedOut(BaseModel):
     id: int
     kind: str  # task | issue | message | update | assign | admin | info
     action: str
     actor: str
+    actor_id: int | None = None
+    actor_role: str | None = None
     booth_id: int | None
     booth_number: int | None
+    booth_village: str | None = None
     when: str
+    daily_update: FeedDailyUpdateOut | None = None
+
+
+class ActivityEntryOut(FeedOut):
+    created_at: datetime
+    day: date
+    time: str
+
+
+class ActivityStatsOut(BaseModel):
+    updates_submitted: int
+    households_visited: int
+    booths_reported: int
+    booths_not_reported: int
+    tasks_completed: int
+
+
+class ActivityPageOut(BaseModel):
+    items: list[ActivityEntryOut]
+    next_cursor: str | None
+    stats: ActivityStatsOut
+    start_date: date
+    end_date: date
+
+
+class ActivityOptionOut(BaseModel):
+    id: int
+    label: str
+
+
+class ActivityOptionsOut(BaseModel):
+    booths: list[ActivityOptionOut]
+    people: list[ActivityOptionOut]
 
 
 class AttentionReasonBoothOut(BaseModel):
@@ -714,6 +758,7 @@ class FieldBoothOut(BaseModel):
     id: int
     number: int
     village: str
+    electors: int | None = None
 
 
 class FieldAnnouncementOut(BaseModel):
@@ -849,7 +894,7 @@ class FieldBoothsOut(BaseModel):
 class FieldDailyExistingOut(BaseModel):
     summary: str
     households_visited: int
-    has_problem: bool
+    has_problem: bool | None
 
 
 class FieldDailyOut(BaseModel):
@@ -858,14 +903,15 @@ class FieldDailyOut(BaseModel):
     booth: FieldBoothOut | None
     done_today: int                          # my tasks completed here in the last 24h
     remaining: int                           # my booths without an update today
+    submitted_today: list[int]
     existing: FieldDailyExistingOut | None
 
 
 class FieldDailyIn(BaseModel):
     booth_id: int
-    summary: str = ""
-    households_visited: int = 0
-    has_problem: bool = False
+    summary: str = Field(default="", max_length=2000)
+    households_visited: int = Field(default=0, strict=True, ge=0)
+    has_problem: bool | None = None  # accepted from an older offline queue; new rows store NULL
 
 
 class FieldDailySavedOut(BaseModel):

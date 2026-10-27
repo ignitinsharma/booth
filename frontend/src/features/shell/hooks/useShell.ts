@@ -1,7 +1,8 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardPlus, Megaphone, PenSquare, UserPlus } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { useLogout } from "@/features/auth/hooks/useLogout";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { ROLE_LABEL } from "@/features/auth/types";
@@ -14,8 +15,12 @@ import { formatDisplayName } from "@/lib/format-display-name";
 export function useShell() {
   const { me, isLoading, can } = useMe();
   const pathname = usePathname();
+  const router = useRouter();
   const logout = useLogout();
   const isStaff = !!me && me.role !== "field";
+  useEffect(() => {
+    if (me?.role === "field") router.replace("/user");
+  }, [me?.role, router]);
   const [sidebarExpanded, toggleSidebar] = useStoredFlag("boothops:sidebar-expanded");
 
   const { data: counts } = useQuery({

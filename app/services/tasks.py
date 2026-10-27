@@ -85,13 +85,14 @@ def get(db: Session, user: User, task_id: int) -> Task:
 def set_status(db: Session, task: Task, actor: User, status: TaskStatus, note: str = "") -> None:
     if task.status == status:
         return
+    moment = utcnow()
     kind = {TaskStatus.done: TASK_EVENT_COMPLETED, TaskStatus.progress: TASK_EVENT_STARTED}.get(
         status, TASK_EVENT_REOPENED)
     task.status = status
-    task.completed_at = utcnow() if status == TaskStatus.done else None
-    task.events.append(TaskEvent(author_id=actor.id, kind=kind, note=note))
+    task.completed_at = moment if status == TaskStatus.done else None
+    task.events.append(TaskEvent(author_id=actor.id, kind=kind, note=note, created_at=moment))
     verb = {"completed": "marked complete", "started": "started", "reopened": "reopened"}[kind]
-    audit.log(db, actor, f"Task #{task.id} {verb}", booth=task.booth, kind=AUDIT_TASK)
+    audit.log(db, actor, f"Task #{task.id} {verb}", booth=task.booth, kind=AUDIT_TASK, created_at=moment)
 
 
 def extend(db: Session, task: Task, actor: User, hours: int) -> int:

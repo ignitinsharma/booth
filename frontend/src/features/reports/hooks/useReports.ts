@@ -5,7 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import { toastManager } from "@/components/ui/ToastProvider";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { HEALTH } from "@/lib/health";
-import { reportsApi } from "../api";
+import { downloadCsv, reportsApi } from "../api";
 import type { ReportRange } from "../types";
 
 // same keys as the old Jinja page (?range=30d), so existing links keep working
@@ -69,21 +69,7 @@ export function useReports() {
     downloadingRef.current = true;
     setDownloading(kind);
     try {
-      const res = await fetch(reportsApi.csvUrl(kind, range), { credentials: "include" });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.detail ?? "Download failed");
-      }
-      const filename = res.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1];
-      if (!filename) throw new Error("Download filename missing");
-      const url = URL.createObjectURL(await res.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await downloadCsv(reportsApi.csvUrl(kind, range));
     } catch (error) {
       toastManager.add({ title: "Couldn't download report", description: error instanceof Error ? error.message : "Try again", type: "error" });
     } finally {

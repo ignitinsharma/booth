@@ -1,4 +1,6 @@
 import io
+import subprocess
+from pathlib import Path
 
 from sqlalchemy import select
 
@@ -49,6 +51,10 @@ def test_task_lifecycle(leader, field, db):
     field.post_json(f"/api/v1/m/tasks/{task.id}/complete", {"note": ""})
     db.expire_all()
     assert task.status == TaskStatus.done and task.completed_at
+    completed_event = next(event for event in task.events if event.kind == "completed")
+    completed_audit = db.scalar(select(AuditLog).where(AuditLog.action == f"Task #{task.id} marked complete",
+                                                      AuditLog.created_at == completed_event.created_at))
+    assert completed_audit is not None and completed_event.created_at == task.completed_at
 
 
 def test_task_cannot_go_to_person_outside_booth(leader, db):
@@ -91,19 +97,121 @@ def test_issue_workflow(leader, field, db):
 
 
 def test_field_cannot_report_for_unassigned_booth(field, db):
-    assert field.post_form("/api/v1/m/issues", {"booth_id": booth(db, 30).id, "text": "x"}).status_code == 403
+    assert field.post_form("/api/v1/m/issues", {"booth_id": booth(db, 30).id, "text": "x"}).status_code == 404
 
 
-def test_daily_update_upsert(field, db):
+def test_daily_update_cannot_be_overwritten(field, db):
     b14 = booth(db, 14)
-    for n in (5, 9):
-        assert field.post_json("/api/v1/m/daily", {"booth_id": b14.id, "summary": "ok",
-                                                   "households_visited": n}).status_code == 200
-    harpreet = db.scalar(select(User).where(User.phone == FIELD))
-    rows = list(db.scalars(select(DailyUpdate).where(DailyUpdate.user_id == harpreet.id,
-                                                     DailyUpdate.booth_id == b14.id)
-                           .order_by(DailyUpdate.date.desc())))
-    assert rows[0].households_visited == 9
+    before = db.scalar(select(DailyUpdate).where(DailyUpdate.booth_id == b14.id)
+                       .order_by(DailyUpdate.date.desc()))
+    assert before is not None
+    response = field.post_json("/api/v1/m/daily", {"booth_id": b14.id, "summary": "overwrite",
+                                                     "households_visited": 9})
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "already_submitted_by_you"
+    db.refresh(before)
+    assert before.summary != "overwrite"
+
+
+def test_offline_daily_duplicate_codes():
+    """Run the existing TypeScript queue in a small Node sandbox, without a browser or server."""
+    frontend = Path(__file__).resolve().parent.parent / "frontend"
+    script = r"""
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const ts = require('typescript');
+const source = fs.readFileSync('src/features/field/offline/queue.ts', 'utf8');
+const javascript = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+}).outputText;
+class ApiError extends Error {
+  constructor(status, message, code) { super(message); this.status = status; this.code = code; }
+}
+let outcome;
+let calls = 0;
+const api = { post: async () => { calls++; throw outcome; } };
+const storage = new Map();
+const localStorage = {
+  getItem: (key) => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, value),
+};
+const window = { dispatchEvent: () => {} };
+const navigator = { onLine: true };
+const Event = class { constructor(type) { this.type = type; } };
+const sandboxModule = { exports: {} };
+new Function('require', 'module', 'exports', 'localStorage', 'window', 'navigator', 'Event', javascript)(
+  () => ({ api, ApiError }), sandboxModule, sandboxModule.exports, localStorage, window, navigator, Event);
+const queue = sandboxModule.exports;
+const item = { id: 'one', label: 'Booth 14', path: '/m/daily',
+  body: { json: { booth_id: 14, summary: 'Keep this note', households_visited: 2 } }, at: 1 };
+(async () => {
+  storage.set('boothops-queue:1', JSON.stringify([item]));
+  outcome = new ApiError(409, 'Already saved', 'already_submitted_by_you');
+  assert.equal(await queue.flush(1), 1);
+  assert.deepEqual(queue.queued(1), []);
+  assert.deepEqual(queue.rejected(1), []);
+
+  storage.set('boothops-queue:2', JSON.stringify([item]));
+  outcome = new ApiError(409, 'Another worker submitted', 'already_submitted_by_other');
+  assert.equal(await queue.flush(2), 0);
+  assert.deepEqual(queue.queued(2), []);
+  assert.equal(queue.rejected(2)[0].body.json.summary, 'Keep this note');
+  assert.equal(queue.rejected(2)[0].reason, 'Another worker submitted');
+  assert.equal(await queue.flush(2), 0);
+  assert.equal(calls, 2);
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+"""
+    result = subprocess.run(["node", "-e", script], cwd=frontend, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+
+
+def test_activity_list_legacy_rows_and_plain_text():
+    """Render the shared row without a browser to check old and linked activity output."""
+    frontend = Path(__file__).resolve().parent.parent / "frontend"
+    script = r"""
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+const ts = require('typescript');
+const source = fs.readFileSync('src/components/shared/ActivityList.tsx', 'utf8');
+const javascript = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+    jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true }
+}).outputText;
+const icons = new Proxy({}, { get: () => () => React.createElement('span') });
+const link = ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children);
+const sandboxModule = { exports: {} };
+new Function('require', 'module', 'exports', javascript)((name) => {
+  if (name === 'next/link') return { __esModule: true, default: link };
+  if (name === 'lucide-react') return icons;
+  if (name === '@/components/ui/avatar') return {
+    Avatar: ({ children }) => React.createElement('span', null, children),
+    AvatarFallback: ({ children }) => React.createElement('span', null, children),
+  };
+  if (name === '@/lib/utils') return { cn: (...parts) => parts.filter(Boolean).join(' ') };
+  return require(name);
+}, sandboxModule, sandboxModule.exports);
+const { ActivityList } = sandboxModule.exports;
+const base = { id: 1, kind: 'update', action: 'Daily update submitted for Booth 26',
+  actor: 'Worker', booth_id: 26, booth_number: 26, when: 'Today 10:00 AM' };
+const oldHtml = renderToStaticMarkup(React.createElement(ActivityList, { items: [base] }));
+assert.match(oldHtml, /Daily update submitted for Booth 26/);
+assert.doesNotMatch(oldHtml, /households visited|Full update/);
+const linked = { ...base, daily_update: { id: 3, households_visited: 4,
+  summary: '<script>alert(1)</script>', tasks_completed_24h: null, has_problem: true } };
+const linkedHtml = renderToStaticMarkup(React.createElement(ActivityList, { items: [linked] }));
+assert.match(linkedHtml, /4 households visited/);
+assert.match(linkedHtml, /Problem flagged: Yes/);
+assert.doesNotMatch(linkedHtml, /tasks completed in the last 24h/);
+assert.match(linkedHtml, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+assert.doesNotMatch(linkedHtml, /<script>/);
+const staffHtml = renderToStaticMarkup(React.createElement(ActivityList, { items: [linked], staff: true }));
+assert.match(staffHtml, /Booth 26/);
+assert.match(staffHtml, /Worker/);
+"""
+    result = subprocess.run(["node", "-e", script], cwd=frontend, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
 
 
 def test_messages_and_unread(leader, field, db):

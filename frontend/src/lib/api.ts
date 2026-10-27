@@ -1,7 +1,7 @@
 /** Fetch wrapper for the FastAPI backend. Only feature `api.ts` files call this. */
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
 }
@@ -37,8 +37,14 @@ async function request<T>(
     return request<T>(method, path, body, true, init);
   }
   if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, data.detail ?? res.statusText);
+    const data: unknown = await res.json().catch(() => ({}));
+    const detail = typeof data === "object" && data !== null && "detail" in data ? data.detail : null;
+    const code = typeof detail === "object" && detail !== null && "code" in detail && typeof detail.code === "string"
+      ? detail.code : undefined;
+    const message = typeof detail === "string" ? detail
+      : typeof detail === "object" && detail !== null && "message" in detail && typeof detail.message === "string"
+        ? detail.message : res.statusText;
+    throw new ApiError(res.status, message, code);
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }

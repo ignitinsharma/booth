@@ -1,6 +1,6 @@
 """Announcements targeted at booths, separate from chat and optionally acknowledged."""
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..constants import AUDIT_MESSAGE
@@ -16,13 +16,15 @@ class AnnouncementError(ValueError):
     pass
 
 
-def recipients_query(ann: Announcement):
+def recipients_query(ann: Announcement, booth_ids: Select | None = None) -> Select:
     """Active field people assigned to any of the announcement's booths (contacts only if set)."""
     q = (select(User).join(Assignment, Assignment.user_id == User.id)
          .join(announcement_booths, announcement_booths.c.booth_id == Assignment.booth_id)
          .where(announcement_booths.c.announcement_id == ann.id, User.role == Role.field, User.is_active.is_(True)))
     if ann.contacts_only:
         q = q.where(Assignment.is_contact.is_(True))
+    if booth_ids is not None:
+        q = q.where(Assignment.booth_id.in_(booth_ids))
     return q.distinct()
 
 
@@ -86,10 +88,12 @@ def listing(db: Session, user: User, *, status: str | None = None, before: int |
             limit: int = 20) -> list[tuple[Announcement, int, int]]:
     """Visible staff announcements with (acknowledged, total field recipients)."""
     anns = page(db, user, status=status, before=before, limit=limit)
+    visible_booths = scope.booth_ids(user)
     rows = []
     for a in anns:
-        recipient_ids = select(recipients_query(a).subquery().c.id)
-        total = db.scalar(select(func.count()).select_from(recipients_query(a).subquery())) or 0
+        recipients = recipients_query(a, visible_booths)
+        recipient_ids = select(recipients.subquery().c.id)
+        total = db.scalar(select(func.count()).select_from(recipients.subquery())) or 0
         acked = db.scalar(select(func.count()).select_from(Acknowledgement).where(
             Acknowledgement.announcement_id == a.id, Acknowledgement.user_id.in_(recipient_ids))) or 0
         rows.append((a, acked, total))
@@ -148,9 +152,9 @@ def mark_read(db: Session, user: User, ann_id: int) -> bool:
 
 
 def remind(db: Session, user: User, ann: Announcement) -> int:
-    """Message everyone who has not acknowledged. Returns how many were reminded. The caller commits."""
+    """Message unacknowledged recipients in the caller's booth scope. The caller commits."""
     acked = select(Acknowledgement.user_id).where(Acknowledgement.announcement_id == ann.id)
-    pending = list(db.scalars(recipients_query(ann).where(User.id.not_in(acked))))
+    pending = list(db.scalars(recipients_query(ann, scope.booth_ids(user)).where(User.id.not_in(acked))))
     for person in pending:
         messaging.send_direct(db, user, person, f"Reminder: please read and acknowledge “{ann.title}”.")
     audit.log(db, user, f"Reminder for “{ann.title}” sent to {len(pending)} people", kind=AUDIT_MESSAGE)
