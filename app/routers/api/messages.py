@@ -1,6 +1,6 @@
 """JSON API messages routes."""
-from datetime import timezone
-from fastapi import APIRouter, Depends, HTTPException, Response
+from datetime import date, timedelta, timezone
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 from ...constants import DELETED_USER
@@ -8,11 +8,11 @@ from ...config import settings
 from ...db import get_db
 from ...models import Booth, Message, Role, Thread, ThreadKind, ThreadMember, User
 from ...security import login_required, require_perm
-from ...services import message_policy, messaging, scope
-from ...timeutil import when
+from ...services import message_policy, messaging, scope, summaries
+from ...timeutil import organisation_today, when
 from .schemas import (
     AddGroupMembersIn, CreateGroupIn, MessageDirectoryOut, MessageOut, OpenDirectIn, RenameGroupIn, ReplyIn,
-    ThreadIdOut, ThreadMemberOut, ThreadOut, ThreadSummaryOut,
+    SummaryItemOut, SummariesOut, ThreadIdOut, ThreadMemberOut, ThreadOut, ThreadSummaryOut,
 )
 
 
@@ -96,6 +96,39 @@ def remove_group_member(thread_id: int, user_id: int, user: User = Depends(login
     messaging.remove_member(db, user, thread_id, user_id)
     db.commit()
     return {"thread_id": thread_id}
+
+
+@router.get("/messages/summaries", response_model=SummariesOut)
+def message_summaries(background_tasks: BackgroundTasks,
+                      summary_date: date | None = Query(None, alias="date"),
+                      user: User = Depends(login_required), db: Session = Depends(get_db)):
+    day = summary_date or organisation_today(
+        user.organisation.timezone if user.organisation else settings.timezone) - timedelta(days=1)
+    if not settings.summary_enabled:
+        return SummariesOut(enabled=False, date=day, items=[], pending=0, failed=0)
+    result = summaries.list_day(db, user, day)
+    db.commit()
+    for summary_id, claimed_at in result.claims:
+        background_tasks.add_task(summaries.run_generation, summary_id, claimed_at)
+    return SummariesOut(enabled=True, date=day, items=result.items, pending=result.pending, failed=result.failed)
+
+
+@router.post("/messages/summaries/{thread_id}/generate", response_model=SummaryItemOut)
+def message_summary_generate(thread_id: int, background_tasks: BackgroundTasks,
+                             summary_date: date | None = Query(None, alias="date"),
+                             user: User = Depends(login_required), db: Session = Depends(get_db)):
+    day = summary_date or organisation_today(
+        user.organisation.timezone if user.organisation else settings.timezone) - timedelta(days=1)
+    if not settings.summary_enabled:
+        raise HTTPException(404, "Summaries are not available")
+    try:
+        result = summaries.retry_day(db, user, thread_id, day)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from None
+    db.commit()
+    for summary_id, claimed_at in result.claims:
+        background_tasks.add_task(summaries.run_generation, summary_id, claimed_at)
+    return SummaryItemOut(**result.item)
 
 
 @router.get("/messages/threads", response_model=list[ThreadSummaryOut])

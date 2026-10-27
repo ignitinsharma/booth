@@ -7,6 +7,7 @@ import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { useDashboard } from "../hooks/useDashboard";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { GADGET_GRID } from "@/components/shared/Gadget";
+import { DailySummaryGadget } from "./DailySummaryGadget";
 import { ActivityGadget, AttentionGadget, HealthGadget, IssuesGadget, OverdueTasksGadget, OverviewGadget } from "./Gadgets";
 import { useAssignStore } from "@/features/assign/store";
 
@@ -26,7 +27,7 @@ export function DashboardScreen() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="Dashboard" description="Your campaign at a glance" />
-        <DashboardSkeleton />
+        <DashboardSkeleton summaryEnabled={d.summaryEnabled} />
       </div>
     );
   }
@@ -53,7 +54,8 @@ export function DashboardScreen() {
       />
 
       <div className={GADGET_GRID}>
-        <OverviewGadget items={d.overview} />
+        <OverviewGadget items={d.overview} className={d.summaryEnabled ? undefined : "xl:col-span-12"} />
+        {d.summaryEnabled && <DailySummaryGadget />}
         <HealthGadget {...d.health} />
         <AttentionGadget rows={d.attention} />
         <IssuesGadget rows={d.issues} />
