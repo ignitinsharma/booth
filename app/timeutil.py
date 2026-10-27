@@ -25,12 +25,18 @@ def local_today() -> date:
     return local_now().date()
 
 
+def organisation_today(timezone_name: str) -> date:
+    return datetime.now(ZoneInfo(timezone_name)).date()
+
+
 def local_to_utc(d: date, t: time) -> datetime:
     return datetime.combine(d, t, tzinfo=tz()).astimezone(timezone.utc).replace(tzinfo=None)
 
 
-def day_start_utc(d: date) -> datetime:
-    return local_to_utc(d, time.min)
+def day_start_utc(d: date, timezone_name: str | None = None) -> datetime:
+    if timezone_name is None:
+        return local_to_utc(d, time.min)
+    return datetime.combine(d, time.min, tzinfo=ZoneInfo(timezone_name)).astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def _clock(dt: datetime) -> str:

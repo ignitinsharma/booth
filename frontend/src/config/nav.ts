@@ -1,5 +1,5 @@
 import {
-  ChartColumn, CircleAlert, House, LayoutDashboard, ListChecks, MapPinned, Megaphone,
+  ChartColumn, CircleAlert, History, House, LayoutDashboard, ListChecks, MapPinned, Megaphone,
   MessageCircle, MessagesSquare, UserRound, Users, type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/features/auth/types";
@@ -32,6 +32,7 @@ export const mainNav: NavItem[] = [
   { href: "/messages", label: "Messages", icon: MessagesSquare, permission: "send_message", badge: "messages" },
   { href: "/announcements", label: "Announcements", icon: Megaphone, permission: "announce", badge: "announcements" },
   { href: "/reports", label: "Reports", icon: ChartColumn, permission: "view_reports" },
+  { href: "/activity", label: "Activity", icon: History, permission: "view_audit" },
 ];
 
 /** The field app's own nav (DESIGN.md §7): same sidebar on desktop, four tabs + "More" on phones. */

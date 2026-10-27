@@ -1,5 +1,8 @@
 """JSON API core routes."""
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
@@ -8,24 +11,130 @@ from ...constants import SYSTEM_ACTOR, THIS_BOOTH_ONLY, UNKNOWN_REPORTER
 from ...db import get_db
 from ...models import AuditLog, Issue, Role, Task, User
 from ...security import (PERMISSIONS, can, csrf_token, login_required, login_user, logout_user,
-                         staff_required)
+                         require_perm, staff_required)
 from ...labels import ISSUE_KIND, booth_label
 from ...services import dashboard as dashboard_service
 from ...services import search as search_service
-from ...services import scope, stats
-from ...timeutil import ago, greeting, long_date, utcnow, when
+from ...services import audit as audit_service, reports as report_service, scope, stats
+from ...timeutil import ago, day_start_utc, greeting, long_date, organisation_today, utcnow, when
 from ...services.auth import (DuplicateEmail, DuplicatePhone, RegisterError, attempt_login, change_password,
                               mask_phone, register_admin, reset_password)
 from ...services.nav import nav_counts
 from .schemas import (
+    ActivityEntryOut, ActivityOptionOut, ActivityOptionsOut, ActivityPageOut, ActivityStatsOut,
     AttentionOut, AttentionReasonGroupOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPageOut, BoothPersonOut,
-    BoothTaskOut, CriticalLeadingCauseOut, DashboardOut, FeedOut,
+    BoothTaskOut, CriticalLeadingCauseOut, DashboardOut, FeedDailyUpdateOut, FeedOut,
     LoginIn, MeOut, NavCountsOut, OrganisationSummaryOut, PasswordIn, ResetPasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut,
     SearchOut, SearchPersonOut, SearchTaskOut, SignupIn,
 )
 
 
 router = APIRouter()
+
+
+def _feed_out(entry: AuditLog) -> FeedOut:
+    update = entry.daily_update
+    return FeedOut(
+        id=entry.id, kind=entry.kind, action=entry.action,
+        actor=entry.actor.name if entry.actor else SYSTEM_ACTOR,
+        actor_id=entry.actor_id, actor_role=entry.actor.role.value if entry.actor else None,
+        booth_id=entry.booth_id, booth_number=entry.booth.number if entry.booth else None,
+        booth_village=entry.booth.village if entry.booth else None, when=when(entry.created_at),
+        daily_update=FeedDailyUpdateOut(
+            id=update.id, households_visited=update.households_visited, summary=update.summary,
+            tasks_completed_24h=update.tasks_completed_24h, has_problem=update.has_problem,
+        ) if update else None,
+    )
+
+
+def _activity_filter(db: Session, user: User, from_date: date | None, to_date: date | None,
+                     booth_id: int | None, person_id: int | None, kind: str | None,
+                     order: str = "desc") -> audit_service.ActivityFilter:
+    today = organisation_today(user.organisation.timezone)
+    start_date, end_date = from_date or today, to_date or today
+    if start_date > end_date:
+        raise HTTPException(400, "The start date must be on or before the end date")
+    if kind is not None and kind not in audit_service.ACTIVITY_KINDS:
+        raise HTTPException(400, "Invalid activity type")
+    if order not in ("asc", "desc"):
+        raise HTTPException(400, "Invalid activity order")
+    filters = audit_service.ActivityFilter(
+        day_start_utc(start_date, user.organisation.timezone),
+        day_start_utc(end_date + timedelta(days=1), user.organisation.timezone),
+        booth_id, person_id, kind, order)
+    audit_service.validate_activity_ids(db, user, filters)
+    return filters
+
+
+def _activity_entry(entry: AuditLog, zone: ZoneInfo) -> ActivityEntryOut:
+    local = entry.created_at.replace(tzinfo=timezone.utc).astimezone(zone)
+    return ActivityEntryOut(**_feed_out(entry).model_dump(), created_at=entry.created_at,
+                            day=local.date(), time=local.strftime("%I:%M %p").lstrip("0"))
+
+
+@router.get("/activity/options", response_model=ActivityOptionsOut)
+def activity_options(user: User = Depends(require_perm("view_audit")), db: Session = Depends(get_db)):
+    booths, people = audit_service.activity_options(db, user)
+    return ActivityOptionsOut(
+        booths=[ActivityOptionOut(id=b.id, label=f"Booth {b.number} · {b.village}") for b in booths],
+        people=[ActivityOptionOut(id=p.id, label=p.name) for p in people])
+
+
+@router.get("/activity", response_model=ActivityPageOut)
+def activity_page(from_date: date | None = Query(None, alias="from"), to_date: date | None = Query(None, alias="to"),
+                  booth_id: int | None = None, person_id: int | None = None, kind: str | None = None,
+                  order: str = "desc", after: str | None = None, user: User = Depends(require_perm("view_audit")),
+                  db: Session = Depends(get_db)):
+    filters = _activity_filter(db, user, from_date, to_date, booth_id, person_id, kind, order)
+    cursor = None
+    if after is not None:
+        try:
+            raw_time, raw_id = after.rsplit("|", 1)
+            created_at, row_id = datetime.fromisoformat(raw_time), int(raw_id)
+            if created_at.tzinfo is not None or row_id < 1:
+                raise ValueError
+            cursor = (created_at, row_id)
+        except ValueError:
+            raise HTTPException(400, "Invalid activity cursor") from None
+    rows, next_cursor = audit_service.activity_page(db, user, filters, cursor)
+    zone = ZoneInfo(user.organisation.timezone)
+    return ActivityPageOut(items=[_activity_entry(row, zone) for row in rows], next_cursor=next_cursor,
+                           stats=ActivityStatsOut(**audit_service.activity_stats(db, user, filters)),
+                           start_date=from_date or organisation_today(user.organisation.timezone),
+                           end_date=to_date or organisation_today(user.organisation.timezone))
+
+
+def _safe_csv_cell(value: object) -> str:
+    cell = "" if value is None else str(value)
+    return f"'{cell}" if cell.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")) else cell
+
+
+@router.get("/activity.csv")
+def activity_csv(from_date: date | None = Query(None, alias="from"), to_date: date | None = Query(None, alias="to"),
+                 booth_id: int | None = None, person_id: int | None = None, kind: str | None = None,
+                 order: str = "desc",
+                 user: User = Depends(require_perm("view_audit")), db: Session = Depends(get_db)):
+    if not can(user, "export_data"):
+        raise HTTPException(403, "Permission denied")
+    filters = _activity_filter(db, user, from_date, to_date, booth_id, person_id, kind, order)
+    zone = ZoneInfo(user.organisation.timezone)
+    rows = []
+    for entry in db.scalars(audit_service.activity_query(user, filters)):
+        local = entry.created_at.replace(tzinfo=timezone.utc).astimezone(zone)
+        update = entry.daily_update
+        values = (entry.booth.number if entry.booth else "", entry.booth.village if entry.booth else "",
+                  entry.actor.name if entry.actor else "System", entry.actor.role.value if entry.actor else "",
+                  local.isoformat(timespec="seconds"), entry.kind, entry.action,
+                  update.households_visited if update else "", update.summary if update else "",
+                  update.tasks_completed_24h if update and update.tasks_completed_24h is not None else "",
+                  "Yes" if update and update.has_problem is True else
+                  "No" if update and update.has_problem is False else "")
+        rows.append(tuple(_safe_csv_cell(value) for value in values))
+    audit_service.log(db, user, "Exported activity", kind="admin")
+    db.commit()
+    return report_service.csv_response(f"activity-{organisation_today(user.organisation.timezone)}.csv",
+                                       ["Booth", "Village", "Person", "Role", "Date", "Type", "Action",
+                                        "Households", "Notes", "Tasks done (24h)", "Legacy problem"], rows)
 
 
 def _me(user: User) -> MeOut:
@@ -120,9 +229,7 @@ def dashboard(user: User = Depends(staff_required), db: Session = Depends(get_db
         attention=[AttentionOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, score=s.score,
                                 status=s.status, covered=s.covered, open_issues=s.open_issues, overdue=s.overdue,
                                 last_activity=ago(s.last_activity)) for s in d["attention"]],
-        feed=[FeedOut(id=e.id, kind=e.kind, action=e.action, actor=e.actor.name if e.actor else SYSTEM_ACTOR,
-                      booth_id=e.booth_id, booth_number=e.booth.number if e.booth else None, when=when(e.created_at))
-              for e in d["feed"]],
+        feed=[_feed_out(e) for e in d["feed"]],
         reason_groups=[AttentionReasonGroupOut(**group) for group in d["reason_groups"]],
         critical_leading_cause=CriticalLeadingCauseOut(**d["critical_leading_cause"])
         if d["critical_leading_cause"] else None)
@@ -131,12 +238,14 @@ def dashboard(user: User = Depends(staff_required), db: Session = Depends(get_db
 @router.get("/search", response_model=SearchOut)
 def search(q: str = "", user: User = Depends(staff_required), db: Session = Depends(get_db)):
     r = search_service.run(db, user, q)
+    visible = set(db.scalars(scope.booth_ids(user)))
     return SearchOut(
         q=r["q"],
         booths=[SearchBoothOut(id=b.id, number=b.number, village=b.village, constituency=b.constituency.name,
                                people=len(b.assignments)) for b in r["booths"]],
         people=[SearchPersonOut(id=p.id, name=p.name, phone="" if p.role == Role.admin else p.phone or "",
-                                booths=booth_label(p.booth_numbers) if p.role == Role.field else "", role=p.role.value)
+                                booths=booth_label(scope.person_booth_numbers(p, visible))
+                                if p.role == Role.field else "", role=p.role.value)
                 for p in r["people"]],
         tasks=[SearchTaskOut(id=t.id, title=t.title, booth_id=t.booth_id, booth_number=t.booth.number,
                              assignee=t.assignee.name if t.assignee else None,
@@ -243,5 +352,4 @@ def booth_detail(booth_id: int, user: User = Depends(staff_required), db: Sessio
         issues=[BoothIssueOut(id=i.id, kind=ISSUE_KIND[i.kind.value], priority=i.priority.value, status=i.status.value,
                               text=i.text, reported_by=i.reported_by.name if i.reported_by else UNKNOWN_REPORTER,
                               when=when(i.created_at)) for i in issues],
-        feed=[FeedOut(id=e.id, kind=e.kind, action=e.action, actor=e.actor.name if e.actor else SYSTEM_ACTOR,
-                      booth_id=e.booth_id, booth_number=booth.number, when=when(e.created_at)) for e in feed])
+        feed=[_feed_out(e) for e in feed])

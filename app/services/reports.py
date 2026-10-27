@@ -47,16 +47,19 @@ def people_rows(db: Session, user: User, rng: str, people: list[User] | None = N
     if people is None:
         people = list(db.scalars(scope.people_query(user).order_by(User.name)))
     ids = [p.id for p in people]
+    booth_ids = scope.booth_ids(user)
     now = utcnow()
     tasks = {uid: (int(d or 0), int(o or 0)) for uid, d, o in db.execute(
         select(Task.assignee_id,
                func.sum(case(((Task.status == TaskStatus.done) & (Task.completed_at >= since), 1), else_=0)),
                func.sum(case(((Task.status != TaskStatus.done) & (Task.due_at < now), 1), else_=0)))
-        .where(Task.assignee_id.in_(ids)).group_by(Task.assignee_id))}
+        .where(Task.assignee_id.in_(ids), Task.booth_id.in_(booth_ids)).group_by(Task.assignee_id))}
     issues = dict(db.execute(select(Issue.reported_by_id, func.count()).where(
-        Issue.reported_by_id.in_(ids), Issue.created_at >= since).group_by(Issue.reported_by_id)).all())
+        Issue.reported_by_id.in_(ids), Issue.booth_id.in_(booth_ids),
+        Issue.created_at >= since).group_by(Issue.reported_by_id)).all())
     updates = dict(db.execute(select(DailyUpdate.user_id, func.count()).where(
-        DailyUpdate.user_id.in_(ids), DailyUpdate.date >= start_date).group_by(DailyUpdate.user_id)).all())
+        DailyUpdate.user_id.in_(ids), DailyUpdate.booth_id.in_(booth_ids),
+        DailyUpdate.date >= start_date).group_by(DailyUpdate.user_id)).all())
     return [(p, *tasks.get(p.id, (0, 0)), issues.get(p.id, 0), updates.get(p.id, 0)) for p in people]
 
 
@@ -152,7 +155,9 @@ def booths_csv(db: Session, user: User, rng: str) -> StreamingResponse:
 
 def people_csv(db: Session, user: User, rng: str) -> StreamingResponse:
     rng = clean_range(rng)
-    rows = [(p.name, p.phone, booth_label(p.booth_numbers), "active" if p.is_active else "inactive",
+    visible = set(db.scalars(scope.booth_ids(user)))
+    rows = [(p.name, p.phone, booth_label(scope.person_booth_numbers(p, visible)),
+             "active" if p.is_active else "inactive",
              done, overdue, issues, updates)
             for p, done, overdue, issues, updates in people_rows(db, user, rng)]
     audit.log(db, user, "Exported people report", kind=AUDIT_ADMIN)

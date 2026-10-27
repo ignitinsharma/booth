@@ -7,7 +7,7 @@ from ...db import get_db
 from ...models import User
 from ...security import login_required, require_perm, staff_required
 from ...labels import booth_label
-from ...services import announcements as announcement_service
+from ...services import announcements as announcement_service, scope
 from ...timeutil import when
 from .schemas import AnnouncementIn, AnnouncementOut, CreatedOut, RemindOut
 
@@ -21,8 +21,9 @@ def announcements(status: Literal["new", "read"] | None = None, before: int | No
     out = []
     rows = announcement_service.listing(db, user, status=status, before=before, limit=20 if status else 50)
     new_ids = announcement_service.unread_on_page(db, user, [a for a, _, _ in rows])
+    visible_booths = set(db.scalars(scope.booth_ids(user)))
     for a, acked, total in rows:
-        numbers = [b.number for b in a.booths]
+        numbers = [b.number for b in a.booths if b.id in visible_booths]
         where = booth_label(numbers) if len(numbers) <= 6 else f"{len(numbers)} booths"
         out.append(AnnouncementOut(
             id=a.id, title=a.title, body=a.body, priority=a.priority.value,

@@ -8,23 +8,32 @@ from sqlalchemy.orm import Session, selectinload
 from ..constants import AUDIT_ISSUE, AUDIT_TASK, AUDIT_UPDATE, TASK_EVENT_PROGRESS
 from ..models import (Announcement, AuditLog, Booth, DailyUpdate, Issue,
                       IssueKind, IssueStatus, Priority, Task, TaskEvent, TaskStatus, User)
-from ..timeutil import day_start_utc, local_now, local_today, timedelta, to_local, utcnow, when
-from . import announcements as announcement_service, audit
+from ..timeutil import day_start_utc, local_now, local_today, organisation_today, timedelta, to_local, utcnow, when
+from . import announcements as announcement_service, audit, scope
 from .tasks import set_status
 
 
+def own_booths(user: User) -> list[Booth]:
+    return [b for b in user.booths if b.constituency.organisation_id == user.organisation_id]
+
+
 def current_booth(request: Request, user: User, booth: int | None = None) -> Booth | None:
-    booths = user.booths
+    booths = own_booths(user)
     if not booths:
+        if booth is not None:
+            raise HTTPException(404, "Booth not found")
         return None
     by_id = {b.id: b for b in booths}
+    if booth is not None and booth not in by_id:
+        raise HTTPException(404, "Booth not found")
     if booth in by_id:
         request.session["booth_id"] = booth
     return by_id.get(request.session.get("booth_id")) or booths[0]
 
 
 def my_task(db: Session, user: User, task_id: int) -> Task:
-    task = db.scalar(select(Task).where(Task.id == task_id, Task.assignee_id == user.id))
+    task = db.scalar(select(Task).where(Task.id == task_id, Task.assignee_id == user.id,
+                                        Task.booth_id.in_(scope.org_booth_ids(user))))
     if not task:
         raise HTTPException(404, "Task not found")
     return task
@@ -35,9 +44,11 @@ def pending_announcements(db: Session, user: User) -> list[Announcement]:
 
 
 def streak(db: Session, user: User) -> int:
+    today = organisation_today(user.organisation.timezone)
     days = set(db.scalars(select(DailyUpdate.date).where(
-        DailyUpdate.user_id == user.id, DailyUpdate.date >= local_today() - timedelta(days=60)).distinct()))
-    d = local_today()
+        DailyUpdate.user_id == user.id, DailyUpdate.booth_id.in_(scope.org_booth_ids(user)),
+        DailyUpdate.date >= today - timedelta(days=60)).distinct()))
+    d = today
     if d not in days:
         d -= timedelta(days=1)  # today's update may not be in yet
     n = 0
@@ -56,7 +67,7 @@ def home_summary(db: Session, user: User, b: Booth | None) -> dict:
         open_issues = db.scalar(select(func.count()).select_from(Issue).where(
             Issue.booth_id == b.id, Issue.status.in_((IssueStatus.open, IssueStatus.ack)))) or 0
     updated_today = bool(b and db.scalar(select(DailyUpdate.id).where(
-        DailyUpdate.booth_id == b.id, DailyUpdate.user_id == user.id, DailyUpdate.date == local_today())))
+        DailyUpdate.booth_id == b.id, DailyUpdate.date == organisation_today(user.organisation.timezone))))
     return {"pending": pending, "open_issues": open_issues, "streak": streak(db, user),
             "announcements": pending_announcements(db, user), "updated_today": updated_today}
 
@@ -78,7 +89,8 @@ def my_tasks(db: Session, user: User, b: Booth | None) -> list[Task]:
 def next_tasks(db: Session, user: User, limit: int = 5) -> list[Task]:
     """My open tasks across every booth, most urgent first (the Home 'Up next' list)."""
     return list(db.scalars(select(Task).options(selectinload(Task.booth), selectinload(Task.assignee))
-                           .where(Task.assignee_id == user.id, Task.status != TaskStatus.done)
+                           .where(Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user)),
+                                  Task.status != TaskStatus.done)
                            .order_by(Task.due_at.is_(None), Task.due_at, Task.id)
                            .limit(limit)))
 
@@ -108,11 +120,12 @@ def _ordered(tasks: list[Task], today: date) -> list[tuple[str, Task]]:
 
 def task_board(db: Session, user: User) -> dict:
     """Every task of mine, bucketed by urgency under one heading per booth."""
-    tasks = list(db.scalars(select(Task).options(selectinload(Task.booth)).where(Task.assignee_id == user.id)))
+    tasks = list(db.scalars(select(Task).options(selectinload(Task.booth)).where(
+        Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user)))))
     by_booth: dict[int, list[Task]] = {}
     for t in tasks:
         by_booth.setdefault(t.booth_id, []).append(t)
-    booths = {b.id: b for b in user.booths}
+    booths = {b.id: b for b in own_booths(user)}
     booths.update({t.booth.id: t.booth for t in tasks})  # a task can outlive the assignment it was created under
 
     today, counts, rows = local_today(), {"overdue": 0, "today": 0, "completed": 0}, []
@@ -165,9 +178,9 @@ def _float(v: str) -> float | None:
 
 def own_booth(user: User, booth_id: int) -> Booth:
     """One of the user's booths; check this before saving any upload."""
-    booth = next((b for b in user.booths if b.id == booth_id), None)
+    booth = next((b for b in own_booths(user) if b.id == booth_id), None)
     if not booth:
-        raise HTTPException(403, "You are not assigned to that booth")
+        raise HTTPException(404, "Booth not found")
     return booth
 
 
@@ -178,6 +191,8 @@ def report_issue(db: Session, user: User, *, booth_id: int, kind: str, text: str
     if not text.strip() and not voice and not photo:
         raise ReportError("Tell us what happened — type, add a photo or record a voice note")
     blocking = my_task(db, user, task_id) if task_id else None
+    if blocking and blocking.booth_id != booth.id:
+        raise ReportError("That task belongs to a different booth")
     issue = Issue(booth_id=booth.id, reported_by_id=user.id,
                   kind=IssueKind(kind) if kind in IssueKind.__members__ else IssueKind.other,
                   priority=Priority(priority) if priority in Priority.__members__ else Priority.normal,
@@ -193,7 +208,7 @@ def report_issue(db: Session, user: User, *, booth_id: int, kind: str, text: str
 
 def booths_progress(db: Session, user: User) -> dict[int, tuple[int, int]]:
     """Per booth: (done, total) of my tasks there, counting open ones and those finished in the last day."""
-    ids = [b.id for b in user.booths]
+    ids = [b.id for b in own_booths(user)]
     return {bid: (int(done or 0), int(total)) for bid, done, total in db.execute(
         select(Task.booth_id, func.sum(case((Task.status == TaskStatus.done, 1), else_=0)), func.count())
         .where(Task.booth_id.in_(ids), Task.assignee_id == user.id,
@@ -203,11 +218,12 @@ def booths_progress(db: Session, user: User) -> dict[int, tuple[int, int]]:
 
 def home_totals(db: Session, user: User, streak_days: int) -> dict:
     """My numbers across every booth I cover: open tasks, overdue tasks, open issues, booth count."""
-    ids = [b.id for b in user.booths]
+    ids = [b.id for b in own_booths(user)]
     open_tasks = db.scalar(select(func.count()).select_from(Task).where(
-        Task.assignee_id == user.id, Task.status != TaskStatus.done)) or 0
+        Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user)),
+        Task.status != TaskStatus.done)) or 0
     overdue = db.scalar(select(func.count()).select_from(Task).where(
-        Task.assignee_id == user.id, Task.status != TaskStatus.done,
+        Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user)), Task.status != TaskStatus.done,
         Task.due_at.is_not(None), Task.due_at < utcnow())) or 0
     open_issues = 0
     if ids:
@@ -219,7 +235,7 @@ def home_totals(db: Session, user: User, streak_days: int) -> dict:
 
 def booth_rows(db: Session, user: User) -> list[dict]:
     """One row per booth I cover: my task counts there and its open issues (the Home booth cards)."""
-    ids = [b.id for b in user.booths]
+    ids = [b.id for b in own_booths(user)]
     pending = dict(db.execute(select(Task.booth_id, func.count()).where(
         Task.booth_id.in_(ids), Task.assignee_id == user.id, Task.status != TaskStatus.done)
         .group_by(Task.booth_id)).all()) if ids else {}
@@ -230,14 +246,14 @@ def booth_rows(db: Session, user: User) -> list[dict]:
     return [{"id": b.id, "number": b.number, "village": b.village, "pending": int(pending.get(b.id, 0)),
              "done": int(progress.get(b.id, (0, 0))[0]), "total": int(progress.get(b.id, (0, 0))[1]),
              "open_issues": int(issues.get(b.id, 0))}
-            for b in sorted(user.booths, key=lambda x: x.number)]
+            for b in sorted(own_booths(user), key=lambda x: x.number)]
 
 
 def week_activity(db: Session, user: User, days: int = 7, keep: int = 5) -> list[dict]:
     """My tasks completed per local day, oldest first, for the last `days` days."""
     start = local_today() - timedelta(days=days - 1)
     done = db.scalars(select(Task).options(selectinload(Task.booth)).where(
-        Task.assignee_id == user.id, Task.status == TaskStatus.done,
+        Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user)), Task.status == TaskStatus.done,
         Task.completed_at >= day_start_utc(start)).order_by(Task.completed_at.desc()))
     by_day = {start + timedelta(days=i): {"count": 0, "tasks": []} for i in range(days)}
     for t in done:
@@ -252,7 +268,7 @@ def week_activity(db: Session, user: User, days: int = 7, keep: int = 5) -> list
 
 def recent_issues(db: Session, user: User, limit: int = 3) -> list[Issue]:
     """Open or acknowledged issues at my booths, newest first (the Home issues panel)."""
-    ids = [b.id for b in user.booths]
+    ids = [b.id for b in own_booths(user)]
     if not ids:
         return []
     return list(db.scalars(select(Issue).options(selectinload(Issue.booth)).where(
@@ -263,44 +279,63 @@ def recent_issues(db: Session, user: User, limit: int = 3) -> list[Issue]:
 def daily_summary(db: Session, user: User, b: Booth | None) -> dict:
     """Today's update for the booth (if any), my tasks done in the last 24h, and booths still to update today."""
     if not b:
-        return {"existing": None, "done_today": None, "remaining": 0}
-    today = local_today()
+        return {"existing": None, "done_today": None, "remaining": 0, "submitted_today": []}
+    today = organisation_today(user.organisation.timezone)
     existing = db.scalar(select(DailyUpdate).where(DailyUpdate.booth_id == b.id, DailyUpdate.user_id == user.id,
                                                    DailyUpdate.date == today))
     done_today = db.scalar(select(func.count()).select_from(Task).where(
         Task.booth_id == b.id, Task.assignee_id == user.id, Task.status == TaskStatus.done,
         Task.completed_at >= utcnow() - timedelta(hours=24))) or 0
     submitted = set(db.scalars(select(DailyUpdate.booth_id).where(
-        DailyUpdate.user_id == user.id, DailyUpdate.date == today)))
+        DailyUpdate.booth_id.in_(scope.booth_ids(user)),
+        DailyUpdate.date == today)))
     return {"existing": existing, "done_today": done_today,
-            "remaining": sum(1 for x in user.booths if x.id not in submitted)}
+            "remaining": sum(1 for x in own_booths(user) if x.id not in submitted),
+            "submitted_today": sorted(submitted)}
 
 
-def save_daily(db: Session, user: User, booth: Booth, summary: str, households: int, has_problem: bool) -> bool:
-    """Create or update today's update for the booth; True if it is new (only then is it audited)."""
-    today = local_today()
-    upd = db.scalar(select(DailyUpdate).where(DailyUpdate.booth_id == booth.id, DailyUpdate.user_id == user.id,
-                                              DailyUpdate.date == today))
-    is_new = upd is None
-    if is_new:
-        upd = DailyUpdate(booth_id=booth.id, user_id=user.id, date=today)
-        db.add(upd)
-    upd.summary = summary.strip()
-    upd.households_visited = max(0, households)
-    upd.has_problem = has_problem
-    if is_new:
-        audit.log(db, user, f"Daily update submitted for Booth {booth.number}", booth=booth, kind=AUDIT_UPDATE)
-    return is_new
+class DailyDuplicate(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__("You already submitted an update for this booth today." if code == "already_submitted_by_you"
+                         else "Another worker already submitted an update for this booth today.")
+
+
+def save_daily(db: Session, user: User, booth: Booth, summary: str, households: int) -> DailyUpdate:
+    """Create exactly one update per booth and organisation-local day."""
+    today = organisation_today(user.organisation.timezone)
+    existing = db.scalar(select(DailyUpdate).where(DailyUpdate.booth_id == booth.id, DailyUpdate.date == today))
+    if existing:
+        raise DailyDuplicate("already_submitted_by_you" if existing.user_id == user.id
+                             else "already_submitted_by_other")
+    maximum = booth.electors if booth.electors is not None else 9999
+    if households > maximum:
+        raise ValueError(f"Households visited cannot exceed {maximum} for Booth {booth.number}.")
+    completed = db.scalar(select(func.count()).select_from(Task).where(
+        Task.booth_id == booth.id, Task.assignee_id == user.id, Task.status == TaskStatus.done,
+        Task.completed_at >= utcnow() - timedelta(hours=24))) or 0
+    upd = DailyUpdate(booth_id=booth.id, user_id=user.id, date=today, update_day=today, summary=summary.strip(),
+                      households_visited=households, has_problem=None, tasks_completed_24h=completed)
+    db.add(upd)
+    db.flush()
+    db.add(AuditLog(actor_id=user.id, booth_id=booth.id, daily_update_id=upd.id, kind=AUDIT_UPDATE,
+                    action=f"Daily update submitted for Booth {booth.number}"))
+    return upd
 
 
 def me_summary(db: Session, user: User) -> dict:
     """The field Me page: my task and issue counts, and what I did today (oldest first)."""
     count = lambda *where: db.scalar(select(func.count()).select_from(where[0]).where(*where[1:])) or 0  # noqa: E731
     return {
-        "task_total": count(Task, Task.assignee_id == user.id),
-        "task_done": count(Task, Task.assignee_id == user.id, Task.status == TaskStatus.done),
-        "issues": count(Issue, Issue.reported_by_id == user.id),
+        "task_total": count(Task, Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user))),
+        "task_done": count(Task, Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user)),
+                           Task.status == TaskStatus.done),
+        "issues": count(Issue, Issue.reported_by_id == user.id, Issue.booth_id.in_(scope.org_booth_ids(user))),
         "today": list(db.scalars(select(AuditLog).where(AuditLog.actor_id == user.id,
-                                                         AuditLog.created_at >= day_start_utc(local_today()))
+                                                         or_(AuditLog.booth_id.is_(None),
+                                                             AuditLog.booth_id.in_(scope.org_booth_ids(user))),
+                                                         AuditLog.created_at >= day_start_utc(
+                                                             organisation_today(user.organisation.timezone),
+                                                             user.organisation.timezone))
                                  .order_by(AuditLog.created_at).limit(30))),
     }

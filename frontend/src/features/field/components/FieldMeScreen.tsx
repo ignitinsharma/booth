@@ -127,9 +127,10 @@ export function FieldMeScreen() {
                 <div role="alert" className="flex flex-col gap-1.5 rounded-md border border-danger bg-danger-subtle px-3 py-2 text-sm text-danger-subtle-text">
                   <p className="font-medium">Couldn&apos;t be sent</p>
                   {m.queue.refused.map((i) => (
-                    <p key={i.id} className="text-xs">
-                      {i.label}: {i.reason}
-                    </p>
+                    <div key={i.id} className="text-xs">
+                      <p>{i.label}: {i.reason}</p>
+                      {i.note && <p className="mt-1 whitespace-pre-wrap text-text">Your note: {i.note}</p>}
+                    </div>
                   ))}
                   <Button variant="ghost" size="sm" className="self-start" onClick={m.queue.dismissRefused}>Dismiss</Button>
                 </div>

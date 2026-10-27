@@ -1,7 +1,6 @@
 """JSON API people routes."""
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
-from ...constants import SYSTEM_ACTOR
 from ...db import get_db
 from ...models import User
 from ...security import require_perm, staff_required
@@ -10,9 +9,10 @@ from ...services import people as people_service
 from ...services import scope
 from ...timeutil import ago, when
 from .schemas import (
-    AssignBoothOut, AssignIn, AssignOptionsOut, AssignOut, AssignPersonOut, FeedOut, PersonBoothOut, PersonDetailOut,
+    AssignBoothOut, AssignIn, AssignOptionsOut, AssignOut, AssignPersonOut, PersonBoothOut, PersonDetailOut,
     PersonOut, PersonTaskOut, TempPasswordOut,
 )
+from .core import _feed_out
 
 
 router = APIRouter()
@@ -21,8 +21,11 @@ router = APIRouter()
 @router.get("/people", response_model=list[PersonOut])
 def people(user: User = Depends(staff_required), db: Session = Depends(get_db)):
     d = people_service.listing(db, user)
-    return [PersonOut(id=p.id, name=p.name, phone=p.phone, is_active=p.is_active, booths=p.booth_numbers,
-                      booths_label=booth_label(p.booth_numbers), tasks_done=d["task_counts"].get(p.id, (0, 0))[0],
+    visible = set(db.scalars(scope.booth_ids(user)))
+    return [PersonOut(id=p.id, name=p.name, phone=p.phone, is_active=p.is_active,
+                      booths=scope.person_booth_numbers(p, visible),
+                      booths_label=booth_label(scope.person_booth_numbers(p, visible)),
+                      tasks_done=d["task_counts"].get(p.id, (0, 0))[0],
                       tasks_total=d["task_counts"].get(p.id, (0, 0))[1], last_seen=ago(p.last_seen_at))
             for p in d["people"]]
 
@@ -31,18 +34,18 @@ def people(user: User = Depends(staff_required), db: Session = Depends(get_db)):
 def person_detail(person_id: int, user: User = Depends(staff_required), db: Session = Depends(get_db)):
     person = scope.get_person(db, user, person_id)  # 404 outside the user's scope
     d = people_service.detail(db, user, person)
+    visible_assignments = [a for a in person.assignments if a.booth_id in d["visible"]]
+    visible_numbers = sorted(a.booth.number for a in visible_assignments)
     return PersonDetailOut(
         id=person.id, name=person.name, phone=person.phone, is_active=person.is_active,
-        last_seen=ago(person.last_seen_at), booths_label=booth_label(person.booth_numbers),
+        last_seen=ago(person.last_seen_at), booths_label=booth_label(visible_numbers),
         booths=[PersonBoothOut(id=a.booth_id, number=a.booth.number, village=a.booth.village, is_contact=a.is_contact,
-                               visible=a.booth_id in d["visible"])
-                for a in sorted(person.assignments, key=lambda a: a.booth.number)],
+                               visible=True)
+                for a in sorted(visible_assignments, key=lambda a: a.booth.number)],
         tasks=[PersonTaskOut(id=t.id, title=t.title, booth_number=t.booth.number, status=t.display_status,
                              due=when(t.due_at)) for t in d["tasks"]],
         tasks_done=d["done"],
-        feed=[FeedOut(id=e.id, kind=e.kind, action=e.action, actor=e.actor.name if e.actor else SYSTEM_ACTOR,
-                      booth_id=e.booth_id, booth_number=e.booth.number if e.booth else None, when=when(e.created_at))
-              for e in d["feed"]])
+        feed=[_feed_out(e) for e in d["feed"]])
 
 
 @router.post("/people/{person_id}/booths/{booth_id}/remove", status_code=204)

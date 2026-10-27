@@ -30,9 +30,10 @@ export function useOfflineQueue() {
   const sendNow = useCallback(async () => {
     if (!uid) return;
     setSending(true);
+    const refusedBefore = rejected(uid).length;
     const sent = await flush(uid).finally(() => setSending(false));
     // what was sent changes tasks, home numbers, messages…
-    if (sent) await queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("field-") || String(q.queryKey[0]).startsWith("message") });
+    if (sent || rejected(uid).length !== refusedBefore) await queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("field-") || String(q.queryKey[0]).startsWith("message") });
   }, [uid, queryClient]);
 
   return {
@@ -56,4 +57,3 @@ export function useAutoFlush() {
   }, [isOnline, waiting, sendNow]);
   return q;
 }
-

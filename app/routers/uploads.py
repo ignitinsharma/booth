@@ -49,7 +49,9 @@ def create_ticket(body: TicketIn, user: User = Depends(field_required), db: Sess
     """Reserve a name and return either the S3 POST policy or the server upload URL."""
     task = field_service.my_task(db, user, body.task_id) if body.task_id else None
     if body.booth_id is not None and body.purpose in (UPLOAD_ISSUE_PHOTO, UPLOAD_ISSUE_VOICE):
-        field_service.own_booth(user, body.booth_id)  # 403 if it is not theirs
+        field_service.own_booth(user, body.booth_id)
+    if task and body.booth_id is not None and body.booth_id != task.booth_id:
+        raise HTTPException(404, "Booth not found")
     return uploads.ticket(db, user, purpose=body.purpose, content_type=body.content_type,
                           size=body.size, task=task, booth_id=body.booth_id)
 

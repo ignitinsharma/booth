@@ -19,14 +19,18 @@ def listing(db: Session, user: User, q: str = "") -> dict:
     ids = [p.id for p in people]
     task_counts = {uid: (int(done or 0), int(total)) for uid, done, total in db.execute(
         select(Task.assignee_id, func.sum(case((Task.status == TaskStatus.done, 1), else_=0)), func.count())
-        .where(Task.assignee_id.in_(ids)).group_by(Task.assignee_id))}
-    multi = sum(1 for p in people if len(p.assignments) > 1)
+        .where(Task.assignee_id.in_(ids), Task.booth_id.in_(scope.booth_ids(user)))
+        .group_by(Task.assignee_id))}
+    visible = set(db.scalars(scope.booth_ids(user)))
+    multi = sum(1 for p in people if sum(a.booth_id in visible for a in p.assignments) > 1)
     return {"people": people, "task_counts": task_counts, "multi": multi, "q": q}
 
 
 def detail(db: Session, user: User, person: User) -> dict:
     """A person's tasks, recent actions (only booths the viewer can see) and the viewer's visible booth ids."""
-    tasks = list(db.scalars(select(Task).where(Task.assignee_id == person.id).order_by(Task.status, Task.due_at)
+    tasks = list(db.scalars(select(Task).where(Task.assignee_id == person.id,
+                                               Task.booth_id.in_(scope.booth_ids(user)))
+                            .order_by(Task.status, Task.due_at)
                             .limit(30).options(selectinload(Task.booth))))
     visible = set(db.scalars(scope.booth_ids(user)))
     feed = list(db.scalars(select(AuditLog).where(AuditLog.actor_id == person.id,
@@ -76,8 +80,9 @@ def assign_options(db: Session, user: User) -> dict:
     people = list(db.scalars(scope.people_query(user).where(User.is_active.is_(True)).order_by(User.name)
                              .options(selectinload(User.assignments))))
     covered = {a.booth_id for b in booths for a in b.assignments}
+    visible = {b.id for b in booths}
     return {"booths": booths, "people": people, "covered": covered,
-            "person_booths": {p.id: [a.booth_id for a in p.assignments] for p in people}}
+            "person_booths": {p.id: [a.booth_id for a in p.assignments if a.booth_id in visible] for p in people}}
 
 
 class AssignError(ValueError):

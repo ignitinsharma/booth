@@ -127,6 +127,7 @@ export function ModalHost() {
   const canSendMessage = !!me?.permissions.includes("send_message");
   const canImport = !!me?.permissions.includes("import_data");
   const [busyState, setBusyState] = useState({ id: 0, busy: false });
+  const [closeGuard, setCloseGuard] = useState<{ id: number; request: () => void } | null>(null);
   const busy = !!modal && busyState.id === modal.id && busyState.busy;
 
   useEffect(() => {
@@ -164,7 +165,11 @@ export function ModalHost() {
       <Suspense fallback={null}><ModalLifecycle /></Suspense>
       <Suspense fallback={null}><TaskDeepLinkReader staffAllowed={!!me && me.role !== "field"} fieldAllowed={me?.role === "field"} /></Suspense>
       {modal && allowed && (
-        <Dialog open onOpenChange={(open) => !open && !busy && closeModal(modal)}>
+        <Dialog open onOpenChange={(open) => {
+          if (open || busy) return;
+          if (modal.name === "dailyUpdate" && closeGuard?.id === modal.id) closeGuard.request();
+          else closeModal(modal);
+        }}>
           <DialogContent size={modal.name === "importData" ? "2xl" : modal.name === "reportIssue" ? "lg" : modal.name === "dailyUpdate" ? "md" : "xl"} className={modal.name === "taskDetail" || modal.name === "fieldTaskDetail" ? "pt-12" : undefined} showCloseButton={!busy} aria-modal="true">
             <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : modal.name === "newGroup" ? <FormLoading title="New group" description="Choose a name and members" /> : modal.name === "importData" ? <ImportLoading /> : modal.name === "changePassword" ? <PasswordLoading /> : modal.name === "reportIssue" ? <ReportLoading /> : modal.name === "dailyUpdate" ? <DailyLoading /> : <DetailLoading />}>
               {modal.name === "createTask"
@@ -180,7 +185,7 @@ export function ModalHost() {
                         : modal.name === "reportIssue"
                           ? <ReportIssue key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
                           : modal.name === "dailyUpdate"
-                            ? <DailyUpdate key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />
+                            ? <DailyUpdate key={modal.id} modalId={modal.id} onBusyChange={setBusyState} onCloseGuardChange={setCloseGuard} />
                             : modal.name === "taskDetail"
                               ? <TaskDetail key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
                               : <FieldTaskDetail key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} onCompleted={() => closeModal(modal)} />}

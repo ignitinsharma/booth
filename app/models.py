@@ -1,12 +1,14 @@
 """Data model: Organisation → Constituency → Booth, with people linked by Assignment."""
 import enum
 from datetime import date, datetime
+from datetime import date as date_type
 
 from sqlalchemy import (Boolean, Column, Date, DateTime, Enum, Float, ForeignKey, Index, Integer, String, Table,
                         Text, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .constants import AUDIT_INFO, UPLOAD_PENDING
+from .config import settings
 from .db import Base
 from .timeutil import utcnow
 
@@ -72,6 +74,7 @@ class Organisation(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
     is_tenant: Mapped[bool] = mapped_column(Boolean, default=False)
+    timezone: Mapped[str] = mapped_column(String(64), default=lambda: settings.timezone)
     constituencies: Mapped[list["Constituency"]] = relationship(
         back_populates="organisation", order_by="Constituency.name")
     users: Mapped[list["User"]] = relationship(back_populates="organisation")
@@ -315,14 +318,16 @@ class Acknowledgement(Base):
 
 class DailyUpdate(Base):
     __tablename__ = "daily_updates"
-    __table_args__ = (UniqueConstraint("booth_id", "user_id", "date"),)
+    __table_args__ = (UniqueConstraint("booth_id", "update_day", name="uq_daily_updates_booth_update_day"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     booth_id: Mapped[int] = mapped_column(ForeignKey("booths.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     date: Mapped[date] = mapped_column(Date, index=True)
+    update_day: Mapped[date_type | None] = mapped_column(Date, nullable=True)
     summary: Mapped[str] = mapped_column(Text, default="")
     households_visited: Mapped[int] = mapped_column(Integer, default=0)
-    has_problem: Mapped[bool] = mapped_column(Boolean, default=False)
+    has_problem: Mapped[bool | None] = mapped_column(Boolean)
+    tasks_completed_24h: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     booth: Mapped[Booth] = relationship()
@@ -356,9 +361,11 @@ class AuditLog(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     booth_id: Mapped[int | None] = mapped_column(ForeignKey("booths.id", ondelete="SET NULL"), index=True)
+    daily_update_id: Mapped[int | None] = mapped_column(ForeignKey("daily_updates.id", ondelete="SET NULL"), index=True)
     kind: Mapped[str] = mapped_column(String(20), default=AUDIT_INFO)  # AUDIT_* kinds in app/constants.py
     action: Mapped[str] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
     actor: Mapped[User | None] = relationship()
     booth: Mapped[Booth | None] = relationship()
+    daily_update: Mapped[DailyUpdate | None] = relationship()

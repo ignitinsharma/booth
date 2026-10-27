@@ -1,11 +1,14 @@
 """JSON auth API used by the Next.js frontend: CSRF token, login, logout, /me permissions."""
 from datetime import datetime, timezone
+import csv
+import io
+import pytest
 from sqlalchemy import delete, func, select
 
 from app.config import settings
 from app.models import Booth, Task, User
 from app.security import hash_password, verify_password
-from tests.conftest import ADMIN, FIELD, FIELD2, LEADER, Client, app
+from tests.conftest import ADMIN, FIELD, FIELD2, LEADER, Client, app, make_client
 
 
 def json_client():
@@ -955,7 +958,7 @@ def test_field_home_api(field, leader, db):
 
     assert field.get(f"/api/v1/m/home?booth={b15.id}").json()["booth"]["number"] == 15
     assert field.get("/api/v1/m/home").json()["booth"]["number"] == 15        # kept in the session
-    assert field.get(f"/api/v1/m/home?booth={b20.id}").json()["booth"]["number"] == 15  # not theirs: ignored
+    assert field.get(f"/api/v1/m/home?booth={b20.id}").status_code == 404
     field.get(f"/api/v1/m/home?booth={b14.id}")
 
     csrf = leader.get("/api/v1/csrf").json()["token"]
@@ -1042,7 +1045,7 @@ def test_field_tasks_api(field, leader, db):
 
     r15 = field.get(f"/api/v1/m/tasks?booth={b15.id}").json()
     assert r15["booth"]["number"] == 15 and all(t["booth"] == 15 for t in r15["tasks"])
-    assert field.get(f"/api/v1/m/tasks?booth={b20.id}").json()["booth"]["number"] == 15  # not theirs: ignored
+    assert field.get(f"/api/v1/m/tasks?booth={b20.id}").status_code == 404
     field.get(f"/api/v1/m/tasks?booth={b14.id}")
     assert leader.get("/api/v1/m/tasks").status_code == 403
 
@@ -1209,7 +1212,7 @@ def test_field_report_api(field, leader, db):
     assert field.get(f"/api/v1/m/report-options?task={others.id}").status_code == 404
 
     assert post({"booth_id": b14.id, "text": " "}).json()["detail"].startswith("Tell us what happened")
-    assert post({"booth_id": b20.id, "text": "x"}).status_code == 403
+    assert post({"booth_id": b20.id, "text": "x"}).status_code == 404
     assert post({"booth_id": b14.id, "text": "x", "task_id": others.id}).status_code == 404
     assert post({"booth_id": b14.id}, {"voice": ("v.exe", b"x", "application/octet-stream")}).status_code == 400
 
@@ -1286,20 +1289,121 @@ def test_field_daily_api(field, leader, db):
     r = post({"booth_id": b14.id, "summary": " Visited the east lane ", "households_visited": 12}).json()
     assert r == {"created": True, "booth_number": 14}
     d = field.get("/api/v1/m/daily").json()
-    assert d["existing"] == {"summary": "Visited the east lane", "households_visited": 12, "has_problem": False}
+    assert d["existing"] == {"summary": "Visited the east lane", "households_visited": 12, "has_problem": None}
     assert d["remaining"] == 1 and field.get("/api/v1/m/home").json()["updated_today"] is True
 
-    r = post({"booth_id": b14.id, "summary": "Edited", "households_visited": -5, "has_problem": True}).json()
-    assert r["created"] is False
-    assert field.get("/api/v1/m/daily").json()["existing"] == {"summary": "Edited", "households_visited": 0, "has_problem": True}
+    assert post({"booth_id": b14.id, "summary": "Edited", "households_visited": -5,
+                 "has_problem": True}).status_code == 422
+    duplicate = post({"booth_id": b14.id, "summary": "Edited", "households_visited": 5})
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"]["code"] == "already_submitted_by_you"
+    assert field.get("/api/v1/m/daily").json()["existing"] == {
+        "summary": "Visited the east lane", "households_visited": 12, "has_problem": None}
     assert db.scalar(select(func.count()).select_from(DailyUpdate).where(
         DailyUpdate.user_id == harpreet.id, DailyUpdate.booth_id == b14.id, DailyUpdate.date == local_today())) == 1
     assert audits() == before + 1  # only the first submit is audited
 
     assert field.get(f"/api/v1/m/daily?booth={b15.id}").json()["existing"] is None
-    assert post({"booth_id": b20.id, "summary": "x"}).status_code == 403
+    assert post({"booth_id": b20.id, "summary": "x"}).status_code == 404
     assert leader.get("/api/v1/m/daily").status_code == 403
     field.get(f"/api/v1/m/home?booth={b14.id}")
+
+
+def test_daily_update_complete_record_validation_and_duplicate_codes(field, leader, admin, db):
+    from app.models import Assignment, AuditLog, DailyUpdate, Task, TaskStatus
+    from app.timeutil import organisation_today, timedelta, utcnow
+    from tests.conftest import FIELD2, make_client
+
+    worker = db.scalar(select(User).where(User.phone == FIELD))
+    other_worker = db.scalar(select(User).where(User.phone == FIELD2))
+    home_booth = db.scalar(select(Booth).where(Booth.number == 14))
+    booth = Booth(constituency_id=home_booth.constituency_id, number=9911, village="Test village", electors=20)
+    db.add(booth)
+    db.flush()
+    db.add_all([Assignment(user_id=worker.id, booth_id=booth.id),
+                Assignment(user_id=other_worker.id, booth_id=booth.id)])
+    task = Task(booth_id=booth.id, assignee_id=worker.id, title="Finished today",
+                status=TaskStatus.done, completed_at=utcnow())
+    db.add(task)
+    db.commit()
+    other = make_client(FIELD2)
+    base = {"booth_id": booth.id, "summary": "Visited homes; blocked lane", "households_visited": 10}
+    try:
+        for value in (-1, 1.5, 10_000, "ten", "", None):
+            response = field.post_json("/api/v1/m/daily", {**base, "households_visited": value})
+            assert response.status_code == 422, (value, response.text)
+        assert field.post_json("/api/v1/m/daily", {**base, "households_visited": 21}).status_code == 422
+        assert admin.post_json("/api/v1/m/daily", base).status_code == 403
+        assert leader.post_json("/api/v1/m/daily", base).status_code == 403
+
+        response = field.post_json("/api/v1/m/daily", {**base, "has_problem": True})
+        assert response.status_code == 200, response.text
+        update = db.scalar(select(DailyUpdate).where(DailyUpdate.booth_id == booth.id))
+        assert update is not None
+        assert (update.user_id, update.date, update.update_day, update.summary, update.households_visited,
+                update.tasks_completed_24h, update.has_problem) == (
+                    worker.id, organisation_today(worker.organisation.timezone),
+                    organisation_today(worker.organisation.timezone), base["summary"], 10, 1, None)
+        assert update.created_at is not None
+        audit = db.scalar(select(AuditLog).where(AuditLog.daily_update_id == update.id))
+        assert audit is not None and audit.actor_id == worker.id and audit.booth_id == booth.id
+        feed = next(row for row in leader.get(f"/api/v1/booths/{booth.id}").json()["feed"]
+                    if row["id"] == audit.id)
+        assert feed["daily_update"] == {"id": update.id, "summary": base["summary"],
+                                        "households_visited": 10, "tasks_completed_24h": 1,
+                                        "has_problem": None}
+        assert feed["booth_village"] == "Test village" and feed["actor_role"] == "field"
+        assert field.get(f"/api/v1/m/daily?booth={booth.id}").json()["submitted_today"]
+
+        duplicate = field.post_json("/api/v1/m/daily", base)
+        assert duplicate.status_code == 409
+        assert duplicate.json()["detail"]["code"] == "already_submitted_by_you"
+        duplicate = other.post_json("/api/v1/m/daily", base)
+        assert duplicate.status_code == 409
+        assert duplicate.json()["detail"]["code"] == "already_submitted_by_other"
+        assert db.scalar(select(func.count()).select_from(DailyUpdate).where(DailyUpdate.booth_id == booth.id)) == 1
+
+        collided = DailyUpdate(booth_id=booth.id, user_id=other_worker.id,
+                               date=organisation_today(worker.organisation.timezone), update_day=None,
+                               summary="Other historical note", households_visited=4,
+                               created_at=utcnow())
+        db.add(collided)
+        db.flush()
+        db.add(AuditLog(actor_id=other_worker.id, booth_id=booth.id, daily_update_id=collided.id,
+                        kind="update", action=f"Daily update submitted for Booth {booth.number}",
+                        created_at=collided.created_at))
+        db.commit()
+        activity = leader.get("/api/v1/activity", params={"booth_id": booth.id, "kind": "update"}).json()
+        assert len([item for item in activity["items"] if item["daily_update"] is not None]) == 2
+        assert activity["stats"]["updates_submitted"] == 2
+        assert activity["stats"]["households_visited"] == 14
+        assert activity["stats"]["booths_reported"] == 1
+        assert activity["stats"]["booths_not_reported"] == 0
+        assert booth.id in field.get(f"/api/v1/m/daily?booth={booth.id}").json()["submitted_today"]
+
+        legacy = DailyUpdate(booth_id=booth.id, user_id=worker.id,
+                             date=organisation_today(worker.organisation.timezone) - timedelta(days=1),
+                             summary="Old note", households_visited=3, has_problem=True,
+                             tasks_completed_24h=None)
+        db.add(legacy)
+        db.flush()
+        linked = AuditLog(actor_id=worker.id, booth_id=booth.id, daily_update_id=legacy.id,
+                          kind="update", action=f"Daily update submitted for Booth {booth.number}")
+        plain = AuditLog(actor_id=worker.id, booth_id=booth.id, kind="update", action="Old unmatched message")
+        db.add_all([linked, plain])
+        db.commit()
+        rows = {row["id"]: row for row in leader.get(f"/api/v1/booths/{booth.id}").json()["feed"]}
+        assert rows[linked.id]["daily_update"]["has_problem"] is True
+        assert rows[linked.id]["daily_update"]["tasks_completed_24h"] is None
+        assert rows[plain.id]["action"] == "Old unmatched message"
+        assert rows[plain.id]["daily_update"] is None
+    finally:
+        db.query(AuditLog).filter(AuditLog.booth_id == booth.id).delete()
+        db.query(DailyUpdate).filter(DailyUpdate.booth_id == booth.id).delete()
+        db.delete(task)
+        db.query(Assignment).filter(Assignment.booth_id == booth.id).delete()
+        db.delete(booth)
+        db.commit()
 
 
 def test_field_messages_api(field, leader, db):
@@ -1547,3 +1651,421 @@ def test_migration_mismatch_is_reported():
     assert migration_warning("8f3c1a2b7d64", "8f3c1a2b7d64") is None
     assert "init-db" in migration_warning("d6ed3dfc4c91", "8f3c1a2b7d64")
     assert "init-db" in migration_warning(None, "8f3c1a2b7d64")
+
+
+@pytest.mark.parametrize(("path", "allowed"), [
+    ("/api/v1/me", {"admin", "leader", "field"}),
+    ("/api/v1/nav-counts", {"admin", "leader"}),
+    ("/api/v1/dashboard", {"admin", "leader"}),
+    ("/api/v1/search?q=Booth", {"admin", "leader"}),
+    ("/api/v1/booths", {"admin", "leader", "field"}),
+    ("/api/v1/booths/page", {"admin", "leader", "field"}),
+    ("/api/v1/booths/{booth}", {"admin", "leader"}),
+    ("/api/v1/people", {"admin", "leader"}),
+    ("/api/v1/people/{person}", {"admin", "leader"}),
+    ("/api/v1/assign/options", {"admin", "leader"}),
+    ("/api/v1/tasks", {"admin", "leader", "field"}),
+    ("/api/v1/tasks/new-options", {"admin", "leader"}),
+    ("/api/v1/tasks/{task}", {"admin", "leader"}),
+    ("/api/v1/issues", {"admin", "leader", "field"}),
+    ("/api/v1/issues/{issue}", {"admin", "leader"}),
+    ("/api/v1/reports", {"admin", "leader"}),
+    ("/api/v1/reports/overview", {"admin", "leader"}),
+    ("/api/v1/reports/booths/page", {"admin", "leader"}),
+    ("/api/v1/reports/people/page", {"admin", "leader"}),
+    ("/api/v1/reports/booths.csv", {"admin", "leader"}),
+    ("/api/v1/reports/people.csv", {"admin", "leader"}),
+    ("/api/v1/announcements", {"admin", "leader"}),
+    ("/api/v1/messages/directory", {"admin", "leader", "field"}),
+    ("/api/v1/messages/threads", {"admin", "leader", "field"}),
+    ("/api/v1/admin/users", {"admin"}),
+    ("/api/v1/m/home", {"field"}),
+    ("/api/v1/m/booths", {"field"}),
+    ("/api/v1/m/tasks", {"field"}),
+    ("/api/v1/m/task-board", {"field"}),
+    ("/api/v1/m/tasks/{field_task}", {"field"}),
+    ("/api/v1/m/report-options", {"field"}),
+    ("/api/v1/m/daily", {"field"}),
+    ("/api/v1/m/announcements", {"field"}),
+    ("/api/v1/m/badges", {"field"}),
+    ("/api/v1/m/me", {"field"}),
+])
+def test_read_api_role_matrix(path, allowed, admin, leader, field, anon, db):
+    from app.models import Issue
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    worker = db.scalar(select(User).where(User.phone == FIELD))
+    task = db.scalar(select(Task).where(Task.booth_id == booth.id))
+    field_task = db.scalar(select(Task).where(Task.assignee_id == worker.id, Task.booth_id == booth.id))
+    issue = db.scalar(select(Issue).where(Issue.booth_id == booth.id))
+    url = path.format(booth=booth.id, person=worker.id, task=task.id,
+                      field_task=field_task.id, issue=issue.id)
+    for role, client in (("admin", admin), ("leader", leader), ("field", field), ("anonymous", anon)):
+        result = client.get(url)
+        expected = 200 if role in allowed else 401 if role == "anonymous" else 403
+        assert result.status_code == expected, (role, url, result.text)
+
+
+@pytest.mark.parametrize(("method", "path", "allowed"), [
+    ("POST", "/api/v1/account/password", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/auth/logout", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/assign", {"admin", "leader"}),
+    ("POST", "/api/v1/people/0/booths/0/remove", {"admin", "leader"}),
+    ("POST", "/api/v1/people/0/booths/0/contact", {"admin", "leader"}),
+    ("POST", "/api/v1/people/0/active", {"admin", "leader"}),
+    ("POST", "/api/v1/people/0/reset-password", {"admin", "leader"}),
+    ("POST", "/api/v1/tasks", {"admin", "leader"}),
+    ("POST", "/api/v1/tasks/0/status", {"admin", "leader"}),
+    ("POST", "/api/v1/tasks/0/extend", {"admin", "leader"}),
+    ("POST", "/api/v1/tasks/0/reassign", {"admin", "leader"}),
+    ("POST", "/api/v1/tasks/0/note", {"admin", "leader"}),
+    ("POST", "/api/v1/issues/0/resolve", {"admin", "leader"}),
+    ("POST", "/api/v1/issues/0/dismiss", {"admin", "leader"}),
+    ("POST", "/api/v1/issues/0/reopen", {"admin", "leader"}),
+    ("POST", "/api/v1/issues/0/ask", {"admin", "leader"}),
+    ("POST", "/api/v1/issues/0/ack", {"admin", "leader"}),
+    ("POST", "/api/v1/announcements", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/announcements/0/read", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/announcements/0/remind", {"admin", "leader"}),
+    ("POST", "/api/v1/m/tasks/0/start", {"field"}),
+    ("POST", "/api/v1/m/tasks/0/update", {"field"}),
+    ("POST", "/api/v1/m/tasks/0/complete", {"field"}),
+    ("POST", "/api/v1/m/issues", {"field"}),
+    ("POST", "/api/v1/m/daily", {"field"}),
+    ("POST", "/api/v1/m/announcements/0/ack", {"field"}),
+    ("POST", "/api/v1/admin/constituencies", {"admin"}),
+    ("POST", "/api/v1/admin/users", {"admin"}),
+    ("POST", "/api/v1/admin/users/0/constituencies", {"admin"}),
+    ("POST", "/api/v1/admin/users/0/active", {"admin"}),
+    ("POST", "/api/v1/admin/users/0/reset-password", {"admin"}),
+    ("POST", "/api/v1/admin/import/booths", {"admin"}),
+    ("POST", "/api/v1/admin/import/people", {"admin"}),
+    ("POST", "/api/v1/messages/direct", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/messages/booths/0/open", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/messages/groups", {"admin", "leader", "field"}),
+    ("PATCH", "/api/v1/messages/groups/0", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/messages/groups/0/members", {"admin", "leader", "field"}),
+    ("DELETE", "/api/v1/messages/groups/0/members/0", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/messages/threads/0", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/uploads/ticket", {"field"}),
+    ("POST", "/api/v1/uploads/0/file", {"field"}),
+    ("POST", "/api/v1/uploads/0/complete", {"field"}),
+    ("DELETE", "/api/v1/uploads/0", {"field"}),
+])
+def test_write_api_role_matrix(method, path, allowed, admin, leader, field, anon):
+    body = ({"title": "Scope check", "body": "Scope check", "audience": "selected", "booth_ids": [0]}
+            if path == "/api/v1/announcements" else
+            {"purpose": "issue_photo", "content_type": "image/jpeg", "size": 20, "booth_id": 0}
+            if path == "/api/v1/uploads/ticket" else {})
+    for role, client in (("admin", admin), ("leader", leader), ("field", field), ("anonymous", anon)):
+        response = client.request(method, path, json=body, headers={"X-CSRF-Token": client.csrf})
+        if role == "anonymous":
+            assert response.status_code in (401, 403), (method, path, role, response.text)
+        elif role not in allowed:
+            assert response.status_code == 403, (method, path, role, response.text)
+        else:
+            assert response.status_code not in (401, 403), (method, path, role, response.text)
+
+
+def test_leader_person_and_reports_hide_another_constituency(admin, leader, db):
+    from app.models import Assignment, AuditLog, Constituency, DailyUpdate, Issue
+    from app.timeutil import local_today, utcnow
+
+    person = db.scalar(select(User).where(User.phone == FIELD))
+    outside_constituency = db.scalar(select(Constituency).where(Constituency.name == "Jagraon"))
+    outside = Booth(constituency=outside_constituency, number=999, village="Other constituency")
+    db.add(outside)
+    db.flush()
+    assignment = Assignment(user_id=person.id, booth_id=outside.id)
+    task = Task(booth_id=outside.id, assignee_id=person.id, title="Other constituency work",
+                status="done", completed_at=utcnow())
+    issue = Issue(booth_id=outside.id, reported_by_id=person.id, text="Other constituency issue")
+    update = DailyUpdate(booth_id=outside.id, user_id=person.id, date=local_today(), summary="Outside update")
+    audit = AuditLog(actor_id=leader.get("/api/v1/me").json()["id"], booth_id=outside.id,
+                     kind="task", action="Other constituency audit")
+    db.add_all([assignment, task, issue, update, audit])
+    db.commit()
+    try:
+        assert admin.get(f"/api/v1/booths/{outside.id}").status_code == 200
+        assert leader.get(f"/api/v1/booths/{outside.id}").status_code == 404
+        assert leader.get(f"/api/v1/tasks/{task.id}").status_code == 404
+        assert leader.get(f"/api/v1/issues/{issue.id}").status_code == 404
+        detail = leader.get(f"/api/v1/people/{person.id}").json()
+        assert 999 not in [b["number"] for b in detail["booths"]]
+        assert task.id not in [t["id"] for t in detail["tasks"]]
+        assert audit.id not in [e["id"] for e in leader.get("/api/v1/dashboard").json()["feed"]]
+        listed = next(p for p in leader.get("/api/v1/people").json() if p["id"] == person.id)
+        assert 999 not in listed["booths"]
+        assignable = next(p for p in leader.get("/api/v1/assign/options").json()["people"]
+                          if p["id"] == person.id)
+        assert outside.id not in assignable["booth_ids"]
+        searched = next(p for p in leader.get("/api/v1/search", params={"q": FIELD}).json()["people"]
+                        if p["id"] == person.id)
+        assert "999" not in searched["booths"]
+        reported = next(p for p in leader.get("/api/v1/reports?range=today").json()["people"]
+                        if p["id"] == person.id)
+        admin_report = next(p for p in admin.get("/api/v1/reports?range=today").json()["people"]
+                            if p["id"] == person.id)
+        assert 999 not in reported["booths"] and 999 in admin_report["booths"]
+        assert admin_report["done"] >= reported["done"] + 1
+        assert admin_report["issues"] >= reported["issues"] + 1
+        assert admin_report["updates"] >= reported["updates"] + 1
+        assert "999" not in next(line for line in leader.get("/api/v1/reports/people.csv").text.splitlines()
+                                 if FIELD in line)
+    finally:
+        for row in (audit, update, issue, task, assignment, outside):
+            db.delete(row)
+        db.commit()
+
+
+def test_leader_mixed_announcement_shows_only_own_audience(admin, leader, db):
+    from app.models import (Announcement, AnnouncementRead, Assignment, Constituency, Message, Role, Thread,
+                            ThreadMember)
+
+    own = db.scalar(select(Booth).where(Booth.number == 14))
+    outside_constituency = db.scalar(select(Constituency).where(Constituency.name == "Jagraon"))
+    outside = Booth(constituency=outside_constituency, number=998, village="Outside")
+    outside_worker = User(name="Outside reminder recipient", phone="9876599997", role=Role.field,
+                          password_hash=hash_password("demo1234"), organisation_id=own.constituency.organisation_id)
+    assignment = Assignment(booth=outside, user=outside_worker)
+    db.add_all([outside, outside_worker, assignment])
+    db.commit()
+    before_threads = set(db.scalars(select(Thread.id)))
+    created = admin.post_json("/api/v1/announcements", {
+        "title": "Mixed scope reminder 998", "body": "Update", "audience": "selected",
+        "booth_ids": [own.id, outside.id],
+    })
+    assert created.status_code == 200
+    ann_id = created.json()["id"]
+    reminder = "Reminder: please read and acknowledge “Mixed scope reminder 998”."
+    leader_id = leader.get("/api/v1/me").json()["id"]
+    admin_id = admin.get("/api/v1/me").json()["id"]
+
+    def outside_messages(sender_id: int) -> int:
+        return db.scalar(select(func.count()).select_from(Message).join(
+            ThreadMember, ThreadMember.thread_id == Message.thread_id).where(
+                ThreadMember.user_id == outside_worker.id, Message.sender_id == sender_id,
+                Message.body == reminder)) or 0
+
+    try:
+        row = next(a for a in leader.get("/api/v1/announcements").json() if a["id"] == ann_id)
+        assert row["audience"] == "Booth 14"
+        assert row["recipients"] == len({person.id for person in own.people})
+        limited = leader.post_json(f"/api/v1/announcements/{ann_id}/remind")
+        assert limited.status_code == 200
+        assert limited.json()["reminded"] == row["recipients"]
+        assert outside_messages(leader_id) == 0
+        assert any(a["id"] == ann_id for a in leader.get("/api/v1/announcements").json())
+
+        all_recipients = admin.post_json(f"/api/v1/announcements/{ann_id}/remind")
+        assert all_recipients.status_code == 200
+        assert all_recipients.json()["reminded"] == row["recipients"] + 1
+        assert outside_messages(admin_id) == 1
+        assert any(a["id"] == ann_id for a in admin.get("/api/v1/announcements").json())
+    finally:
+        db.execute(delete(Message).where(Message.body == reminder))
+        for thread_id in set(db.scalars(select(Thread.id))) - before_threads:
+            db.delete(db.get(Thread, thread_id))
+        db.execute(delete(AnnouncementRead).where(AnnouncementRead.announcement_id == ann_id))
+        db.delete(db.get(Announcement, ann_id))
+        db.delete(assignment)
+        db.delete(outside_worker)
+        db.delete(outside)
+        db.commit()
+
+
+def test_field_cannot_use_another_workers_booth_or_task(field, db):
+    worker = db.scalar(select(User).where(User.phone == FIELD))
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    task = db.scalar(select(Task).where(Task.booth_id == booth.id, Task.assignee_id == worker.id))
+    other = make_client(FIELD2)
+    assert booth.id not in [b["id"] for b in other.get("/api/v1/booths").json()]
+    assert other.get(f"/api/v1/m/home?booth={booth.id}").status_code == 404
+    assert other.get(f"/api/v1/m/daily?booth={booth.id}").status_code == 404
+    assert other.get(f"/api/v1/m/tasks/{task.id}").status_code == 404
+    assert other.post_json(f"/api/v1/m/tasks/{task.id}/complete", {"note": "No"}).status_code == 404
+    assert other.post_json("/api/v1/m/daily", {"booth_id": booth.id, "summary": "No"}).status_code == 404
+    assert other.post_json("/api/v1/uploads/ticket", {"purpose": "issue_photo", "content_type": "image/jpeg",
+                                                    "size": 20, "booth_id": booth.id}).status_code == 404
+
+
+def test_field_keeps_own_task_and_photo_after_booth_assignment_ends(field, db):
+    from app.models import Constituency, Upload
+
+    worker = db.scalar(select(User).where(User.phone == FIELD))
+    constituency = db.scalar(select(Constituency).where(Constituency.name == "Jagraon"))
+    booth = Booth(constituency=constituency, number=996, village="Former assignment")
+    task = Task(booth=booth, assignee=worker, title="Finish after reassignment")
+    db.add_all([booth, task])
+    db.commit()
+    ticket_id = None
+    try:
+        assert field.get(f"/api/v1/m/tasks/{task.id}").status_code == 200
+        assert any(task.id == row["id"] for group in field.get("/api/v1/m/task-board").json()["booths"]
+                   for row in group["tasks"])
+        ticket = field.post_json("/api/v1/uploads/ticket", {
+            "purpose": "task_photo", "content_type": "image/jpeg", "size": 20, "task_id": task.id,
+        })
+        assert ticket.status_code == 200
+        ticket_id = ticket.json()["id"]
+    finally:
+        if ticket_id is not None:
+            db.delete(db.get(Upload, ticket_id))
+        db.delete(task)
+        db.delete(booth)
+        db.commit()
+
+
+def test_foreign_organisation_ids_are_not_visible(admin, leader, field, db):
+    from app.models import Constituency, Issue, Organisation, Role
+
+    org = Organisation(name="Foreign organisation")
+    constituency = Constituency(organisation=org, name="Foreign constituency")
+    booth = Booth(constituency=constituency, number=997, village="Foreign village")
+    person = User(name="Foreign worker", phone="9876599998", role=Role.field,
+                  password_hash=hash_password("demo1234"), organisation=org)
+    task = Task(booth=booth, assignee=person, title="Foreign task")
+    current_worker = db.scalar(select(User).where(User.phone == FIELD))
+    misassigned = Task(booth=booth, assignee=current_worker, title="Foreign task misassigned")
+    issue = Issue(booth=booth, reported_by=person, text="Foreign issue")
+    db.add_all([org, constituency, booth, person, task, misassigned, issue])
+    db.commit()
+    try:
+        for staff in (admin, leader):
+            assert staff.get(f"/api/v1/booths/{booth.id}").status_code == 404
+            assert staff.get(f"/api/v1/people/{person.id}").status_code == 404
+            assert staff.get(f"/api/v1/tasks/{task.id}").status_code == 404
+            assert staff.get(f"/api/v1/issues/{issue.id}").status_code == 404
+            assert booth.id not in [b["id"] for b in staff.get("/api/v1/booths").json()]
+            assert task.id not in [t["id"] for t in staff.get("/api/v1/tasks").json()]
+            assert issue.id not in [i["id"] for i in staff.get("/api/v1/issues").json()]
+            assert person.id not in [p["id"] for p in staff.get("/api/v1/people").json()]
+        assert leader.post_json("/api/v1/tasks", {"title": "No", "booth_id": booth.id}).status_code == 404
+        assert field.get(f"/api/v1/m/daily?booth={booth.id}").status_code == 404
+        assert field.get(f"/api/v1/m/tasks/{misassigned.id}").status_code == 404
+        assert misassigned.id not in [t["id"] for b in field.get("/api/v1/m/task-board").json()["booths"]
+                                      for t in b["tasks"]]
+        assert field.post_json("/api/v1/m/daily", {"booth_id": booth.id}).status_code == 404
+        assert field.post_json("/api/v1/uploads/ticket", {"purpose": "issue_photo", "content_type": "image/jpeg",
+                                                   "size": 20, "booth_id": booth.id}).status_code == 404
+        assert "Foreign village" not in admin.get("/api/v1/reports/booths.csv").text
+    finally:
+        for row in (issue, misassigned, task, person, booth, constituency, org):
+            db.delete(row)
+        db.commit()
+
+
+def test_activity_page_scope_filters_cursor_stats_and_csv(admin, leader, field, db):
+    from app.models import (AuditLog, Booth, Constituency, DailyUpdate, Organisation, Role,
+                            TaskEvent, TaskStatus)
+    from app.constants import TASK_EVENT_COMPLETED
+
+    worker = db.scalar(select(User).where(User.phone == FIELD))
+    inside = db.scalar(select(Booth).where(Booth.number == 14))
+    other_constituency = db.scalar(select(Constituency).where(Constituency.name == "Jagraon"))
+    outside = Booth(constituency=other_constituency, number=9801, village="Other seat")
+    foreign_org = Organisation(name="Activity foreign", timezone="Asia/Kolkata")
+    foreign_constituency = Constituency(organisation=foreign_org, name="Foreign seat")
+    foreign = Booth(constituency=foreign_constituency, number=9802, village="Foreign village")
+    foreign_actor = User(name="Foreign actor", organisation=foreign_org, role=Role.field,
+                         phone="9876599802", password_hash="x")
+    db.add_all([outside, foreign_org, foreign_constituency, foreign, foreign_actor])
+    db.flush()
+    moment = datetime(2030, 1, 1, 6, 0, 0)
+    updates = [
+        DailyUpdate(booth_id=inside.id, user_id=worker.id, date=moment.date(),
+                    summary="=HYPERLINK(\"bad\")", households_visited=5,
+                    has_problem=None, tasks_completed_24h=1, created_at=moment),
+        DailyUpdate(booth_id=outside.id, user_id=worker.id, date=moment.date(),
+                    summary="Outside note", households_visited=7, created_at=moment),
+        DailyUpdate(booth_id=foreign.id, user_id=foreign_actor.id, date=moment.date(),
+                    summary="Foreign note", households_visited=100, created_at=moment),
+    ]
+    db.add_all(updates)
+    db.flush()
+    task = Task(booth_id=inside.id, assignee_id=worker.id, title="Activity task",
+                status=TaskStatus.done, completed_at=moment)
+    db.add(task)
+    db.flush()
+    event = TaskEvent(task_id=task.id, author_id=worker.id, kind=TASK_EVENT_COMPLETED, created_at=moment)
+    rows = [
+        AuditLog(booth_id=inside.id, actor_id=worker.id, daily_update_id=updates[0].id,
+                 kind="update", action="Daily update submitted for Booth 14", created_at=moment),
+        AuditLog(booth_id=outside.id, actor_id=worker.id, daily_update_id=updates[1].id,
+                 kind="update", action="Outside activity", created_at=moment),
+        AuditLog(booth_id=foreign.id, actor_id=foreign_actor.id, daily_update_id=updates[2].id,
+                 kind="update", action="Foreign activity", created_at=moment),
+        AuditLog(booth_id=inside.id, actor_id=worker.id, kind="task",
+                 action="Task completed", created_at=moment),
+    ]
+    rows.extend(AuditLog(booth_id=inside.id, actor_id=worker.id, kind="info",
+                         action="=bad" if index == 0 else f"Pagination {index}", created_at=moment)
+                for index in range(45))
+    db.add_all([event, *rows])
+    db.commit()
+    period = {"from": "2030-01-01", "to": "2030-01-01"}
+    try:
+        anonymous = make_client()
+        for url in ("/api/v1/activity", "/api/v1/activity/options", "/api/v1/activity.csv"):
+            assert field.get(url).status_code == 403
+            assert anonymous.get(url).status_code == 401
+        leader_options = leader.get("/api/v1/activity/options").json()
+        assert inside.id in [item["id"] for item in leader_options["booths"]]
+        assert outside.id not in [item["id"] for item in leader_options["booths"]]
+        assert foreign.id not in [item["id"] for item in leader_options["booths"]]
+        admin_options = admin.get("/api/v1/activity/options").json()
+        assert outside.id in [item["id"] for item in admin_options["booths"]]
+        assert foreign.id not in [item["id"] for item in admin_options["booths"]]
+
+        selected = {**period, "booth_id": inside.id, "person_id": worker.id, "kind": "update"}
+        leader_page = leader.get("/api/v1/activity", params=selected)
+        assert leader_page.status_code == 200, leader_page.text
+        payload = leader_page.json()
+        assert [item["id"] for item in payload["items"]] == [rows[0].id]
+        assert payload["items"][0]["booth_village"] == inside.village
+        assert payload["items"][0]["actor_role"] == "field"
+        assert payload["stats"] == {"updates_submitted": 1, "households_visited": 5,
+                                    "booths_reported": 1, "booths_not_reported": 0,
+                                    "tasks_completed": 0}
+        task_stats = leader.get("/api/v1/activity", params={**selected, "kind": "task"}).json()["stats"]
+        assert task_stats["tasks_completed"] == 1 and task_stats["updates_submitted"] == 0
+        admin_stats = admin.get("/api/v1/activity", params={**period, "kind": "update"}).json()["stats"]
+        assert admin_stats["updates_submitted"] == 2 and admin_stats["households_visited"] == 12
+        assert leader.get("/api/v1/activity", params={**period, "kind": "update"}).json()["stats"]["updates_submitted"] == 1
+        for client in (admin, leader):
+            assert client.get("/api/v1/activity", params={**period, "booth_id": foreign.id}).status_code == 404
+            assert client.get("/api/v1/activity.csv", params={**period, "booth_id": foreign.id}).status_code == 404
+            assert client.get("/api/v1/activity", params={**period, "person_id": foreign_actor.id}).status_code == 404
+        assert leader.get("/api/v1/activity", params={**period, "booth_id": outside.id}).status_code == 404
+        assert leader.get("/api/v1/activity.csv", params={**period, "booth_id": outside.id}).status_code == 404
+        assert leader.get("/api/v1/activity", params={"from": "2030-01-02", "to": "2030-01-02",
+                                                          "booth_id": inside.id, "kind": "update"}).json()["items"] == []
+        assert leader.get("/api/v1/activity", params={"from": "2030-01-02", "to": "2030-01-01"}).status_code == 400
+        assert leader.get("/api/v1/activity", params={**period, "after": "broken"}).status_code == 400
+
+        info_filter = {**period, "kind": "info", "booth_id": inside.id}
+        first = leader.get("/api/v1/activity", params=info_filter).json()
+        second = leader.get("/api/v1/activity", params={**info_filter, "after": first["next_cursor"]}).json()
+        assert len(first["items"]) == 40 and len(second["items"]) == 5
+        assert second["next_cursor"] is None and first["stats"] == second["stats"]
+        ids = [item["id"] for item in first["items"] + second["items"]]
+        assert len(set(ids)) == 45 and ids == sorted(ids, reverse=True)
+        oldest = leader.get("/api/v1/activity", params={**info_filter, "order": "asc"}).json()["items"]
+        assert oldest[0]["id"] == min(ids)
+
+        csv_rows = list(csv.reader(io.StringIO(leader.get("/api/v1/activity.csv", params=info_filter).text.lstrip("\ufeff"))))
+        assert len(csv_rows) == 46  # header plus every filtered row, including the unloaded second page
+        assert any(row[6] == "'=bad" for row in csv_rows[1:])
+        update_csv = list(csv.reader(io.StringIO(leader.get("/api/v1/activity.csv", params=selected).text.lstrip("\ufeff"))))
+        assert update_csv[1][8].startswith("'=")
+        assert len(list(csv.reader(io.StringIO(admin.get("/api/v1/activity.csv", params={**period, "kind": "update"}).text.lstrip("\ufeff"))))) == 3
+        assert len(list(csv.reader(io.StringIO(leader.get("/api/v1/activity.csv", params={**period, "kind": "update"}).text.lstrip("\ufeff"))))) == 2
+    finally:
+        for row in rows:
+            db.delete(row)
+        db.delete(event)
+        db.delete(task)
+        for update in updates:
+            db.delete(update)
+        for row in (foreign_actor, foreign, foreign_constituency, foreign_org, outside):
+            db.delete(row)
+        db.commit()

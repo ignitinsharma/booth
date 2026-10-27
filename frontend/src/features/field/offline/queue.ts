@@ -107,7 +107,11 @@ export async function flush(userId: number): Promise<number> {
         await send(item.path, item.body);
         sent += 1;
       } catch (e) {
-        if (e instanceof ApiError && [400, 403, 404, 409, 410, 422].includes(e.status)) {
+        if (item.path === "/m/daily" && e instanceof ApiError && e.status === 409 &&
+            e.code === "already_submitted_by_you") {
+          // A queued retry can arrive after the original submission succeeded.
+          sent += 1;
+        } else if (e instanceof ApiError && [400, 403, 404, 409, 410, 422].includes(e.status)) {
           write(key(userId, "rejected"), [...rejected(userId), { ...item, reason: e.message }]);
         } else {
           break; // no signal or the server is having trouble: try again later
