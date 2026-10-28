@@ -44,6 +44,9 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
+    // Vercel Services routes these paths to FastAPI before requests reach Next.js.
+    // Keep the rewrite for standalone local Next.js development only.
+    if (process.env.VERCEL) return [];
     return [
       { source: "/api/:path*", destination: `${API_URL}/api/:path*` },
       { source: "/media/:path*", destination: `${API_URL}/media/:path*` },
