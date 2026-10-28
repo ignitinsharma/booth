@@ -145,6 +145,11 @@ def _visible_filter(user: User):
                and_(Thread.kind.in_((ThreadKind.direct, ThreadKind.group)), Thread.id.in_(member_ids)))
 
 
+def visible_filter(user: User):
+    """Public SQL predicate shared by messages and summaries."""
+    return _visible_filter(user)
+
+
 def get_thread(db: Session, user: User, thread_id: int) -> Thread:
     thread = db.scalar(select(Thread).where(Thread.id == thread_id, _visible_filter(user)))
     if not thread:

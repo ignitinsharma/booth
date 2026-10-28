@@ -37,3 +37,25 @@ export type Dashboard = {
     total: number;
   } | null;
 };
+
+/** GET /api/v1/messages/summaries (SummariesOut in app/routers/api/schemas.py) */
+export type DailySummaryStatus = "pending" | "completed" | "failed";
+
+export type DailySummaryItem = {
+  thread_id: number;
+  title: string;
+  kind: "booth" | "direct" | "group";
+  message_count: number;
+  summary: string;
+  bullets: string[];
+  status: DailySummaryStatus;
+};
+
+export type DailySummaries = {
+  enabled: boolean;
+  date: string;
+  items: DailySummaryItem[];
+  pending: number;
+  failed: number;
+  is_fallback: boolean;
+};

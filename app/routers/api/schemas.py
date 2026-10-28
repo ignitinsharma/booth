@@ -20,6 +20,26 @@ class MeOut(BaseModel):
     booths: list[int]
     permissions: list[str]
     campaign: str
+    summary_enabled: bool
+
+
+class SummaryItemOut(BaseModel):
+    thread_id: int
+    title: str
+    kind: str
+    message_count: int
+    summary: str
+    bullets: list[str]
+    status: str  # pending | completed | failed
+
+
+class SummariesOut(BaseModel):
+    enabled: bool
+    date: date
+    items: list[SummaryItemOut]
+    pending: int
+    failed: int
+    is_fallback: bool = False
 
 
 class NavCountsOut(BaseModel):

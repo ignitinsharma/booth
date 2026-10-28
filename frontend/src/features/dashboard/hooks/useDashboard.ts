@@ -43,6 +43,7 @@ export function useDashboard() {
     subtitle: ready ? `${me.campaign} · ${data.date}` : "",
     canAssignTask: can("create_task"),
     canAssignPeople: can("assign_people"),
+    summaryEnabled: me?.summary_enabled === true,
 
     overview: data
       ? [
