@@ -19,8 +19,14 @@ def normalise_phone(phone: str) -> str:
 
 
 def mask_phone(phone: str | None) -> str | None:
-    """Mask all but the last two digits for display: '9814012345' -> '••••••••45'."""
-    return f"{'•' * max(len(phone) - 2, 0)}{phone[-2:]}" if phone else phone
+    """Show up to the first three and last two digits: '9814012345' -> '981•••••45'."""
+    if not phone:
+        return phone
+    prefix_length = min(3, (len(phone) - 1 + 1) // 2)
+    suffix_length = min(2, (len(phone) - 1) // 2)
+    masked_length = len(phone) - prefix_length - suffix_length
+    suffix = phone[-suffix_length:] if suffix_length else ""
+    return f"{phone[:prefix_length]}{'•' * masked_length}{suffix}"
 
 
 def normalise_email(email: str) -> str:

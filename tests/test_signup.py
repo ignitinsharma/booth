@@ -46,7 +46,7 @@ def test_signup_creates_org_constituency_and_admin_then_logs_in(db):
     body = r.json()
     assert body["name"] == "Asha Verma"
     assert body["email"] == "asha.verma@example.com"
-    assert body["phone"] == "••••••••78"
+    assert body["phone"] == "991•••••78"
     assert body["role"] == "admin"
     assert body["organisation"]["name"] == "Green Valley"
     assert body["organisation"]["is_tenant"] is True

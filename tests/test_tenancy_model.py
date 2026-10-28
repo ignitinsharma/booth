@@ -179,7 +179,7 @@ def test_me_exposes_email_and_organisation_and_allows_null_phone(admin, db):
     org = db.scalar(select(Organisation))
     me = admin.get("/api/v1/me").json()
     assert me["email"] == "admin@boothops.demo"
-    assert me["phone"] == "••••••••01"
+    assert me["phone"] == "900•••••01"
     assert me["organisation"] == {"id": org.id, "name": org.name, "is_tenant": False}
 
     user = db.scalar(select(User).where(User.phone == ADMIN))

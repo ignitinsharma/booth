@@ -19,6 +19,12 @@ export function useForgotPasswordForm() {
     }),
   });
 
+  const clear = () => {
+    setValues(EMPTY);
+    setErrors({});
+    reset.reset();
+  };
+
   const setField = (field: Field, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
@@ -42,6 +48,6 @@ export function useForgotPasswordForm() {
       ? reset.error.message : "Something went wrong. Please try again."
     : reset.error ? "Something went wrong. Please try again." : "";
 
-  return { values, errors, setField, submit, returnTo, formError,
+  return { values, errors, setField, submit, clear, returnTo, formError,
     isSubmitting: reset.isPending, success: reset.data?.message };
 }
