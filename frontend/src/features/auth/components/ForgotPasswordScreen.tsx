@@ -23,7 +23,7 @@ export function ForgotPasswordScreen() {
         {form.success ? (
           <div className="flex flex-col gap-6" role="status" aria-live="polite">
             <p className="text-sm leading-relaxed text-text">{form.success}</p>
-            <Button nativeButton={false} render={<Link href={form.returnTo} />}>Back to sign in</Button>
+            <Button nativeButton={false} render={<Link href={form.returnTo} onClick={form.clear} />}>Back to sign in</Button>
           </div>
         ) : (
           <form onSubmit={form.submit} className="flex flex-col gap-4" noValidate>
@@ -65,7 +65,7 @@ export function ForgotPasswordScreen() {
 
         {!form.success && (
           <div className="border-t border-border pt-6 text-sm text-text-subtle">
-            <Link href={form.returnTo} className="text-primary hover:underline">Back to sign in</Link>
+            <Link href={form.returnTo} onClick={form.clear} className="text-primary hover:underline">Back to sign in</Link>
           </div>
         )}
       </div>

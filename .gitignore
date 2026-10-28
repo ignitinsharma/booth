@@ -15,3 +15,5 @@ next-env.d.ts
 *.tsbuildinfo
 # local planning notes, not shared
 TODO.md
+.vercel
+.env.local

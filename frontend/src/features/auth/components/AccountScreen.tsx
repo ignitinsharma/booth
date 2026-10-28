@@ -12,6 +12,25 @@ import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { useMe } from "../hooks/useMe";
 import { ROLE_LABEL } from "../types";
 
+function maskEmail(email: string) {
+  const [localPart, ...domainParts] = email.split("@");
+  const domain = domainParts.join("@");
+  if (!domain) return email;
+  const prefixLength = Math.min(3, Math.ceil(Math.max(localPart.length - 1, 0) / 2));
+  const suffixLength = Math.min(4, Math.max(localPart.length - prefixLength - 1, 0));
+  const maskedLength = localPart.length - prefixLength - suffixLength;
+  return `${localPart.slice(0, prefixLength)}${"•".repeat(maskedLength)}${localPart.slice(localPart.length - suffixLength)}@${domain}`;
+}
+
+function maskPhone(phone: string | null) {
+  if (!phone || phone.includes("•") || phone.includes("*")) return phone;
+  const visibleLength = Math.max(phone.length - 1, 0);
+  const prefixLength = Math.min(3, Math.ceil(visibleLength / 2));
+  const suffixLength = Math.min(2, Math.floor(visibleLength / 2));
+  const maskedLength = phone.length - prefixLength - suffixLength;
+  return `${phone.slice(0, prefixLength)}${"•".repeat(maskedLength)}${phone.slice(phone.length - suffixLength)}`;
+}
+
 /** Staff "My account" page: who you are signed in as, your role and your assigned booths. */
 export function AccountScreen() {
   const { me, isLoading } = useMe();
@@ -26,6 +45,8 @@ export function AccountScreen() {
   }
 
   const initials = me.name.split(" ").slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  const maskedPhone = maskPhone(me.phone);
+  const maskedEmail = me.email ? maskEmail(me.email) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -52,7 +73,13 @@ export function AccountScreen() {
               <dt className="text-text-subtle">Name</dt>
               <dd className="truncate text-text">{me.name}</dd>
               <dt className="text-text-subtle">Phone</dt>
-              <dd className="tabular-nums text-text">{me.phone}</dd>
+              <dd className="tabular-nums text-text">{maskedPhone}</dd>
+              {maskedEmail && (
+                <>
+                  <dt className="text-text-subtle">Email</dt>
+                  <dd className="truncate text-text" title={maskedEmail}>{maskedEmail}</dd>
+                </>
+              )}
               <dt className="text-text-subtle">Role</dt>
               <dd>
                 <Lozenge tone="info">{ROLE_LABEL[me.role]}</Lozenge>
