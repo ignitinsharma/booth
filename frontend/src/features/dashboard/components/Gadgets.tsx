@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Activity, AlertTriangle, ChevronRight, Clock, FileText, UserX } from "lucide-react";
+import { Activity, AlertTriangle, CalendarCheck, ChevronRight, CircleCheck, Clock, FileText, MapPin, UserX } from "lucide-react";
 import { ActivityList, type ActivityItem } from "@/components/shared/ActivityList";
 import { Gadget } from "@/components/shared/Gadget";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { StatLegend, type LegendItem } from "@/components/shared/StatLegend";
 import { Lozenge, type LozengeTone } from "@/components/ui/lozenge";
 import { Button } from "@/components/ui/button";
@@ -47,21 +48,21 @@ export function HealthGadget({ total, uncovered, segments, leadingCause, canAssi
   const good = segments.find((segment) => segment.label === "Good")?.value ?? 0;
   return (
     <Gadget title="Booth health" footer={{ href: "/booths", label: "See all booths" }} className="md:col-span-6 xl:col-span-6">
-      <div className="flex flex-col gap-4">
-        {total === 0 ? <p className="text-sm text-text-subtle">No booths yet. Booth health will appear here once booths are added.</p> : (
-          <>
-            <p className="text-lg font-semibold tabular-nums text-text">{good} of {total} booths are healthy</p>
-            <div role="img" aria-label={segments.map((segment) => `${segment.label}: ${segment.value} of ${total} booths`).join("; ")} className="flex h-3 w-full overflow-hidden rounded-full bg-track">
-              {segments.filter((segment) => segment.value > 0).map((segment) => (
-                <span key={segment.label} className="min-w-3" style={{ flexGrow: segment.value, flexBasis: 0, backgroundColor: segment.color }} />
-              ))}
-            </div>
-            <StatLegend items={segments} />
-            {leadingCause && (leadingCause.href ? <Link href={leadingCause.href} className="text-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus">{leadingCause.text}</Link> : <p className="text-sm text-text-subtle">{leadingCause.text}</p>)}
-            {canAssign && uncovered > 0 && <Button className="self-start" onClick={() => useAssignStore.getState().open()}>Assign people to {uncovered} {plural(uncovered, "booth")}</Button>}
-          </>
-        )}
-      </div>
+      {total === 0 ? (
+        <EmptyState icon={MapPin} title="No booths yet" message="Booth health will appear here once booths are added." size="compact" variant="inline" />
+      ) : (
+        <div className="flex flex-col gap-4">
+          <p className="text-lg font-semibold tabular-nums text-text">{good} of {total} booths are healthy</p>
+          <div role="img" aria-label={segments.map((segment) => `${segment.label}: ${segment.value} of ${total} booths`).join("; ")} className="flex h-3 w-full overflow-hidden rounded-full bg-track">
+            {segments.filter((segment) => segment.value > 0).map((segment) => (
+              <span key={segment.label} className="min-w-3" style={{ flexGrow: segment.value, flexBasis: 0, backgroundColor: segment.color }} />
+            ))}
+          </div>
+          <StatLegend items={segments} />
+          {leadingCause && (leadingCause.href ? <Link href={leadingCause.href} className="text-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus">{leadingCause.text}</Link> : <p className="text-sm text-text-subtle">{leadingCause.text}</p>)}
+          {canAssign && uncovered > 0 && <Button className="self-start" onClick={() => useAssignStore.getState().open()}>Assign people to {uncovered} {plural(uncovered, "booth")}</Button>}
+        </div>
+      )}
     </Gadget>
   );
 }
@@ -73,7 +74,7 @@ export function AttentionGadget({ rows }: { rows: AttentionRow[] }) {
   return (
     <Gadget title="Needs your attention" meta={rows.length || undefined} padding="none" className="md:col-span-6 xl:col-span-6">
       {rows.length === 0 ? (
-        <div className="px-4 pb-3"><p className="text-sm font-medium text-text">All clear</p><p className="text-sm text-text-subtle">No booths need attention right now.</p></div>
+        <EmptyState icon={CircleCheck} title="All clear" message="No booths need attention right now." size="compact" variant="inline" className="px-4 pb-3" />
       ) : (
         <ul className="divide-y divide-border border-t border-border">
           {rows.slice(0, 5).map((r) => {
@@ -100,7 +101,7 @@ export function AttentionGadget({ rows }: { rows: AttentionRow[] }) {
 export function IssuesGadget({ rows }: { rows: { label: string; value: number; tone: LozengeTone; href: string }[] }) {
   return (
     <Gadget title="Open issues" padding="none" footer={{ href: "/issues", label: "See all issues" }} className="md:col-span-6 xl:col-span-4 self-start h-auto!">
-      {rows.every((row) => row.value === 0) ? <p className="px-4 pb-3 text-sm text-text-subtle">No open issues right now.</p> :
+      {rows.every((row) => row.value === 0) ? <EmptyState icon={CircleCheck} title="All clear" message="No open issues right now." size="compact" variant="inline" className="px-4 pb-3" /> :
       <ul className="divide-y divide-border border-t border-border">
         {rows.map((r) => (
           <li key={r.label}>
@@ -125,7 +126,7 @@ export function OverdueTasksGadget({ rows, count, loading }: { rows: OverdueRow[
           <SkeletonList count={3} compact />
         </SkeletonRegion>
       ) : rows.length === 0 ? (
-        <p className="px-4 pb-3 text-sm text-text-subtle">Nothing overdue. Nice work.</p>
+        <EmptyState icon={CalendarCheck} title="Nothing overdue" message="Nice work." size="compact" variant="inline" className="px-4 pb-3" />
       ) : (
         <ul className="divide-y divide-border border-t border-border">
           {rows.map((t) => (
