@@ -3,11 +3,11 @@ import enum
 from datetime import date, datetime
 from datetime import date as date_type
 
-from sqlalchemy import (Boolean, Column, Date, DateTime, Enum, Float, ForeignKey, Index, Integer, String, Table,
-                        Text, UniqueConstraint)
+from sqlalchemy import (JSON, Boolean, Column, Date, DateTime, Enum, Float, ForeignKey, Index, Integer, String,
+                        Table, Text, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .constants import AUDIT_INFO, UPLOAD_PENDING
+from .constants import AUDIT_INFO, SUMMARY_PENDING, UPLOAD_PENDING
 from .config import settings
 from .db import Base
 from .timeutil import utcnow
@@ -283,6 +283,33 @@ class Message(Base):
 
     thread: Mapped[Thread] = relationship(back_populates="messages")
     sender: Mapped[User | None] = relationship()
+
+
+class ThreadDailySummary(Base):
+    """One AI-generated summary per conversation per organisation-local day."""
+    __tablename__ = "thread_daily_summaries"
+    __table_args__ = (
+        UniqueConstraint("thread_id", "summary_date", name="uq_thread_daily_summaries_thread_day"),
+        Index("ix_thread_daily_summaries_date_status", "summary_date", "status"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"))
+    summary_date: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(16), default=SUMMARY_PENDING)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    bullets: Mapped[list[str]] = mapped_column(JSON, default=list)
+    message_count: Mapped[int] = mapped_column(Integer, default=0)
+    first_message_id: Mapped[int | None] = mapped_column(Integer)
+    last_message_id: Mapped[int | None] = mapped_column(Integer)
+    first_message_at: Mapped[datetime | None] = mapped_column(DateTime)
+    model_name: Mapped[str | None] = mapped_column(String(100))
+    error_code: Mapped[str | None] = mapped_column(String(40))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+    thread: Mapped[Thread] = relationship()
 
 
 class Announcement(Base):

@@ -18,6 +18,7 @@ export type Me = {
   booths: number[];
   permissions: Permission[];
   campaign: string;
+  summary_enabled: boolean;
 };
 
 export const ROLE_LABEL: Record<Role, string> = { admin: "Admin", leader: "Leader", field: "Field worker" };

@@ -19,7 +19,7 @@ from .models import (Assignment, AuditLog, Booth, Constituency, DailyUpdate, Iss
                      Organisation, Priority, Role, Task, TaskEvent, TaskStatus, Upload, User)
 from .services.auth import normalise_phone, normalise_email
 from .security import hash_password
-from .services import messaging
+from .services import messaging, summaries
 from .services import org as org_service
 from .timeutil import local_today, timedelta, utcnow
 
@@ -242,6 +242,10 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("seed-demo")
     sub.add_parser("check-s3")
     sub.add_parser("cleanup-uploads")
+    gs = sub.add_parser("generate-summaries")
+    gs.add_argument("--date", type=date.fromisoformat, help="YYYY-MM-DD; defaults to yesterday")
+    gs.add_argument("--thread", type=int, help="Only summarize one conversation")
+    gs.add_argument("--dry-run", action="store_true", help="Print the result without saving it")
     args = parser.parse_args(argv)
     if args.cmd == "init-db":
         init_db()
@@ -253,6 +257,9 @@ def main(argv: list[str] | None = None) -> None:
         check_s3()
     elif args.cmd == "cleanup-uploads":
         cleanup_uploads()
+    elif args.cmd == "generate-summaries":
+        with SessionLocal() as db:
+            summaries.generate_cli(db, args.date, args.thread, args.dry_run)
 
 
 if __name__ == "__main__":

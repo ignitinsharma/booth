@@ -147,7 +147,7 @@ def _me(user: User) -> MeOut:
                  organisation=OrganisationSummaryOut(id=org.id, name=org.name, is_tenant=org.is_tenant) if org else None,
                  booths=user.booth_numbers,
                  permissions=[key for key, _label, _grants in PERMISSIONS if can(user, key)],
-                 campaign=campaign)
+                 campaign=campaign, summary_enabled=settings.summary_enabled)
 
 
 @router.get("/csrf")
