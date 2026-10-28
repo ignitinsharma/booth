@@ -192,7 +192,7 @@ def split_messages(messages: list[SummaryMessage], max_chars: int) -> list[list[
 
 def _is_local(base_url: str) -> bool:
     parsed = urlparse(base_url)
-    return parsed.hostname in {"localhost", "127.0.0.1", "::1", "host.docker.internal"} or parsed.port == 11434
+    return parsed.hostname in {"localhost", "127.0.0.1", "::1", "host.docker.internal"}
 
 
 def resolve_base_url(provider: str, raw: str) -> str:

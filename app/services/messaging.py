@@ -139,19 +139,15 @@ def send_direct(db: Session, sender: User, recipient: User, body: str) -> Messag
     return post(db, direct_thread(db, sender, recipient), sender, body)
 
 
-def _visible_filter(user: User):
+def visible_filter(user: User):
+    """SQL predicate for conversations the user may see."""
     member_ids = select(ThreadMember.thread_id).where(ThreadMember.user_id == user.id)
     return or_(and_(Thread.kind == ThreadKind.booth, Thread.booth_id.in_(scope.booth_ids(user))),
                and_(Thread.kind.in_((ThreadKind.direct, ThreadKind.group)), Thread.id.in_(member_ids)))
 
 
-def visible_filter(user: User):
-    """Public SQL predicate shared by messages and summaries."""
-    return _visible_filter(user)
-
-
 def get_thread(db: Session, user: User, thread_id: int) -> Thread:
-    thread = db.scalar(select(Thread).where(Thread.id == thread_id, _visible_filter(user)))
+    thread = db.scalar(select(Thread).where(Thread.id == thread_id, visible_filter(user)))
     if not thread:
         raise HTTPException(404, "Conversation not found")
     return thread
@@ -198,11 +194,11 @@ def summaries(db: Session, user: User, limit: int = 50) -> list[ThreadSummary]:
         for b in user.booths:
             booth_thread(db, b)
         db.flush()
-        cond = and_(_visible_filter(user),
+        cond = and_(visible_filter(user),
                     or_(Thread.kind == ThreadKind.booth, Thread.last_message_at.is_not(None),
                         Thread.kind == ThreadKind.group))
     else:
-        cond = and_(_visible_filter(user),
+        cond = and_(visible_filter(user),
                     or_(Thread.kind == ThreadKind.group, Thread.last_message_at.is_not(None)))
     threads = list(db.scalars(
         select(Thread).where(cond)
@@ -235,7 +231,7 @@ def unread_by_thread(db: Session, user: User, thread_ids: list[int] | None = Non
     q = (select(Message.thread_id, func.count())
          .join(Thread, Thread.id == Message.thread_id)
          .outerjoin(ThreadMember, and_(ThreadMember.thread_id == Message.thread_id, ThreadMember.user_id == user.id))
-         .where(Message.sender_id != user.id, _visible_filter(user),
+         .where(Message.sender_id != user.id, visible_filter(user),
                 or_(ThreadMember.last_read_at.is_(None), Message.created_at > ThreadMember.last_read_at),
                 or_(Thread.kind != ThreadKind.group, ThreadMember.joined_at.is_(None),
                     Message.created_at >= ThreadMember.joined_at))

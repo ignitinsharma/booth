@@ -8,19 +8,19 @@ import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/format";
 import type { DailySummaryItem } from "../types";
 
+type Props = {
+  item: DailySummaryItem;
+  retrying: boolean;
+  onRetry: (threadId: number) => void;
+};
+
 const KIND_ICON: Record<DailySummaryItem["kind"], LucideIcon> = {
   direct: MessageSquare,
   group: MessagesSquare,
   booth: Users,
 };
 
-type SummaryRowProps = {
-  item: DailySummaryItem;
-  retrying: boolean;
-  onRetry: (threadId: number) => void;
-};
-
-export function SummaryRow({ item, retrying, onRetry }: SummaryRowProps) {
+export function SummaryRow({ item, retrying, onRetry }: Props) {
   const Icon = KIND_ICON[item.kind];
   return (
     <li className="flex gap-3 px-4 py-3">

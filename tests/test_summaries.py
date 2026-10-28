@@ -114,6 +114,7 @@ def test_recent_pending_claim_is_not_stolen_and_stale_claim_is(field, db, monkey
     assert first.claims == []
 
     row.started_at = utcnow() - timedelta(minutes=11)
+    row.updated_at = row.started_at
     db.commit()
     stale = summaries.list_day(db, user, day)
     assert [claim[0] for claim in stale.claims] == [row.id]
@@ -237,6 +238,12 @@ def test_provider_selection_supports_local_openai_and_anthropic(monkeypatch):
     assert hosted.base_url == "https://api.openai.com/v1"
     assert hosted.model == "gpt-4o-mini"
 
+    monkeypatch.setattr(settings, "summary_base_url", "https://example.com:11434")
+    monkeypatch.setattr(settings, "summary_api_key", "")
+    with pytest.raises(SummaryProviderError) as remote:
+        get_provider()
+    assert remote.value.code == "not_configured"
+
     monkeypatch.setattr(settings, "summary_provider", "anthropic")
     monkeypatch.setattr(settings, "summary_base_url", "")
     monkeypatch.setattr(settings, "summary_api_key", "")
@@ -254,6 +261,12 @@ def test_disabled_summaries_reject_generate(field, monkeypatch):
     monkeypatch.setattr(settings, "summary_enabled", False)
     response = field.post_json("/api/v1/messages/summaries/1/generate")
     assert response.status_code == 404
+
+
+def test_disabled_cli_does_not_generate(monkeypatch, capsys):
+    monkeypatch.setattr(settings, "summary_enabled", False)
+    summaries.generate_cli(None, None, None, False)
+    assert "disabled" in capsys.readouterr().out
 
 
 def test_retry_claims_failed_row_but_skips_fresh_pending(field, db, monkeypatch):
@@ -364,6 +377,37 @@ def test_default_summaries_are_empty_without_history(admin, db, monkeypatch):
     assert body["date"] == _yesterday(user.organisation.timezone).isoformat()
     assert body["is_fallback"] is False
     assert body["items"] == []
+
+
+def test_fallback_window_is_thirty_days_inclusive(admin, db, monkeypatch):
+    monkeypatch.setattr(settings, "summary_enabled", True)
+    user = _user(db, ADMIN)
+    zone = user.organisation.timezone
+    yesterday = _yesterday(zone)
+    thread = messaging.booth_thread(db, _booth(db, 14))
+    _message(db, thread, user, "summary-test-too-old",
+             day_start_utc(yesterday - timedelta(days=30), zone) + timedelta(hours=10))
+
+    body = admin.get("/api/v1/messages/summaries").json()
+    assert body["date"] == yesterday.isoformat()
+    assert body["is_fallback"] is False
+    assert body["items"] == []
+
+
+def test_fallback_window_includes_oldest_day(admin, db, monkeypatch):
+    monkeypatch.setattr(settings, "summary_enabled", True)
+    user = _user(db, ADMIN)
+    zone = user.organisation.timezone
+    yesterday = _yesterday(zone)
+    day = yesterday - timedelta(days=29)
+    thread = messaging.booth_thread(db, _booth(db, 14))
+    _message(db, thread, user, "summary-test-oldest", day_start_utc(day, zone) + timedelta(hours=10))
+    monkeypatch.setattr(summary_provider, "get_provider", lambda: FakeProvider())
+
+    body = admin.get("/api/v1/messages/summaries").json()
+    assert body["date"] == day.isoformat()
+    assert body["is_fallback"] is True
+    assert any(item["thread_id"] == thread.id for item in body["items"])
 
 
 def test_fallback_skips_latest_day_hidden_by_membership(field, db, monkeypatch):

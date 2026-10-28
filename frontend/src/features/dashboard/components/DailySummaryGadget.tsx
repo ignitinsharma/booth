@@ -5,21 +5,9 @@ import { Gadget } from "@/components/shared/Gadget";
 import { SkeletonList } from "@/components/skeleton/SkeletonList";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { Button } from "@/components/ui/button";
-import { plural } from "@/lib/format";
+import { formatSummaryDate, plural } from "@/lib/format";
 import { useDailySummaries } from "../hooks/useDailySummaries";
 import { SummaryRow } from "./SummaryRow";
-
-function formatSummaryDate(iso: string): string {
-  const [year, month, day] = iso.split("-").map(Number);
-  if (!year || !month || !day) return iso;
-  const date = new Date(year, month - 1, day);
-  const now = new Date();
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  const label = date.toDateString() === yesterday.toDateString()
-    ? "Yesterday"
-    : date.toLocaleDateString(undefined, { weekday: "short" });
-  return `${label}, ${day} ${date.toLocaleDateString(undefined, { month: "short" })}`;
-}
 
 export function DailySummaryGadget() {
   const s = useDailySummaries();
@@ -28,7 +16,7 @@ export function DailySummaryGadget() {
   const items = s.data?.items ?? [];
   const pendingRows = items.filter((item) => item.status === "pending");
   const meta = s.data
-    ? `${s.data.is_fallback ? "Latest · " : ""}${formatSummaryDate(s.data.date)}${items.length ? ` · ${plural(items.length, "conversation")}` : ""}`
+    ? `${s.data.is_fallback ? "Latest · " : ""}${formatSummaryDate(s.data.date, s.data.is_fallback)}${items.length ? ` · ${plural(items.length, "conversation")}` : ""}`
     : undefined;
 
   return (

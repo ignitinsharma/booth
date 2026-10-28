@@ -23,7 +23,7 @@ SUMMARY_COMPLETED = "completed"
 SUMMARY_FAILED = "failed"
 SUMMARY_STALE_MINUTES = 10
 SUMMARY_MAX_PER_REQUEST = 3
-SUMMARY_FALLBACK_DAYS = 30
+SUMMARY_FALLBACK_DAYS = 30  # inclusive campaign-local window ending at the requested day
 
 UPLOAD_TASK_PHOTO = "task_photo"
 UPLOAD_ISSUE_PHOTO = "issue_photo"

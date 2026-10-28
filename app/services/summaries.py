@@ -26,6 +26,10 @@ from .summary_provider import SummaryContext, SummaryMessage, SummaryProviderErr
 logger = logging.getLogger(__name__)
 
 
+class _ClaimLost(Exception):
+    pass
+
+
 @dataclass
 class DayThread:
     thread: Thread
@@ -178,12 +182,18 @@ def _ensure_row(db: Session, thread_id: int, day: date) -> ThreadDailySummary:
         return row
 
 
+def _unstarted_or_stale(cutoff: datetime):
+    return or_(ThreadDailySummary.started_at.is_(None),
+               ThreadDailySummary.updated_at.is_(None),
+               ThreadDailySummary.updated_at < cutoff)
+
+
 def _claim(db: Session, row: ThreadDailySummary, cutoff: datetime) -> datetime | None:
     claimed_at = utcnow()
     result = db.execute(update(ThreadDailySummary).where(
         ThreadDailySummary.id == row.id,
         ThreadDailySummary.status == SUMMARY_PENDING,
-        or_(ThreadDailySummary.started_at.is_(None), ThreadDailySummary.started_at < cutoff),
+        _unstarted_or_stale(cutoff),
     ).values(started_at=claimed_at, attempts=ThreadDailySummary.attempts + 1, updated_at=claimed_at))
     if not result.rowcount:
         return None
@@ -200,10 +210,7 @@ def _claim_for_retry(db: Session, row: ThreadDailySummary, cutoff: datetime) -> 
         ThreadDailySummary.id == row.id,
         or_(
             ThreadDailySummary.status == SUMMARY_FAILED,
-            and_(
-                ThreadDailySummary.status == SUMMARY_PENDING,
-                or_(ThreadDailySummary.started_at.is_(None), ThreadDailySummary.started_at < cutoff),
-            ),
+            and_(ThreadDailySummary.status == SUMMARY_PENDING, _unstarted_or_stale(cutoff)),
         ),
     ).values(status=SUMMARY_PENDING, error_code=None, started_at=claimed_at,
              attempts=ThreadDailySummary.attempts + 1, updated_at=claimed_at))
@@ -215,6 +222,26 @@ def _claim_for_retry(db: Session, row: ThreadDailySummary, cutoff: datetime) -> 
     row.attempts = (row.attempts or 0) + 1
     row.updated_at = claimed_at
     return claimed_at
+
+
+def _heartbeat(db: Session, summary_id: int, claimed_at: datetime) -> bool:
+    result = db.execute(update(ThreadDailySummary).where(
+        ThreadDailySummary.id == summary_id,
+        ThreadDailySummary.status == SUMMARY_PENDING,
+        ThreadDailySummary.started_at == claimed_at,
+    ).values(updated_at=utcnow()))
+    if not result.rowcount:
+        db.rollback()
+        return False
+    db.commit()
+    return True
+
+
+def _still_claimed(db: Session, summary_id: int, claimed_at: datetime) -> bool:
+    with db.no_autoflush:
+        current = db.execute(select(ThreadDailySummary.status, ThreadDailySummary.started_at).where(
+            ThreadDailySummary.id == summary_id)).one_or_none()
+    return bool(current and current.status == SUMMARY_PENDING and current.started_at == claimed_at)
 
 
 def list_day(db: Session, user: User, day: date) -> DayResult:
@@ -278,7 +305,7 @@ def list_latest_day(db: Session, user: User, not_after: date) -> DayResult:
     day = _latest_message_day(db, user, not_after)
     if day is None:
         return DayResult([], 0, 0, [], not_after)
-    earliest = not_after - timedelta(days=SUMMARY_FALLBACK_DAYS)
+    earliest = not_after - timedelta(days=SUMMARY_FALLBACK_DAYS - 1)
     while day >= earliest:
         result = list_day(db, user, day)
         if result.items:
@@ -324,18 +351,24 @@ def _provider_messages(messages: list[Message]) -> list[SummaryMessage]:
     return [SummaryMessage(m.sender.name if m.sender else "Unknown", m.body) for m in messages]
 
 
-def _summarize(provider: summary_provider.SummaryProvider, messages: list[SummaryMessage]) -> SummaryResult:
+def _summarize(provider: summary_provider.SummaryProvider, messages: list[SummaryMessage],
+               heartbeat=None) -> SummaryResult:
+    def call(chunk: list[SummaryMessage], context: SummaryContext) -> SummaryResult:
+        if heartbeat is not None and not heartbeat():
+            raise _ClaimLost
+        return provider.summarize(chunk, context)
+
     chunks = summary_provider.split_messages(messages, settings.summary_max_input_chars)
     if len(chunks) <= 1:
-        return provider.summarize(chunks[0] if chunks else [], SummaryContext())
-    partials = [provider.summarize(chunk, SummaryContext("summarize", index, len(chunks)))
+        return call(chunks[0] if chunks else [], SummaryContext())
+    partials = [call(chunk, SummaryContext("summarize", index, len(chunks)))
                 for index, chunk in enumerate(chunks, 1)]
     merge = [
         SummaryMessage(f"Part {index}", json.dumps(
             {"summary": result.summary, "bullets": result.bullets}, ensure_ascii=False))
         for index, result in enumerate(partials, 1)
     ]
-    return provider.summarize(merge, SummaryContext("merge", 1, 1))
+    return call(merge, SummaryContext("merge", 1, 1))
 
 
 def _generate_claimed(db: Session, summary_id: int, claimed_at: datetime) -> GenerationOutcome | None:
@@ -348,6 +381,9 @@ def _generate_claimed(db: Session, summary_id: int, claimed_at: datetime) -> Gen
 
     messages = _messages_for(db, thread, row.summary_date, _thread_timezone(thread))
     if not messages:
+        if not _still_claimed(db, summary_id, claimed_at):
+            db.rollback()
+            return None
         row.status = SUMMARY_FAILED
         row.error_code = "no_messages"
         row.updated_at = utcnow()
@@ -365,7 +401,11 @@ def _generate_claimed(db: Session, summary_id: int, claimed_at: datetime) -> Gen
     try:
         provider = summary_provider.get_provider()
         row.model_name = provider.model
-        result = _summarize(provider, _provider_messages(messages))
+        result = _summarize(provider, _provider_messages(messages),
+                            lambda: _heartbeat(db, summary_id, claimed_at))
+    except _ClaimLost:
+        logger.info("Daily summary %s lost its claim; stopping", summary_id)
+        return None
     except SummaryProviderError as error:
         code = error.code
     except Exception as error:  # never let a provider bug take down the request worker
@@ -373,6 +413,11 @@ def _generate_claimed(db: Session, summary_id: int, claimed_at: datetime) -> Gen
         code = "provider_error"
     else:
         code = None
+
+    if not _still_claimed(db, summary_id, claimed_at):
+        db.rollback()
+        logger.info("Daily summary %s lost its claim; discarding result", summary_id)
+        return None
 
     if result is None:
         row.status = SUMMARY_FAILED
@@ -473,6 +518,9 @@ def _cli_one(db: Session, day_thread: DayThread, day: date, timezone_name: str, 
 
 
 def generate_cli(db: Session, day: date | None, thread_id: int | None, dry_run: bool) -> None:
+    if not settings.summary_enabled:
+        print("Daily summaries are disabled (SUMMARY_ENABLED=false).")
+        return
     if thread_id is not None:
         thread = db.get(Thread, thread_id)
         if thread is None:
