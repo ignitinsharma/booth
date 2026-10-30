@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Activity, AlertTriangle, CalendarCheck, ChevronRight, CircleCheck, Clock, FileText, MapPin, UserX } from "lucide-react";
-import { ActivityList, type ActivityItem } from "@/components/shared/ActivityList";
 import { Gadget } from "@/components/shared/Gadget";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { StatLegend, type LegendItem } from "@/components/shared/StatLegend";
@@ -147,20 +146,6 @@ export function OverdueTasksGadget({ rows, count, loading }: { rows: OverdueRow[
           ))}
         </ul>
       )}
-    </Gadget>
-  );
-}
-
-export function ActivityGadget({ items }: { items: ActivityItem[] }) {
-  return (
-    <Gadget
-      title="Activity stream"
-      meta={<span className="inline-flex items-center gap-1.5 text-xs"><span className="size-1.5 motion-safe:animate-pulse rounded-full bg-success" aria-hidden /> Live</span>}
-      className="md:col-span-6 xl:col-span-4"
-    >
-      <div className="max-h-96 overflow-y-auto pr-1">
-        <ActivityList items={items} empty="Nothing has happened yet today." />
-      </div>
     </Gadget>
   );
 }

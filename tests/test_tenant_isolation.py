@@ -75,10 +75,9 @@ def test_cross_tenant_reads_and_writes_return_404(admin, other_tenant, db):
     assert admin.post_json(f"/api/v1/admin/users/{tenant['field'].id}/active").status_code == 404
     assert tenant_client.post_json(f"/api/v1/admin/users/{demo_admin.id}/active").status_code == 404
 
-    # audit: the demo admin's feed never shows the other organisation's entries
-    demo_feed = admin.get("/api/v1/dashboard").json()["feed"]
-    assert all(e["action"] != tenant["audit_marker"] for e in demo_feed)
-    tenant_feed = tenant_client.get("/api/v1/dashboard").json()["feed"]
+    # audit: a booth's activity is visible only within its organisation
+    assert admin.get("/api/v1/activity", params={"booth_id": tenant["booth"].id}).status_code == 404
+    tenant_feed = tenant_client.get("/api/v1/activity", params={"booth_id": tenant["booth"].id}).json()["items"]
     assert any(e["action"] == tenant["audit_marker"] for e in tenant_feed)
 
 

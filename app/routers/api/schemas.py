@@ -144,7 +144,6 @@ class DashboardOut(BaseModel):
     uncovered: int
     issues: dict[str, int]  # urgent / open / resolved (last 7 days)
     attention: list[AttentionOut]
-    feed: list[FeedOut]
     reason_groups: list[AttentionReasonGroupOut]
     critical_leading_cause: CriticalLeadingCauseOut | None
 

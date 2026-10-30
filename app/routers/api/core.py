@@ -233,7 +233,6 @@ def dashboard(user: User = Depends(staff_required), db: Session = Depends(get_db
         attention=[AttentionOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, score=s.score,
                                 status=s.status, covered=s.covered, open_issues=s.open_issues, overdue=s.overdue,
                                 last_activity=ago(s.last_activity)) for s in d["attention"]],
-        feed=[_feed_out(e) for e in d["feed"]],
         reason_groups=[AttentionReasonGroupOut(**group) for group in d["reason_groups"]],
         critical_leading_cause=CriticalLeadingCauseOut(**d["critical_leading_cause"])
         if d["critical_leading_cause"] else None)

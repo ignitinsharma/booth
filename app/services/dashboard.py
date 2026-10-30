@@ -54,9 +54,8 @@ def summary(db: Session, user: User) -> dict:
     today_feed = audit.without_legacy_duplicates(db, user, audit.visible(user).where(
         AuditLog.created_at >= start, AuditLog.created_at < end), audit.ActivityFilter(start, end))
     activities_today = db.scalar(select(func.count()).select_from(today_feed.subquery()))
-    feed = audit.deduplicate_rows(db, user, list(db.scalars(audit.visible(user).limit(24))), 12)
     return {
         "booth_count": len(booths), "people_count": people, "activities_today": activities_today,
-        "counts": counts, "uncovered": uncovered, "attention": attention, "issues": issues, "feed": feed,
+        "counts": counts, "uncovered": uncovered, "attention": attention, "issues": issues,
         "reason_groups": reason_groups, "critical_leading_cause": leading_cause,
     }
