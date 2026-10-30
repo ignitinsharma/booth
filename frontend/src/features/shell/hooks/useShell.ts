@@ -28,6 +28,7 @@ export function useShell() {
     queryFn: shellApi.navCounts,
     enabled: isStaff,
     refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   });
 
   const resolve = (items: NavItem[]): NavLink[] =>

@@ -1,6 +1,6 @@
 """Announcements targeted at booths, separate from chat and optionally acknowledged."""
 from fastapi import HTTPException
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..constants import AUDIT_MESSAGE
@@ -88,16 +88,24 @@ def listing(db: Session, user: User, *, status: str | None = None, before: int |
             limit: int = 20) -> list[tuple[Announcement, int, int]]:
     """Visible staff announcements with (acknowledged, total field recipients)."""
     anns = page(db, user, status=status, before=before, limit=limit)
-    visible_booths = scope.booth_ids(user)
-    rows = []
-    for a in anns:
-        recipients = recipients_query(a, visible_booths)
-        recipient_ids = select(recipients.subquery().c.id)
-        total = db.scalar(select(func.count()).select_from(recipients.subquery())) or 0
-        acked = db.scalar(select(func.count()).select_from(Acknowledgement).where(
-            Acknowledgement.announcement_id == a.id, Acknowledgement.user_id.in_(recipient_ids))) or 0
-        rows.append((a, acked, total))
-    return rows
+    if not anns:
+        return []
+    ids = [a.id for a in anns]
+    recipients = (select(announcement_booths.c.announcement_id.label("announcement_id"),
+                         User.id.label("user_id"))
+                  .join(Assignment, Assignment.booth_id == announcement_booths.c.booth_id)
+                  .join(User, User.id == Assignment.user_id)
+                  .join(Announcement, Announcement.id == announcement_booths.c.announcement_id)
+                  .where(announcement_booths.c.announcement_id.in_(ids), User.role == Role.field,
+                         User.is_active.is_(True), Assignment.booth_id.in_(scope.booth_ids(user)),
+                         or_(Announcement.contacts_only.is_(False), Assignment.is_contact.is_(True)))
+                  .distinct().subquery())
+    counts = {ann_id: (int(total), int(acked)) for ann_id, total, acked in db.execute(
+        select(recipients.c.announcement_id, func.count(), func.count(Acknowledgement.user_id))
+        .outerjoin(Acknowledgement, and_(Acknowledgement.announcement_id == recipients.c.announcement_id,
+                                         Acknowledgement.user_id == recipients.c.user_id))
+        .group_by(recipients.c.announcement_id))}
+    return [(a, counts.get(a.id, (0, 0))[1], counts.get(a.id, (0, 0))[0]) for a in anns]
 
 
 def publish(db: Session, user: User, *, title: str, body: str, audience: str, booth_ids: list[int], priority: str,

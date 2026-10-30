@@ -9,6 +9,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from .config import BASE_DIR, settings
+from .db import engine
+from .perf import PerfMiddleware, install_sql_timing
 from .routers import api, media, uploads
 from .security import NotAuthenticated, csrf_protect
 
@@ -60,6 +62,9 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_cookie="boothops",
                        max_age=60 * 60 * 24 * 30, same_site="lax", https_only=not settings.debug)
+    if settings.perf_log:
+        install_sql_timing(engine)
+        app.add_middleware(PerfMiddleware)
 
     for module in (media, uploads, api):
         app.include_router(module.router)

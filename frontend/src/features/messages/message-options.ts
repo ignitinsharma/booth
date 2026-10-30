@@ -4,7 +4,7 @@ import { messagesApi } from "./api";
 export const messageThreadsQuery = () => queryOptions({
   queryKey: ["message-threads"] as const,
   queryFn: messagesApi.threads,
-  refetchInterval: 15_000,
+  refetchInterval: () => typeof document !== "undefined" && document.visibilityState === "hidden" ? 60_000 : 15_000,
   refetchIntervalInBackground: true,
   staleTime: 10_000,
 });

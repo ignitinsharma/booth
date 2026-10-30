@@ -6,7 +6,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from ..models import Booth, Message, Role, Thread, ThreadKind, ThreadMember, User
+from ..models import Assignment, Booth, Message, Role, Thread, ThreadKind, ThreadMember, User
 from ..timeutil import utcnow
 from . import message_policy, scope
 
@@ -204,7 +204,14 @@ def summaries(db: Session, user: User, limit: int = 50) -> list[ThreadSummary]:
         select(Thread).where(cond)
         .order_by(Thread.last_message_at.desc().nulls_last(), Thread.id)
         .options(selectinload(Thread.members).selectinload(ThreadMember.user),
-                 selectinload(Thread.booth).selectinload(Booth.assignments)).limit(limit)))
+                 selectinload(Thread.booth).selectinload(Booth.assignments).selectinload(Assignment.user),
+                 selectinload(Thread.booth).selectinload(Booth.constituency)).limit(limit)))
+    org_ids = {t.booth.constituency.organisation_id for t in threads if t.kind == ThreadKind.booth}
+    admin_ids: dict[int, set[int]] = {org_id: set() for org_id in org_ids}
+    if org_ids:
+        for org_id, user_id in db.execute(select(User.organisation_id, User.id).where(
+                User.organisation_id.in_(org_ids), User.role == Role.admin)):
+            admin_ids[org_id].add(user_id)
     ids = [t.id for t in threads]
     unread = unread_by_thread(db, user, ids)
     last_ids = select(func.max(Message.id)).where(Message.thread_id.in_(ids)).group_by(Message.thread_id)
@@ -220,7 +227,8 @@ def summaries(db: Session, user: User, limit: int = 50) -> list[ThreadSummary]:
                 latest = None
             count = len(t.members)
         elif t.kind == ThreadKind.booth:
-            count = len(members_for(db, t))
+            count = len({a.user.id for a in t.booth.assignments} |
+                        admin_ids[t.booth.constituency.organisation_id])
         else:
             count = len(t.members)
         out.append(ThreadSummary(t, title, subtitle, latest, unread.get(t.id, 0), count))
