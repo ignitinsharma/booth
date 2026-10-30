@@ -10,6 +10,7 @@ import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { TaskDetailLink } from "@/features/tasks/components/TaskDetailLink";
+import type { Announcement } from "@/features/announcements/types";
 import { useAssignStore } from "@/features/assign/store";
 
 const ROW = "group flex min-h-10 items-center gap-3 px-4 py-2 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
@@ -58,7 +59,7 @@ export function HealthGadget({ total, uncovered, segments, leadingCause, canAssi
             </div>
             <StatLegend items={segments} />
             {leadingCause && (leadingCause.href ? <Link href={leadingCause.href} className="text-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus">{leadingCause.text}</Link> : <p className="text-sm text-text-subtle">{leadingCause.text}</p>)}
-            {canAssign && uncovered > 0 && <Button className="self-start" onClick={() => useAssignStore.getState().open()}>Assign people to {uncovered} {plural(uncovered, "booth")}</Button>}
+            {canAssign && uncovered > 0 && <Button className="self-start" onClick={() => useAssignStore.getState().open()}>Assign people to {plural(uncovered, "booth")}</Button>}
           </>
         )}
       </div>
@@ -159,6 +160,37 @@ export function ActivityGadget({ items }: { items: ActivityItem[] }) {
       <div className="max-h-96 overflow-y-auto pr-1">
         <ActivityList items={items} empty="Nothing has happened yet today." />
       </div>
+    </Gadget>
+  );
+}
+
+export function AnnouncementsGadget({ rows, loading, error, retry }: {
+  rows: Announcement[]; loading: boolean; error: string; retry: () => void;
+}) {
+  return (
+    <Gadget title="Announcements" padding="none" footer={{ href: "/announcements", label: "See all announcements" }} className="md:col-span-6 xl:col-span-4 self-start h-auto!">
+      {loading ? (
+        <SkeletonRegion label="Loading announcements" className="px-4 pb-2"><SkeletonList count={3} compact /></SkeletonRegion>
+      ) : error ? (
+        <div className="px-4 pb-3 text-sm text-text-subtle">Couldn’t load announcements. <Button variant="link" size="xs" onClick={retry}>Try again</Button></div>
+      ) : rows.length === 0 ? (
+        <p className="px-4 pb-3 text-sm text-text-subtle">No announcements yet</p>
+      ) : (
+        <ul className="divide-y divide-border border-t border-border">
+          {rows.map((a) => (
+            <li key={a.id}>
+              <Link href={`/announcements?id=${a.id}`} className={ROW}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-text">{a.title}</span>
+                  <span className="block truncate text-xs text-text-subtle">{a.relative_time ?? a.when} · {a.created_by ?? "Unknown publisher"}</span>
+                  {a.require_ack && <span className="block text-xs tabular-nums text-text-subtle">{a.acknowledged} of {a.recipients} acknowledged</span>}
+                </span>
+                <ChevronRight size={16} strokeWidth={1.75} className="shrink-0 text-text-subtlest" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </Gadget>
   );
 }

@@ -15,6 +15,8 @@ export type Account = {
 export type Accounts = {
   users: Account[];
   counts: Record<Role, number>;
+  status_counts: { active: number; deactivated: number };
+  role_counts_by_status: Record<"active" | "deactivated", Record<Role, number>>;
   constituencies: { id: number; name: string }[];
   is_tenant: boolean;
 };

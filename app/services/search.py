@@ -110,7 +110,7 @@ def run(db: Session, user: User, q: str) -> dict:
         select(Booth).join(Booth.constituency)
         .where(Booth.id.in_(ids), or_(*booth_conds))
         .order_by(Booth.number).limit(CANDIDATES)
-        .options(selectinload(Booth.constituency), selectinload(Booth.assignments))
+        .options(selectinload(Booth.constituency), selectinload(Booth.assignments).selectinload(Assignment.user))
     ))
 
     people_conds = [_word_conditions(User.name, q_words)]

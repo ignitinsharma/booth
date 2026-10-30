@@ -13,6 +13,7 @@ import { SkeletonTable } from "@/components/skeleton/SkeletonTable";
 import { usePeopleList } from "../hooks/usePeopleList";
 import { PEOPLE_COLUMNS, PersonRow } from "./PersonRow";
 import { useAssignStore } from "@/features/assign/store";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
 export function PeopleListScreen() {
   const list = usePeopleList();
@@ -20,7 +21,7 @@ export function PeopleListScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={list.subtitle || " "}
+        eyebrow={`${list.statusLabel} · ${list.subtitle || " "}`}
         title="People"
         actions={
           list.canAssign && (
@@ -35,6 +36,8 @@ export function PeopleListScreen() {
         <PageTabs className="lg:shrink-0" label="Filter people" items={list.filters} value={list.filter} onChange={list.setFilter} />
         <SearchInput value={list.query} onChange={list.setQuery} placeholder="Name or phone" expandFrom="lg" />
       </div>
+
+      {list.actionError && <p role="alert" className="text-sm text-danger">{list.actionError}</p>}
 
       {list.error ? (
         <EmptyState
@@ -94,6 +97,8 @@ export function PeopleListScreen() {
                   initials={p.initials}
                   phone={p.phone}
                   isActive={p.is_active}
+                  canToggle={p.can_toggle_active}
+                  onToggle={() => list.askToggle(p.id)}
                   booths={p.booths}
                   tasksDone={p.tasks_done}
                   tasksTotal={p.tasks_total}
@@ -107,6 +112,13 @@ export function PeopleListScreen() {
       )}
 
       <p className="text-xs text-text-subtlest">One person can cover any number of booths. Adding a booth immediately adds it to their phone.</p>
+      <ConfirmDialog open={!!list.confirm} onOpenChange={(open) => !open && list.closeConfirm()}
+        title={`${list.confirm?.is_active ? "Deactivate" : "Reactivate"} ${list.confirm?.name ?? "person"}?`}
+        description={list.confirm?.is_active
+          ? "They will be signed out immediately and will not be able to log in until you reactivate the account."
+          : "They can sign in again with their current password."}
+        confirmLabel={list.confirm?.is_active ? "Deactivate" : "Reactivate"}
+        destructive={!!list.confirm?.is_active} onConfirm={list.toggleActive} />
     </div>
   );
 }

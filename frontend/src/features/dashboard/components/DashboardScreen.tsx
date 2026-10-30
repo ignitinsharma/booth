@@ -8,7 +8,7 @@ import { useDashboard } from "../hooks/useDashboard";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { GADGET_GRID } from "@/components/shared/Gadget";
 import { DailySummaryGadget } from "./DailySummaryGadget";
-import { ActivityGadget, AttentionGadget, HealthGadget, IssuesGadget, OverdueTasksGadget, OverviewGadget } from "./Gadgets";
+import { AnnouncementsGadget, AttentionGadget, HealthGadget, IssuesGadget, OverdueTasksGadget, OverviewGadget } from "./Gadgets";
 import { useAssignStore } from "@/features/assign/store";
 
 /** Jira-style dashboard: gadgets on a 12-column grid (DESIGN.md §3, §7). */
@@ -60,7 +60,7 @@ export function DashboardScreen() {
         <AttentionGadget rows={d.attention} />
         <IssuesGadget rows={d.issues} />
         {d.showOverdue && <OverdueTasksGadget rows={d.overdue} count={d.overdueCount} loading={d.overdueLoading} />}
-        <ActivityGadget items={d.feed} />
+        <AnnouncementsGadget rows={d.announcements} loading={d.announcementsLoading} error={d.announcementsError} retry={d.retryAnnouncements} />
       </div>
     </div>
   );

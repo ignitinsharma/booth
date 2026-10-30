@@ -44,6 +44,9 @@ async function request<T>(
     const message = typeof detail === "string" ? detail
       : typeof detail === "object" && detail !== null && "message" in detail && typeof detail.message === "string"
         ? detail.message : res.statusText;
+    if (code === "account_deactivated" && path !== "/auth/login") {
+      window.dispatchEvent(new Event("boothops-account-deactivated"));
+    }
     throw new ApiError(res.status, message, code);
   }
   return res.status === 204 ? (undefined as T) : res.json();

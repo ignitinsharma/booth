@@ -23,7 +23,17 @@ export function TaskForm({ t }: Props) {
           <Input id="title" maxLength={200} value={f.title} onChange={(e) => t.setTitle(e.target.value)} placeholder="Verify household list" autoFocus />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {t.isAdmin && (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-text">Assignment</span>
+            <ChoiceGroup label="Assignment" items={[
+              { value: "self", label: "Assign to me" },
+              { value: "other", label: "Assign to someone else" },
+            ]} value={t.assignmentMode} onChange={t.setAssignmentMode} wrap />
+          </div>
+        )}
+
+        <div className={t.assignmentMode === "self" ? "flex flex-col gap-4" : "grid grid-cols-1 gap-4 sm:grid-cols-2"}>
           <div className="flex flex-col gap-2">
             <Label htmlFor="booth">Booth</Label>
             <Select items={t.boothItems} value={f.boothId} onValueChange={(v) => t.setBooth(v as string | null)} disabled={t.isSaving || t.isLoading || !!t.loadError}>
@@ -42,7 +52,7 @@ export function TaskForm({ t }: Props) {
             {t.loadError && <p role="alert" className="text-xs text-danger">Couldn’t load booths. <Button type="button" variant="link" size="xs" onClick={t.retry}>Try again</Button></p>}
             {t.noBooths && <p className="text-xs text-text-subtle">No booths available. Ask an admin for access.</p>}
           </div>
-          <div className="flex flex-col gap-2">
+          {t.assignmentMode !== "self" && <div className="flex flex-col gap-2">
             <Label htmlFor="assignee">Assign to</Label>
             <Select items={t.personItems} value={f.assigneeId} onValueChange={(v) => t.setAssignee(v as string | null)} disabled={t.isSaving || t.isLoading || !!t.loadError}>
               <SelectTrigger id="assignee" className="w-full">
@@ -58,7 +68,7 @@ export function TaskForm({ t }: Props) {
             </Select>
             {t.isLoading && <p className="text-xs text-text-subtle">Loading assignees…</p>}
             {t.nobodyAtBooth && <p className="text-xs text-text-subtlest">Nobody is assigned to this booth yet.</p>}
-          </div>
+          </div>}
         </div>
 
         <div className="flex flex-col gap-2">

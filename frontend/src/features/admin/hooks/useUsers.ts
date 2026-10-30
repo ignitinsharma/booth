@@ -11,6 +11,7 @@ import type { Account, AccountCreated } from "../types";
 
 const ROLES: Role[] = ["admin", "leader", "field"];
 type Filter = Role | "all";
+type StatusFilter = "active" | "deactivated";
 type Confirm = { kind: "reset" | "toggle"; account: Account };
 type Shown = { name: string; password: string; phone?: string | null };
 
@@ -32,6 +33,7 @@ export function useUsers() {
 
   // ?role= matches the old Jinja page, so /admin/users?role=leader links keep working
   const filter: Filter = ROLES.find((r) => r === params.get("role")) ?? "all";
+  const status: StatusFilter = params.get("status") === "deactivated" ? "deactivated" : "active";
   const [query, setQuery] = useState(params.get("q") ?? "");
   const urlQuery = params.get("q") ?? "";
   const pendingQuery = useRef<string | null>(null);
@@ -48,11 +50,13 @@ export function useUsers() {
   const [shown, setShown] = useState<Shown | null>(null);
   const [creating, setCreating] = useState(false);
 
-  const sync = (next: { filter?: Filter; q?: string }) => {
+  const sync = (next: { filter?: Filter; status?: StatusFilter; q?: string }) => {
     const sp = new URLSearchParams();
     const f = next.filter ?? filter;
+    const s = next.status ?? status;
     const q = (next.q ?? query).trim();
     if (f !== "all") sp.set("role", f);
+    if (s !== "active") sp.set("status", s);
     if (q) sp.set("q", q);
     router.replace(sp.size ? `${pathname}?${sp}` : pathname, { scroll: false });
   };
@@ -72,9 +76,9 @@ export function useUsers() {
     return `${a.booths.length === 1 ? "Booth" : "Booths"} ${a.booths.join(", ")}`;
   };
 
-  const counts = data?.counts ?? { admin: 0, leader: 0, field: 0 };
+  const counts = data?.role_counts_by_status[status] ?? { admin: 0, leader: 0, field: 0 };
   const searched = (data?.users ?? []).filter((a) => matches(a, query));
-  const shownUsers = searched.filter((a) => filter === "all" || a.role === filter);
+  const shownUsers = searched.filter((a) => a.is_active === (status === "active") && (filter === "all" || a.role === filter));
 
   return {
     isForbidden: !!me && !isAdmin,
@@ -83,8 +87,12 @@ export function useUsers() {
     retry: () => refetch(),
 
     counts,
-    roleTiles: ROLES.map((r) => ({ role: r, label: `${ROLE_LABEL[r]}s`, value: counts[r], href: `/people?role=${r}` })),
-    filters: [{ value: "all" as Filter, label: "All", count: (data?.users ?? []).length }, ...ROLES.map((r) => ({ value: r as Filter, label: ROLE_LABEL[r], count: counts[r] }))],
+    status,
+    statusLabel: status === "active" ? "Active" : "Deactivated",
+    statusFilters: (["active", "deactivated"] as const).map((s) => ({ value: s, label: s === "active" ? "Active" : "Deactivated", count: data?.status_counts[s] })),
+    setStatus: (s: StatusFilter) => sync({ status: s }),
+    roleTiles: ROLES.map((r) => ({ role: r, label: `${ROLE_LABEL[r]}s`, value: counts[r], href: `/people?role=${r}${status === "deactivated" ? "&status=deactivated" : ""}` })),
+    filters: [{ value: "all" as Filter, label: "All", count: data?.status_counts[status] }, ...ROLES.map((r) => ({ value: r as Filter, label: ROLE_LABEL[r], count: data ? counts[r] : undefined }))],
     filter,
     setFilter: (f: Filter) => sync({ filter: f }),
     query,
@@ -93,7 +101,7 @@ export function useUsers() {
       pendingQuery.current = q.trim() === urlQuery ? null : q.trim();
       sync({ q });
     },
-    isFiltered: filter !== "all" || query.trim() !== "",
+    isFiltered: filter !== "all" || status !== "active" || query.trim() !== "",
     clear: () => {
       setQuery("");
       pendingQuery.current = urlQuery ? "" : null;

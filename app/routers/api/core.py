@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 from ...config import settings
-from ...constants import SYSTEM_ACTOR, THIS_BOOTH_ONLY, UNKNOWN_REPORTER
+from ...constants import BOOTH_PAGE_SIZE, SYSTEM_ACTOR, THIS_BOOTH_ONLY, UNKNOWN_REPORTER
 from ...db import get_db
 from ...models import AuditLog, Issue, Role, Task, User
 from ...security import (PERMISSIONS, can, csrf_token, login_required, login_user, logout_user,
@@ -160,6 +160,8 @@ def csrf(request: Request):
 def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     user, error, status = attempt_login(request, db, body.identifier or body.phone or "", body.password)
     if not user:
+        if error == "account_deactivated":
+            raise HTTPException(401, {"code": error, "message": "This account has been deactivated. Ask your admin to activate it."})
         raise HTTPException(status, error)
     return _me(user)
 
@@ -244,7 +246,7 @@ def search(q: str = "", user: User = Depends(staff_required), db: Session = Depe
     return SearchOut(
         q=r["q"],
         booths=[SearchBoothOut(id=b.id, number=b.number, village=b.village, constituency=b.constituency.name,
-                               people=len(b.assignments)) for b in r["booths"]],
+                               people=sum(a.user.is_active for a in b.assignments)) for b in r["booths"]],
         people=[SearchPersonOut(id=p.id, name=p.name, phone="" if p.role == Role.admin else p.phone or "",
                                 booths=booth_label(scope.person_booth_numbers(p, visible))
                                 if p.role == Role.field else "", role=p.role.value)
@@ -270,6 +272,7 @@ def booths(user: User = Depends(login_required), db: Session = Depends(get_db)):
 
 @router.get("/booths/page", response_model=BoothPageOut)
 def booths_page(filter: str = "All", q: str = "", after: str | None = None,
+                limit: int = Query(BOOTH_PAGE_SIZE, ge=1, le=BOOTH_PAGE_SIZE),
                 user: User = Depends(login_required), db: Session = Depends(get_db)):
     filters = ("All", "Good", "Attention", "Critical", "Uncovered")
     reason_filters = {
@@ -311,9 +314,9 @@ def booths_page(filter: str = "All", q: str = "", after: str | None = None,
     shown.sort(key=lambda s: (s.booth.number, s.booth.id))
     if cursor is not None:
         shown = [s for s in shown if (s.booth.number, s.booth.id) > cursor]
-    page = shown[:41]
-    more = len(page) > 40
-    page = page[:40]
+    page = shown[:limit + 1]
+    more = len(page) > limit
+    page = page[:limit]
     return BoothPageOut(
         items=[BoothOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, electors=s.booth.electors,
                         constituency=s.booth.constituency.name, people=[p.name for p in s.people], score=s.score,

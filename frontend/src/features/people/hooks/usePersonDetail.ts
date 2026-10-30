@@ -44,6 +44,7 @@ export function usePersonDetail() {
     error: error?.message ?? "",
     retry: () => refetch(),
     canManage: can("assign_people"),
+    canToggleActive: !!p?.can_toggle_active,
     canMessage: can("send_message") && !!p?.is_active,
     openMessage: () => openMessage.mutate(),
     openingMessage: openMessage.isPending,

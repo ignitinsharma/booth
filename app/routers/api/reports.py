@@ -1,5 +1,6 @@
 """JSON API reports routes."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from ...constants import BOOTH_PAGE_SIZE
 from sqlalchemy.orm import Session
 from ...db import get_db
 from ...models import User
@@ -40,6 +41,7 @@ def reports_overview(range: str = "7d", user: User = Depends(require_perm("view_
 
 @router.get("/reports/booths/page", response_model=ReportBoothPageOut)
 def reports_booths_page(range: str = "7d", after: str | None = None,
+                        limit: int = Query(BOOTH_PAGE_SIZE, ge=1, le=BOOTH_PAGE_SIZE),
                         user: User = Depends(require_perm("view_reports")), db: Session = Depends(get_db)):
     cursor = None
     if after is not None:
@@ -49,7 +51,7 @@ def reports_booths_page(range: str = "7d", after: str | None = None,
                 raise ValueError
         except ValueError:
             raise HTTPException(400, "Invalid report cursor") from None
-    rows, next_cursor = report_service.booth_page(db, user, report_service.clean_range(range), cursor)
+    rows, next_cursor = report_service.booth_page(db, user, report_service.clean_range(range), cursor, limit)
     return ReportBoothPageOut(
         items=[ReportBoothOut(id=s.booth.id, number=s.booth.number, village=s.booth.village,
                               people=len(s.people), done=done, overdue=s.overdue, open_issues=s.open_issues,

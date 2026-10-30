@@ -46,7 +46,8 @@ def summary(db: Session, user: User) -> dict:
         "resolved": db.scalar(issue_q.where(Issue.status == IssueStatus.resolved,
                                             Issue.resolved_at >= utcnow() - timedelta(days=7))),
     }
-    people = db.scalar(select(func.count()).select_from(scope.people_query(user).subquery()))
+    people = db.scalar(select(func.count()).select_from(
+        scope.people_query(user).where(User.is_active.is_(True)).subquery()))
     today = organisation_today(user.organisation.timezone)
     start = day_start_utc(today, user.organisation.timezone)
     end = day_start_utc(today + timedelta(days=1), user.organisation.timezone)

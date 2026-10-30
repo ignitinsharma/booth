@@ -87,7 +87,10 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User | 
     if not uid:
         return None
     user = db.get(User, uid)
-    if not user or not user.is_active or request.session.get("fp") != _session_fingerprint(user):
+    if user and not user.is_active:
+        request.session.pop("uid", None)
+        raise HTTPException(401, {"code": "account_deactivated", "message": "This account has been deactivated. Ask your admin to activate it."})
+    if not user or request.session.get("fp") != _session_fingerprint(user):
         request.session.pop("uid", None)
         return None
     now = utcnow()

@@ -15,17 +15,26 @@ class UserError(ValueError):
 
 
 def listing(db: Session, user: User, role: str = "") -> dict:
-    """The caller's organisation's accounts (role then name, at most 500), counts and constituencies."""
+    """The caller's organisation's accounts, counts and constituencies."""
     q = select(User).where(scope.org_filter(User, user)).options(
         selectinload(User.assignments).selectinload(Assignment.booth),
         selectinload(User.constituencies)).order_by(User.role, User.name)
     if role in Role.__members__:
         q = q.where(User.role == Role(role))
+    grouped = list(db.execute(select(User.role, User.is_active, func.count()).where(
+        scope.org_filter(User, user)).group_by(User.role, User.is_active)))
     return {
-        "users": list(db.scalars(q.limit(500))),
-        "counts": {r.value: n for r, n in db.execute(
-            select(User.role, func.count()).where(scope.org_filter(User, user))
-            .group_by(User.role))},
+        "users": list(db.scalars(q)),
+        "counts": {role.value: sum(n for r, _active, n in grouped if r == role) for role in Role},
+        "status_counts": {
+            "active": sum(n for _r, active, n in grouped if active),
+            "deactivated": sum(n for _r, active, n in grouped if not active),
+        },
+        "role_counts_by_status": {
+            status: {role.value: sum(n for r, active, n in grouped if r == role and active == expected)
+                     for role in Role}
+            for status, expected in (("active", True), ("deactivated", False))
+        },
         "constituencies": list(db.scalars(select(Constituency)
                                           .where(scope.org_filter(Constituency, user))
                                           .order_by(Constituency.name))),
@@ -79,5 +88,11 @@ def set_constituencies(db: Session, actor: User, target: User, constituency_ids:
 def toggle_active(db: Session, actor: User, target: User) -> None:
     if target.id == actor.id:
         raise UserError("You cannot deactivate yourself")
+    if target.is_active and target.role == Role.admin:
+        active_admins = db.scalar(select(func.count()).select_from(User).where(
+            User.organisation_id == actor.organisation_id, User.role == Role.admin,
+            User.is_active.is_(True))) or 0
+        if active_admins <= 1:
+            raise UserError("The last active admin cannot be deactivated")
     target.is_active = not target.is_active
     audit.log(db, actor, f"{target.name} {'reactivated' if target.is_active else 'deactivated'}", kind=AUDIT_ADMIN)

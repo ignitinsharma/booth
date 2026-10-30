@@ -120,18 +120,8 @@ export function DashboardSkeleton({ summaryEnabled = false }: { summaryEnabled?:
           </ul>
         </DashboardWidget>
 
-        <DashboardWidget titleWidth="w-36" className="md:col-span-6 xl:col-span-4">
-          <div className="flex flex-col gap-4">
-            {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="flex items-start gap-3">
-                <SkeletonCircle className="size-8" />
-                <div className="flex flex-1 flex-col gap-2">
-                  <SkeletonLine className="h-3.5 w-3/4" />
-                  <SkeletonLine className="h-3 w-1/2" />
-                </div>
-              </div>
-            ))}
-          </div>
+        <DashboardWidget titleWidth="w-36" footerWidth="w-36" className="md:col-span-6 xl:col-span-4">
+          <SkeletonList count={3} compact />
         </DashboardWidget>
       </div>
     </SkeletonRegion>

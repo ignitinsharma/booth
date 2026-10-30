@@ -1,5 +1,7 @@
 "use client";
 import { motion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { useEffect } from "react";
 import { CloudOff, Megaphone } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -12,10 +14,23 @@ import { fadeUp, stagger } from "@/lib/motion";
 import { useAnnouncements } from "../hooks/useAnnouncements";
 import { AnnouncementCard } from "./AnnouncementCard";
 import { NewAnnouncementButton } from "./NewAnnouncementButton";
+import { cn } from "@/lib/utils";
 
 export function AnnouncementsScreen() {
   const a = useAnnouncements();
+  const reducedMotion = useReducedMotion();
+  const { highlightId, clearLinkId, clearHighlight } = a;
   const newButton = a.canAnnounce && <NewAnnouncementButton />;
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const row = document.getElementById(`announcement-${highlightId}`);
+    if (!row) return;
+    row.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+    clearLinkId();
+    const timer = window.setTimeout(clearHighlight, 2500);
+    return () => window.clearTimeout(timer);
+  }, [highlightId, clearHighlight, clearLinkId, reducedMotion]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -52,9 +67,10 @@ export function AnnouncementsScreen() {
       ) : a.announcements.length === 0 ? (
         <EmptyState icon={Megaphone} title="No announcements yet" message="Announcements go to booth phones and can ask people to acknowledge them." action={newButton} />
       ) : (
-        <motion.ul variants={stagger} initial="hidden" animate="show" className="flex max-w-3xl flex-col gap-4">
+        <motion.ul variants={reducedMotion ? undefined : stagger} initial={reducedMotion ? false : "hidden"} animate="show" className="flex max-w-3xl flex-col gap-4">
           {a.announcements.map((x) => (
-            <motion.li key={x.id} variants={fadeUp}>
+            <motion.li key={x.id} id={`announcement-${x.id}`} variants={reducedMotion ? undefined : fadeUp}
+              className={cn("scroll-mt-6 rounded-xl", a.highlightId === x.id && "ring-2 ring-primary")}>
               <AnnouncementCard
                 title={x.title}
                 body={x.body}

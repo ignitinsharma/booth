@@ -10,7 +10,7 @@ from ...services import scope
 from ...timeutil import ago, when
 from .schemas import (
     AssignBoothOut, AssignIn, AssignOptionsOut, AssignOut, AssignPersonOut, PersonBoothOut, PersonDetailOut,
-    PersonOut, PersonTaskOut, TempPasswordOut,
+    PeopleStatusCountsOut, PersonOut, PersonTaskOut, TempPasswordOut,
 )
 from .core import _feed_out
 
@@ -23,11 +23,17 @@ def people(user: User = Depends(staff_required), db: Session = Depends(get_db)):
     d = people_service.listing(db, user)
     visible = set(db.scalars(scope.booth_ids(user)))
     return [PersonOut(id=p.id, name=p.name, phone=p.phone, is_active=p.is_active,
+                      can_toggle_active=people_service.can_toggle_active(db, user, p, visible),
                       booths=scope.person_booth_numbers(p, visible),
                       booths_label=booth_label(scope.person_booth_numbers(p, visible)),
                       tasks_done=d["task_counts"].get(p.id, (0, 0))[0],
                       tasks_total=d["task_counts"].get(p.id, (0, 0))[1], last_seen=ago(p.last_seen_at))
             for p in d["people"]]
+
+
+@router.get("/people/status-counts", response_model=PeopleStatusCountsOut)
+def people_status_counts(user: User = Depends(staff_required), db: Session = Depends(get_db)):
+    return PeopleStatusCountsOut(**people_service.status_counts(db, user))
 
 
 @router.get("/people/{person_id}", response_model=PersonDetailOut)
@@ -38,6 +44,7 @@ def person_detail(person_id: int, user: User = Depends(staff_required), db: Sess
     visible_numbers = sorted(a.booth.number for a in visible_assignments)
     return PersonDetailOut(
         id=person.id, name=person.name, phone=person.phone, is_active=person.is_active,
+        can_toggle_active=people_service.can_toggle_active(db, user, person, d["visible"]),
         last_seen=ago(person.last_seen_at), booths_label=booth_label(visible_numbers),
         booths=[PersonBoothOut(id=a.booth_id, number=a.booth.number, village=a.booth.village, is_contact=a.is_contact,
                                visible=True)

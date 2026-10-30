@@ -46,7 +46,11 @@ def test_wrong_password_and_inactive_user(db):
     user.is_active = False
     db.commit()
     try:
-        assert api_login(c, FIELD2).status_code == 400
+        blocked = api_login(c, FIELD2)
+        assert blocked.status_code == 401
+        assert blocked.json()["detail"]["code"] == "account_deactivated"
+        assert api_login(c, FIELD2, "wrong").json()["detail"] == "Email/phone or password is wrong."
+        assert api_login(c, "9888888888").json()["detail"] == "Email/phone or password is wrong."
     finally:
         user.is_active = True
         db.commit()
@@ -338,6 +342,7 @@ def test_person_detail_and_actions(leader, field, db):
     d = leader.get(f"/api/v1/people/{harpreet.id}").json()
     assert [b["number"] for b in d["booths"]] == [14, 15] and all(b["visible"] for b in d["booths"])
     assert d["tasks_done"] == sum(1 for t in d["tasks"] if t["status"] == "done")
+    assert d["can_toggle_active"] is True
     assert leader.get("/api/v1/people/999999").status_code == 404
     assert field.get(f"/api/v1/people/{harpreet.id}").status_code == 403
 
@@ -377,6 +382,94 @@ def test_person_detail_and_actions(leader, field, db):
         db.commit()
 
     assert field.post(f"/api/v1/people/{harpreet.id}/active", headers={"X-CSRF-Token": csrf}).status_code == 403
+
+
+def test_deactivation_session_scope_counts_and_coverage(admin, leader, field, db):
+    from app.models import Assignment, AuditLog, Constituency, Role
+    from app.services import stats
+    from tests.conftest import unique_phone
+
+    worker = db.scalar(select(User).where(User.phone == FIELD))
+    admin_user = db.scalar(select(User).where(User.phone == ADMIN))
+    own_booth = db.scalar(select(Booth).where(Booth.number == 14))
+    outside_const = db.scalar(select(Constituency).where(Constituency.name == "Jagraon"))
+    outside_booth = Booth(constituency=outside_const, number=996, village="Outside leader area")
+    only_booth = Booth(constituency=own_booth.constituency, number=995, village="Only worker")
+    unassigned = User(name="Unassigned status test", phone=unique_phone(), role=Role.field,
+                      password_hash=hash_password("demo1234"), organisation_id=admin_user.organisation_id)
+    db.add_all([outside_booth, only_booth, unassigned])
+    db.flush()
+    own_only = Assignment(user_id=worker.id, booth_id=only_booth.id)
+    partly_outside = Assignment(user_id=worker.id, booth_id=outside_booth.id)
+    db.add_all([own_only, partly_outside])
+    db.commit()
+    try:
+        before = leader.get("/api/v1/people/status-counts").json()
+        assert before["active"] == sum(p["is_active"] for p in leader.get("/api/v1/people").json())
+        assert unassigned.id in {p["id"] for p in leader.get("/api/v1/people").json()}
+        assert before["unassigned_active"] >= 1
+        row = next(p for p in leader.get("/api/v1/people").json() if p["id"] == unassigned.id)
+        assert row["can_toggle_active"] is False
+        assert leader.post_json(f"/api/v1/people/{unassigned.id}/active").status_code == 403
+        assert leader.get(f"/api/v1/people/{worker.id}").json()["can_toggle_active"] is True
+        assert stats.compute(db, [only_booth])[only_booth.id].covered
+
+        assert leader.post_json(f"/api/v1/people/{worker.id}/active").status_code == 204
+        db.expire_all()
+        assert worker.is_active is False
+        rejected = field.get("/api/v1/me")
+        assert rejected.status_code == 401 and rejected.json()["detail"]["code"] == "account_deactivated"
+        blocked = api_login(json_client(), FIELD)
+        assert blocked.status_code == 401 and blocked.json()["detail"]["code"] == "account_deactivated"
+        assert stats.compute(db, [only_booth])[only_booth.id].covered is False
+        assert leader.get("/api/v1/search", params={"q": "Only worker"}).json()["booths"][0]["people"] == 0
+        assert only_booth.id not in {b["id"] for b in leader.get("/api/v1/assign/options").json()["booths"] if b["covered"]}
+        assert worker.id not in {p["id"] for p in leader.get("/api/v1/messages/directory").json()["people"]}
+        assert worker.id not in {p["id"] for p in admin.get("/api/v1/messages/directory").json()["people"]}
+        assert leader.get("/api/v1/people/status-counts").json()["deactivated"] == before["deactivated"] + 1
+        accounts = admin.get("/api/v1/admin/users").json()
+        assert accounts["status_counts"]["deactivated"] == sum(not u["is_active"] for u in accounts["users"])
+        assert accounts["role_counts_by_status"]["deactivated"]["field"] >= 1
+        assert admin.get("/api/v1/dashboard").json()["people"] == accounts["role_counts_by_status"]["active"]["field"]
+        assert db.scalar(select(AuditLog).where(AuditLog.action == f"{worker.name} deactivated"))
+
+        assert leader.post_json(f"/api/v1/people/{worker.id}/active").status_code == 204
+        assert api_login(json_client(), FIELD).status_code == 200
+        assert leader.get("/api/v1/people/status-counts").json() == before
+        assert db.scalar(select(AuditLog).where(AuditLog.action == f"{worker.name} reactivated"))
+
+        assert admin.post_json(f"/api/v1/admin/users/{unassigned.id}/active").status_code == 204
+        assert leader.post_json(f"/api/v1/people/{unassigned.id}/active").status_code == 403
+        assert admin.post_json(f"/api/v1/admin/users/{unassigned.id}/active").status_code == 204
+    finally:
+        db.expire_all()
+        worker.is_active = True
+        db.delete(own_only)
+        db.delete(partly_outside)
+        db.delete(outside_booth)
+        db.delete(only_booth)
+        db.delete(unassigned)
+        db.commit()
+
+
+def test_last_active_admin_cannot_be_deactivated(admin, leader, db):
+    from app.models import Role
+    from app.services import users
+    from tests.conftest import unique_phone
+
+    current = db.scalar(select(User).where(User.phone == ADMIN))
+    inactive_admin = User(name="Inactive admin", phone=unique_phone(), role=Role.admin,
+                          password_hash=hash_password("demo1234"), organisation_id=current.organisation_id,
+                          is_active=False)
+    db.add(inactive_admin)
+    db.flush()
+    try:
+        assert admin.post_json(f"/api/v1/admin/users/{current.id}/active").status_code == 400
+        assert leader.post_json(f"/api/v1/people/{current.id}/active").status_code == 404
+        with pytest.raises(users.UserError, match="last active admin"):
+            users.toggle_active(db, inactive_admin, current)
+    finally:
+        db.rollback()
 
 
 def test_assign_api(leader, field, db):
@@ -441,6 +534,58 @@ def test_create_task_api(leader, field, db):
     if issue:
         db.expire_all()
         assert issue.follow_up_task_id == task.id and issue.status == IssueStatus.ack
+
+
+def test_admin_assigns_self_and_completes_from_pending(admin, leader, field, db):
+    from app.models import Constituency, Organisation
+    from app.timeutil import timedelta, utcnow
+
+    me = db.scalar(select(User).where(User.phone == ADMIN))
+    leader_user = db.scalar(select(User).where(User.phone == LEADER))
+    b14 = db.scalar(select(Booth).where(Booth.number == 14))
+    outsider = db.scalar(select(User).where(User.phone == "9800000005"))
+    assert all(a.user_id != me.id for a in b14.assignments)
+    options = admin.get("/api/v1/tasks/new-options").json()
+    assert me.id in {p["id"] for b in options["booths"] for p in b["people"]}
+
+    foreign_org = Organisation(name="Task self-assignment foreign org")
+    foreign_const = Constituency(organisation=foreign_org, name="Task self-assignment foreign")
+    foreign_booth = Booth(constituency=foreign_const, number=997, village="Foreign")
+    db.add_all([foreign_org, foreign_const, foreign_booth])
+    db.commit()
+    task = None
+    try:
+        assert admin.post_json("/api/v1/tasks", {"title": "No", "booth_id": foreign_booth.id,
+                                                "assignee_id": me.id}).status_code == 404
+        assert admin.post_json("/api/v1/tasks", {"title": "No", "booth_id": b14.id,
+                                                "assignee_id": outsider.id}).status_code == 400
+        assert leader.post_json("/api/v1/tasks", {"title": "No", "booth_id": b14.id,
+                                                 "assignee_id": leader_user.id}).status_code == 400
+        assert field.post_json("/api/v1/tasks", {"title": "No", "booth_id": b14.id,
+                                                "assignee_id": field.get("/api/v1/me").json()["id"]}).status_code == 403
+
+        created = admin.post_json("/api/v1/tasks", {"title": "My booth task", "booth_id": b14.id,
+                                                   "assignee_id": me.id})
+        assert created.status_code == 200
+        task = db.get(Task, created.json()["id"])
+        assert task.assignee_id == me.id and task.status.value == "pending"
+        assert any(t["id"] == task.id for t in admin.get("/api/v1/tasks").json())
+        assert admin.get(f"/api/v1/tasks/{task.id}").json()["assignee_id"] == me.id
+        task.due_at = utcnow() - timedelta(days=1)
+        db.commit()
+        badge = admin.get("/api/v1/nav-counts").json()["tasks"]
+        assert admin.post_json(f"/api/v1/tasks/{task.id}/status", {"status": "done"}).status_code == 204
+        detail = admin.get(f"/api/v1/tasks/{task.id}").json()
+        assert detail["state"] == "done"
+        assert [event["kind"] for event in detail["events"]] == ["created", "completed"]
+        assert admin.get("/api/v1/nav-counts").json()["tasks"] == badge - 1
+    finally:
+        if task is not None:
+            db.delete(task)
+        db.delete(foreign_booth)
+        db.delete(foreign_const)
+        db.delete(foreign_org)
+        db.commit()
 
 
 def test_task_detail_and_actions(leader, field, db):
@@ -609,12 +754,15 @@ def test_announcements_api(leader, field, db):
                                             "booth_ids": [b14.id, b15.id], "priority": "urgent"}).json()["id"]
     listed = lambda aid: next(x for x in leader.get("/api/v1/announcements").json() if x["id"] == aid)  # noqa: E731
     a = listed(new_id)
+    assert a["relative_time"]
     assert a["audience"] == "Booths 14 & 15" and a["priority"] == "urgent" and a["require_ack"]
     assert a["acknowledged"] == 0 and a["recipients"] == len({p.id for b in (b14, b15) for p in b.people})
     c = listed(post("/api/v1/announcements", {"title": "Contacts", "body": "Only you", "audience": "contacts",
                                               "require_ack": False}).json()["id"])
     assert c["audience"] == "24 booths · contacts only" and not c["require_ack"]
     assert [x["id"] for x in leader.get("/api/v1/announcements").json()[:2]] == [c["id"], a["id"]]
+    assert [x["id"] for x in leader.get("/api/v1/announcements?limit=1").json()] == [c["id"]]
+    assert [x["id"] for x in leader.get(f"/api/v1/announcements?limit=1&before={c['id']}").json()] == [a["id"]]
 
     db.add(Acknowledgement(announcement_id=a["id"], user_id=harpreet.id))
     db.commit()
@@ -692,9 +840,14 @@ def test_paged_booths_and_reports_keep_full_totals_and_exports(leader, field, db
         while page["next_cursor"]:
             page = leader.get(f'/api/v1/booths/page?after={page["next_cursor"]}').json()
             items.extend(page["items"])
-        assert len(first["items"]) == 40 and page["next_cursor"] is None
+        assert len(first["items"]) == 30 and page["next_cursor"] is None
         assert first["total"] == first["filtered_total"] == len(expected_booths) == len(items) == 243
         assert [b["id"] for b in items] == [b["id"] for b in sorted(expected_booths, key=lambda b: (b["number"], b["id"]))]
+        small = leader.get("/api/v1/booths/page?limit=1").json()
+        following = leader.get("/api/v1/booths/page", params={"limit": 1, "after": small["next_cursor"]}).json()
+        assert [b["id"] for b in small["items"] + following["items"]] == [b["id"] for b in items[:2]]
+        assert small["counts"] == following["counts"] == first["counts"]
+        assert leader.get("/api/v1/booths/page?limit=40").status_code == 422
         filtered = leader.get("/api/v1/booths/page?filter=Uncovered&q=Page%20village").json()
         assert filtered["filtered_total"] == filtered["counts"]["Uncovered"] == 219
         assert filtered["counts"]["All"] == 219
@@ -715,6 +868,7 @@ def test_paged_booths_and_reports_keep_full_totals_and_exports(leader, field, db
             overview = leader.get(f"/api/v1/reports/overview?range={rng}").json()
             assert overview["range"] == rng and overview["summary"] == legacy["summary"]
             page = leader.get(f"/api/v1/reports/booths/page?range={rng}").json()
+            assert len(page["items"]) == 30
             report_booths = page["items"]
             while page["next_cursor"]:
                 page = leader.get(f'/api/v1/reports/booths/page?range={rng}&after={page["next_cursor"]}').json()
@@ -723,6 +877,11 @@ def test_paged_booths_and_reports_keep_full_totals_and_exports(leader, field, db
             assert len({b["id"] for b in report_booths}) == len(report_booths)
             assert [(b["score"], b["id"]) for b in report_booths] == sorted(
                 (b["score"], b["id"]) for b in legacy["booths"])
+            short_page = leader.get(f"/api/v1/reports/booths/page?range={rng}&limit=1").json()
+            next_page = leader.get("/api/v1/reports/booths/page", params={
+                "range": rng, "limit": 1, "after": short_page["next_cursor"],
+            }).json()
+            assert [b["id"] for b in short_page["items"] + next_page["items"]] == [b["id"] for b in report_booths[:2]]
 
             page = leader.get(f"/api/v1/reports/people/page?range={rng}").json()
             report_people = page["items"]
@@ -741,6 +900,7 @@ def test_paged_booths_and_reports_keep_full_totals_and_exports(leader, field, db
         assert field.get("/api/v1/reports/booths/page").status_code == 403
         assert field.get("/api/v1/reports/people/page").status_code == 403
         assert leader.get("/api/v1/reports/booths/page?after=bad").status_code == 400
+        assert leader.get("/api/v1/reports/booths/page?limit=40").status_code == 422
         assert leader.get("/api/v1/reports/people/page?after=bad").status_code == 400
     finally:
         db.execute(delete(Booth).where(Booth.id.in_(booth_ids)))

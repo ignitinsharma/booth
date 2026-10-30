@@ -36,7 +36,7 @@ export function UsersScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Three role levels"
+        eyebrow={`${u.statusLabel} accounts`}
         title="People"
         actions={
           <Button onClick={u.openCreate} disabled={u.isLoading || !!u.error}>
@@ -49,6 +49,8 @@ export function UsersScreen() {
         <EmptyState icon={CloudOff} title="Couldn't load accounts" message={u.error} action={<Button variant="outline" onClick={u.retry}>Try again</Button>} />
       ) : (
         <>
+          <PageTabs label="Account status" items={u.statusFilters} value={u.status} onChange={u.setStatus} />
+          <p className="text-xs text-text-subtle">{u.statusLabel} accounts by role</p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {u.isLoading
               ? [0, 1, 2].map((i) => <SkeletonStatCard key={i} iconVariant="bare" />)
@@ -138,7 +140,7 @@ export function UsersScreen() {
           c?.kind === "reset"
             ? "Their current password stops working and every device they're signed in on is signed out. You'll see the new temporary password once."
             : c?.account.is_active
-              ? "They can't sign in until you reactivate them. Their history stays."
+              ? "They will be signed out immediately and will not be able to log in until you reactivate the account."
               : "They can sign in again with their current password."
         }
         confirmLabel={c?.kind === "reset" ? "Reset password" : c?.account.is_active ? "Deactivate" : "Reactivate"}

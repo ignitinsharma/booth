@@ -29,7 +29,7 @@ type Props = {
 
 export function AccountRow(p: Props) {
   return (
-    <li className={cn("flex items-start gap-3 rounded-md px-3 py-3 transition-colors hover:bg-surface-hover", ACCOUNT_COLUMNS, p.busy && "opacity-60")}>
+    <li className={cn("flex items-start gap-3 rounded-md px-3 py-3 transition-colors hover:bg-surface-hover", ACCOUNT_COLUMNS, (p.busy || !p.isActive) && "opacity-60")}>
       <span className="flex min-w-0 flex-1 flex-col gap-1 md:contents">
         <span className="flex min-w-0 flex-col">
           <span className="flex items-center gap-2">
@@ -41,7 +41,7 @@ export function AccountRow(p: Props) {
               <span className="truncate text-sm font-semibold text-text">{p.name}</span>
             )}
             {p.isMe && <span className="shrink-0 text-xs text-text-subtlest">(you)</span>}
-            {!p.isActive && <Lozenge>Inactive</Lozenge>}
+            {!p.isActive && <Lozenge>Deactivated</Lozenge>}
           </span>
           <span className="truncate text-xs tabular-nums text-text-subtle">{p.phone ?? p.email ?? "—"}</span>
         </span>

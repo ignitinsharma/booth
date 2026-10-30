@@ -6,7 +6,7 @@ export const reportsApi = {
   overview: (range: ReportRange, signal?: AbortSignal) =>
     api.get<ReportOverview>(`/reports/overview?range=${range}`, { signal }),
   boothPage: (range: ReportRange, after: string | null, signal?: AbortSignal) =>
-    api.get<ReportBoothPage>(`/reports/booths/page?range=${range}${after ? `&after=${encodeURIComponent(after)}` : ""}`, { signal }),
+    api.get<ReportBoothPage>(`/reports/booths/page?range=${range}&limit=30${after ? `&after=${encodeURIComponent(after)}` : ""}`, { signal }),
   personPage: (range: ReportRange, after: string | null, signal?: AbortSignal) =>
     api.get<ReportPersonPage>(`/reports/people/page?range=${range}${after ? `&after=${encodeURIComponent(after)}` : ""}`, { signal }),
   // plain links: the browser downloads the file with the session cookie

@@ -6,6 +6,7 @@ export type Announcement = {
   priority: "normal" | "high" | "urgent";
   audience: string;
   when: string;
+  relative_time?: string | null;
   created_by: string | null;
   require_ack: boolean;
   acknowledged: number;

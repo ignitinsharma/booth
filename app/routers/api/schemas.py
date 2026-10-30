@@ -254,11 +254,18 @@ class PersonOut(BaseModel):
     name: str
     phone: str
     is_active: bool
+    can_toggle_active: bool
     booths: list[int]
     booths_label: str  # "Booths 14 & 15", "No booths"
     tasks_done: int
     tasks_total: int
     last_seen: str
+
+
+class PeopleStatusCountsOut(BaseModel):
+    active: int
+    deactivated: int
+    unassigned_active: int
 
 
 class PersonBoothOut(BaseModel):
@@ -282,6 +289,7 @@ class PersonDetailOut(BaseModel):
     name: str
     phone: str
     is_active: bool
+    can_toggle_active: bool
     last_seen: str
     booths_label: str
     booths: list[PersonBoothOut]
@@ -546,6 +554,7 @@ class AnnouncementOut(BaseModel):
     priority: str  # normal | high | urgent
     audience: str  # "Booths 14 & 15 · contacts only", "24 booths"
     when: str
+    relative_time: str | None = None
     created_by: str | None
     require_ack: bool
     acknowledged: int
@@ -732,6 +741,8 @@ class ConstituencyOptionOut(BaseModel):
 class AccountsOut(BaseModel):
     users: list[AccountOut]       # role then name
     counts: dict[str, int]        # per role
+    status_counts: dict[str, int]
+    role_counts_by_status: dict[str, dict[str, int]]
     constituencies: list[ConstituencyOptionOut]
     is_tenant: bool
 
