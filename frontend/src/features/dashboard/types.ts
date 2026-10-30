@@ -1,5 +1,4 @@
 /** GET /api/v1/dashboard (DashboardOut in app/routers/api.py) */
-import type { ActivityItem } from "@/components/shared/ActivityList";
 import type { Health } from "@/lib/health";
 
 export type AttentionBooth = {
@@ -24,7 +23,6 @@ export type Dashboard = {
   uncovered: number;
   issues: { urgent: number; open: number; resolved: number };
   attention: AttentionBooth[];
-  feed: ActivityItem[];
   reason_groups: {
     reason: "no_assignment" | "serious_issues" | "overdue_tasks" | "inactive_3_days" | "no_updates_7_days";
     count: number;

@@ -119,7 +119,8 @@ def test_dashboard(leader, field, db):
     assert d["health"] == expected["counts"] and sum(d["health"].values()) == 24
     assert d["issues"] == expected["issues"]
     assert [a["number"] for a in d["attention"]] == [s.booth.number for s in expected["attention"]]
-    assert len(d["feed"]) == len(expected["feed"]) and d["feed"][0]["when"]
+    assert d["activities_today"] == expected["activities_today"]
+    assert "feed" not in d
     assert d["greeting"].startswith("Good")
     assert field.get("/api/v1/dashboard").status_code == 403
 
@@ -1953,7 +1954,8 @@ def test_leader_person_and_reports_hide_another_constituency(admin, leader, db):
         detail = leader.get(f"/api/v1/people/{person.id}").json()
         assert 999 not in [b["number"] for b in detail["booths"]]
         assert task.id not in [t["id"] for t in detail["tasks"]]
-        assert audit.id not in [e["id"] for e in leader.get("/api/v1/dashboard").json()["feed"]]
+        assert audit.id in [e["id"] for e in admin.get("/api/v1/activity", params={"booth_id": outside.id}).json()["items"]]
+        assert leader.get("/api/v1/activity", params={"booth_id": outside.id}).status_code == 404
         listed = next(p for p in leader.get("/api/v1/people").json() if p["id"] == person.id)
         assert 999 not in listed["booths"]
         assignable = next(p for p in leader.get("/api/v1/assign/options").json()["people"]
@@ -2274,8 +2276,6 @@ def test_activity_keeps_ambiguous_old_messages_without_duplicate_entries(leader,
         assert len(list(csv.reader(io.StringIO(export.text.lstrip("\ufeff"))))) == 42
         booth_feed = leader.get(f"/api/v1/booths/{booth.id}").json()["feed"]
         assert {row["id"] for row in booth_feed if row["action"] == action} == {row.id for row in old_rows}
-        dashboard_feed = leader.get("/api/v1/dashboard").json()["feed"]
-        assert all(row["id"] not in {entry.id for entry in generated_rows} for row in dashboard_feed)
         person_feed = leader.get(f"/api/v1/people/{worker.id}").json()["feed"]
         assert all(row["id"] not in {entry.id for entry in generated_rows} for row in person_feed)
     finally:

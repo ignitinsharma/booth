@@ -124,7 +124,7 @@ def _duplicate_legacy_ids(db: Session, user: User, filters: ActivityFilter) -> s
 
 def deduplicate_rows(db: Session, user: User, rows: list[AuditLog], limit: int,
                      booth_id: int | None = None, person_id: int | None = None) -> list[AuditLog]:
-    """Apply the same legacy handling to the short dashboard, booth and person feeds."""
+    """Apply the same legacy handling to the short booth and person feeds."""
     if not rows:
         return []
     dates = [row.created_at for row in rows]
