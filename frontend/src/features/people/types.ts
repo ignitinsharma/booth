@@ -7,6 +7,7 @@ export type Person = {
   name: string;
   phone: string;
   is_active: boolean;
+  can_toggle_active: boolean;
   booths: number[];
   booths_label: string;
   tasks_done: number;
@@ -20,6 +21,7 @@ export type PersonDetail = {
   name: string;
   phone: string;
   is_active: boolean;
+  can_toggle_active: boolean;
   last_seen: string;
   booths_label: string;
   booths: { id: number; number: number; village: string; is_contact: boolean; visible: boolean }[];

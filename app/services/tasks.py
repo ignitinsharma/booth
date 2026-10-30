@@ -29,6 +29,10 @@ def new_options(db: Session, user: User, booth: int | None, person: int | None, 
                            title=f"Follow up on issue #{iss.id}", instructions=iss.text)
     people = {b.id: [{"id": a.user.id, "name": a.user.name} for a in b.assignments if a.user.is_active]
               for b in booths}
+    if user.role == Role.admin:
+        for choices in people.values():
+            if not any(person["id"] == user.id for person in choices):
+                choices.append({"id": user.id, "name": user.name})
     return {"booths": booths, "people_by_booth": people, "prefill": prefill, "today": local_today().isoformat()}
 
 
@@ -38,7 +42,8 @@ def create(db: Session, user: User, *, title: str, booth_id: int, assignee_id: i
     booth = scope.get_booth(db, user, booth_id)  # 404 outside the user's scope
     assignee = None
     if assignee_id:
-        assignee = next((a.user for a in booth.assignments if a.user_id == assignee_id), None)
+        assignee = user if user.role == Role.admin and assignee_id == user.id else next(
+            (a.user for a in booth.assignments if a.user_id == assignee_id), None)
         if not assignee:
             raise TaskError("That person is not assigned to this booth")
     due_at = None

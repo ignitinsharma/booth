@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 import { authApi, meKey } from "../api";
 import type { Me } from "../types";
 import { clearOfflineData } from "@/lib/offline-cache";
+import { ApiError } from "@/lib/api";
+import { toastManager } from "@/components/ui/ToastProvider";
+import { resetBlockedQueue } from "@/features/field/offline/queue";
 
 /** Only same-site paths, so ?next= can't send people to another website. */
 function safeNext(next: string | null) {
@@ -33,8 +36,14 @@ export function useLoginForm() {
     mutationFn: () => authApi.login(identifier, password),
     onSuccess: (user) => {
       clearOfflineData(); // a different person may be signing in on this phone
+      resetBlockedQueue(user.id);
       queryClient.setQueryData(meKey, user); // the shell renders without another request
       router.replace(home(user, next));
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "account_deactivated") {
+        toastManager.add({ title: "This account has been deactivated. Ask your admin to activate it.", type: "error" });
+      }
     },
   });
 

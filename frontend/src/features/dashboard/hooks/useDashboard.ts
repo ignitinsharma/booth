@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { tasksApi } from "@/features/tasks/api";
+import { announcementsApi } from "@/features/announcements/api";
 import { HEALTH, type Health } from "@/lib/health";
 import { PRIORITY } from "@/lib/status";
 import { dashboardApi } from "../api";
@@ -28,8 +29,9 @@ export function useDashboard() {
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ["dashboard"],
     queryFn: dashboardApi.get,
-    refetchInterval: 30_000, // keeps the live activity feed fresh
+    refetchInterval: 30_000,
   });
+  const announcements = useQuery({ queryKey: ["announcements", "dashboard"], queryFn: () => announcementsApi.list(3) });
   // same query as the Tasks page, so the two share one cache
   const tasks = useQuery({ queryKey: ["tasks"], queryFn: tasksApi.list, enabled: can("create_task") });
   const overdue = (tasks.data ?? []).filter((t) => t.overdue);
@@ -101,6 +103,9 @@ export function useDashboard() {
       priority: PRIORITY[t.priority],
     })),
 
-    feed: data?.feed ?? [],
+    announcements: announcements.data ?? [],
+    announcementsLoading: announcements.isPending,
+    announcementsError: announcements.error?.message ?? "",
+    retryAnnouncements: () => announcements.refetch(),
   };
 }

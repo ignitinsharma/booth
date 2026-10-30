@@ -6,7 +6,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
-from ..constants import AUDIT_ADMIN
+from ..constants import AUDIT_ADMIN, BOOTH_PAGE_SIZE
 from ..labels import HEALTH, booth_label
 from ..models import Assignment, Booth, DailyUpdate, Issue, Task, TaskStatus, User
 from ..timeutil import day_start_utc, local_today, timedelta, utcnow
@@ -93,15 +93,16 @@ def overview(db: Session, user: User, rng: str) -> dict:
     }
 
 
-def booth_page(db: Session, user: User, rng: str, after: tuple[int, int] | None):
+def booth_page(db: Session, user: User, rng: str, after: tuple[int, int] | None,
+               limit: int = BOOTH_PAGE_SIZE):
     """Score is computed across the visible scope, then a score/id cursor selects the page."""
     st = stats.compute(db, scope.booths(db, user))
     ordered = sorted(st.values(), key=lambda s: (s.score, s.booth.id))
     if after is not None:
         ordered = [s for s in ordered if (s.score, s.booth.id) > after]
-    page = ordered[:41]
-    more = len(page) > 40
-    page = page[:40]
+    page = ordered[:limit + 1]
+    more = len(page) > limit
+    page = page[:limit]
     start_date, since = _since(rng)
     ids = [s.booth.id for s in page]
     done = dict(db.execute(select(Task.booth_id, func.count()).where(

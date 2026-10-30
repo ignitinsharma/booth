@@ -33,7 +33,7 @@ export function LoginScreen({ variant }: Props) {
 
         <form onSubmit={form.submit} className="flex flex-col gap-5" noValidate>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="identifier">{isAdmin ? "Email" : "Phone number"}</Label>
+            <Label htmlFor="identifier">{isAdmin ? "Email" : "User ID"}</Label>
             <Input
               id="identifier"
               type={isAdmin ? "email" : "tel"}

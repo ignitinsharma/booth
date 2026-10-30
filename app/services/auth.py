@@ -93,9 +93,11 @@ def attempt_login(request: Request, db: Session, identifier: str, password: str)
     user = db.scalar(select(User).where(User.email == email)) if "@" in email else None
     if not user and phone:
         user = db.scalar(select(User).where(User.phone == phone))
-    if not user or not user.is_active or not verify_password(password, user.password_hash):
+    if not user or not verify_password(password, user.password_hash):
         record_failed_login(key)
         return None, "Email/phone or password is wrong.", 400
+    if not user.is_active:
+        return None, "account_deactivated", 401
     clear_failed_logins(key)
     login_user(request, user)
     return user, "", 200

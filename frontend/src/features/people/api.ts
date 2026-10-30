@@ -3,6 +3,7 @@ import type { AssignInput, AssignOptions, AssignResult, Person, PersonDetail } f
 
 export const peopleApi = {
   list: () => api.get<Person[]>("/people"),
+  statusCounts: () => api.get<{ active: number; deactivated: number; unassigned_active: number }>("/people/status-counts"),
   get: (id: number) => api.get<PersonDetail>(`/people/${id}`),
   removeBooth: (id: number, boothId: number) => api.post<void>(`/people/${id}/booths/${boothId}/remove`),
   makeContact: (id: number, boothId: number) => api.post<void>(`/people/${id}/booths/${boothId}/contact`),

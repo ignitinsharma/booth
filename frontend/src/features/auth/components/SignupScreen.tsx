@@ -45,7 +45,7 @@ export function SignupScreen() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="phone">Recovery phone</Label>
+            <Label htmlFor="phone">User ID</Label>
             <Input
               id="phone"
               type="tel"

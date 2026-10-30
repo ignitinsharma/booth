@@ -26,6 +26,16 @@ def listing(db: Session, user: User, q: str = "") -> dict:
     return {"people": people, "task_counts": task_counts, "multi": multi, "q": q}
 
 
+def status_counts(db: Session, user: User) -> dict[str, int]:
+    visible = scope.people_query(user).subquery()
+    by_status = dict(db.execute(select(visible.c.is_active, func.count()).group_by(visible.c.is_active)).all())
+    unassigned = db.scalar(select(func.count()).select_from(User).where(
+        User.id.in_(scope.people_query(user).with_only_columns(User.id)),
+        User.is_active.is_(True), ~User.assignments.any())) or 0
+    return {"active": by_status.get(True, 0), "deactivated": by_status.get(False, 0),
+            "unassigned_active": unassigned}
+
+
 def detail(db: Session, user: User, person: User) -> dict:
     """A person's tasks, recent actions (only booths the viewer can see) and the viewer's visible booth ids."""
     tasks = list(db.scalars(select(Task).where(Task.assignee_id == person.id,
@@ -64,8 +74,21 @@ def make_contact(db: Session, actor: User, person: User, booth: Booth) -> bool:
 
 
 def toggle_active(db: Session, actor: User, person: User) -> None:
+    if not can_toggle_active(db, actor, person):
+        raise HTTPException(403, "You cannot change this person's account status")
     person.is_active = not person.is_active
     audit.log(db, actor, f"{person.name} {'reactivated' if person.is_active else 'deactivated'}", kind=AUDIT_ADMIN)
+
+
+def can_toggle_active(db: Session, actor: User, person: User, visible_booth_ids: set[int] | None = None) -> bool:
+    if actor.role == Role.admin:
+        return person.organisation_id == actor.organisation_id and person.id != actor.id
+    if actor.role != Role.leader or person.role != Role.field:
+        return False
+    if visible_booth_ids is not None:
+        return any(a.booth_id in visible_booth_ids for a in person.assignments)
+    return db.scalar(select(Assignment.id).where(
+        Assignment.user_id == person.id, Assignment.booth_id.in_(scope.booth_ids(actor))).limit(1)) is not None
 
 
 def reset_password(db: Session, actor: User, person: User) -> str:
@@ -81,7 +104,7 @@ def assign_options(db: Session, user: User) -> dict:
     booths = scope.booths(db, user)
     people = list(db.scalars(scope.people_query(user).where(User.is_active.is_(True)).order_by(User.name)
                              .options(selectinload(User.assignments))))
-    covered = {a.booth_id for b in booths for a in b.assignments}
+    covered = {a.booth_id for b in booths for a in b.assignments if a.user.is_active}
     visible = {b.id for b in booths}
     return {"booths": booths, "people": people, "covered": covered,
             "person_booths": {p.id: [a.booth_id for a in p.assignments if a.booth_id in visible] for p in people}}

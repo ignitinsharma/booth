@@ -12,9 +12,11 @@ import { fadeUp, stagger } from "@/lib/motion";
 import { useAnnouncements } from "../hooks/useAnnouncements";
 import { AnnouncementCard } from "./AnnouncementCard";
 import { NewAnnouncementButton } from "./NewAnnouncementButton";
+import { cn } from "@/lib/utils";
 
 export function AnnouncementsScreen() {
   const a = useAnnouncements();
+  const reducedMotion = a.reducedMotion;
   const newButton = a.canAnnounce && <NewAnnouncementButton />;
 
   return (
@@ -52,9 +54,10 @@ export function AnnouncementsScreen() {
       ) : a.announcements.length === 0 ? (
         <EmptyState icon={Megaphone} title="No announcements yet" message="Announcements go to booth phones and can ask people to acknowledge them." action={newButton} />
       ) : (
-        <motion.ul variants={stagger} initial="hidden" animate="show" className="flex max-w-3xl flex-col gap-4">
+        <motion.ul variants={reducedMotion ? undefined : stagger} initial={reducedMotion ? false : "hidden"} animate="show" className="flex max-w-3xl flex-col gap-4">
           {a.announcements.map((x) => (
-            <motion.li key={x.id} variants={fadeUp}>
+            <motion.li key={x.id} id={`announcement-${x.id}`} variants={reducedMotion ? undefined : fadeUp}
+              className={cn("scroll-mt-6 rounded-xl", a.highlightId === x.id && "ring-2 ring-primary")}>
               <AnnouncementCard
                 title={x.title}
                 body={x.body}

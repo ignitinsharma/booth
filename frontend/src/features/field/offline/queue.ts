@@ -92,13 +92,18 @@ export async function sendOrQueue<T>(userId: number, a: Action): Promise<{ queue
 }
 
 let flushing = false;
+const blockedUsers = new Set<number>();
+
+export function resetBlockedQueue(userId: number) {
+  blockedUsers.delete(userId);
+}
 
 /**
  * Send waiting items in order. Rejected by the server (400/403/404/410: e.g. the task was reassigned or the upload expired) → moved to
  * the "couldn't send" list. No signal or a server error → stop and keep the rest for next time. Returns how many went.
  */
 export async function flush(userId: number): Promise<number> {
-  if (flushing || !navigator.onLine) return 0;
+  if (flushing || !navigator.onLine || blockedUsers.has(userId)) return 0;
   flushing = true;
   let sent = 0;
   try {
@@ -107,7 +112,10 @@ export async function flush(userId: number): Promise<number> {
         await send(item.path, item.body);
         sent += 1;
       } catch (e) {
-        if (item.path === "/m/daily" && e instanceof ApiError && e.status === 409 &&
+        if (e instanceof ApiError && e.code === "account_deactivated") {
+          blockedUsers.add(userId);
+          break; // keep this and all later items for after reactivation
+        } else if (item.path === "/m/daily" && e instanceof ApiError && e.status === 409 &&
             e.code === "already_submitted_by_you") {
           // A queued retry can arrive after the original submission succeeded.
           sent += 1;

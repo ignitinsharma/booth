@@ -1,6 +1,7 @@
 """Shared string constants: API paths, upload workflow, audit/event kinds and repeated messages."""
 
 API_PREFIX = "/api/v1"
+BOOTH_PAGE_SIZE = 30
 UPLOADS_PREFIX = f"{API_PREFIX}/uploads"
 UPLOADS_PATH = "/uploads"
 MEDIA_PREFIX = "/media"

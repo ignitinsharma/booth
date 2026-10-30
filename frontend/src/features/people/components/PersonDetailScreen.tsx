@@ -63,7 +63,7 @@ export function PersonDetailScreen() {
           title={
             <span className="flex flex-wrap items-center gap-3">
               {p.name}
-              <Lozenge tone={p.is_active ? "success" : "neutral"}>{p.is_active ? "Active" : "Inactive"}</Lozenge>
+              <Lozenge tone={p.is_active ? "success" : "neutral"}>{p.is_active ? "Active" : "Deactivated"}</Lozenge>
             </span>
           }
           actions={
@@ -135,9 +135,9 @@ export function PersonDetailScreen() {
                 >
                   Reset password
                 </ConfirmButton>
-                <ConfirmButton
+                {d.canToggleActive && <ConfirmButton
                   title={`${p.is_active ? "Deactivate" : "Reactivate"} ${p.name}?`}
-                  description={p.is_active ? "They are signed out and can't sign in until reactivated." : "They can sign in again."}
+                  description={p.is_active ? "They will be signed out immediately and will not be able to log in until you reactivate the account." : "They can sign in again with their current password."}
                   confirmLabel={p.is_active ? "Deactivate" : "Reactivate"}
                   destructive={p.is_active}
                   onConfirm={d.toggleActive}
@@ -146,7 +146,7 @@ export function PersonDetailScreen() {
                   variant="ghost"
                 >
                   {p.is_active ? "Deactivate" : "Reactivate"}
-                </ConfirmButton>
+                </ConfirmButton>}
               </CardContent>
             </Card>
           )}
