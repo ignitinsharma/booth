@@ -48,11 +48,15 @@ def _unread_ids(user: User):
         AnnouncementRead.user_id == user.id, AnnouncementRead.read_at.is_(None))
 
 
-def unread_count(db: Session, user: User) -> int:
+def unread_count_query(user: User) -> Select:
     visible_ids = visible(user).with_only_columns(Announcement.id)
-    return db.scalar(select(func.count()).select_from(AnnouncementRead).where(
+    return select(func.count()).select_from(AnnouncementRead).where(
         AnnouncementRead.user_id == user.id, AnnouncementRead.read_at.is_(None),
-        AnnouncementRead.announcement_id.in_(visible_ids))) or 0
+        AnnouncementRead.announcement_id.in_(visible_ids))
+
+
+def unread_count(db: Session, user: User) -> int:
+    return db.scalar(unread_count_query(user)) or 0
 
 
 def page(db: Session, user: User, *, status: str | None = None, before: int | None = None,

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 from fastapi import HTTPException
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -235,8 +235,8 @@ def summaries(db: Session, user: User, limit: int = 50) -> list[ThreadSummary]:
     return out
 
 
-def unread_by_thread(db: Session, user: User, thread_ids: list[int] | None = None) -> dict[int, int]:
-    q = (select(Message.thread_id, func.count())
+def unread_by_thread_query(user: User, thread_ids: list[int] | None = None) -> Select:
+    q = (select(Message.thread_id, func.count().label("unread"))
          .join(Thread, Thread.id == Message.thread_id)
          .outerjoin(ThreadMember, and_(ThreadMember.thread_id == Message.thread_id, ThreadMember.user_id == user.id))
          .where(Message.sender_id != user.id, visible_filter(user),
@@ -246,7 +246,16 @@ def unread_by_thread(db: Session, user: User, thread_ids: list[int] | None = Non
          .group_by(Message.thread_id))
     if thread_ids is not None:
         q = q.where(Message.thread_id.in_(thread_ids))
-    return {tid: n for tid, n in db.execute(q)}
+    return q
+
+
+def unread_by_thread(db: Session, user: User, thread_ids: list[int] | None = None) -> dict[int, int]:
+    return {tid: n for tid, n in db.execute(unread_by_thread_query(user, thread_ids))}
+
+
+def unread_total_query(user: User) -> Select:
+    unread = unread_by_thread_query(user).subquery()
+    return select(func.coalesce(func.sum(unread.c.unread), 0))
 
 
 def unread_total(db: Session, user: User) -> int:

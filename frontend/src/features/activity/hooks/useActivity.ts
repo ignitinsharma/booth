@@ -34,6 +34,7 @@ export function useActivity() {
   const [boothSearch, setBoothSearch] = useState("");
   const [downloading, setDownloading] = useState(false);
   const downloadingRef = useRef(false);
+  const fetchingNextRef = useRef(false);
   const kind = KINDS.find((item) => item.value === params.get("kind"))?.value ?? "all";
   const view = params.get("view") === "table" ? "table" : "feed";
   const order = params.get("order") === "asc" ? "asc" : "desc";
@@ -51,11 +52,16 @@ export function useActivity() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
     enabled,
-    gcTime: 0,
+    staleTime: 0,
+    gcTime: 3 * 60_000,
   });
   const options = useQuery({ queryKey: ["activity", "options"], queryFn: activityApi.options, enabled });
   const fetchNextPage = pages.fetchNextPage;
-  const loadMore = useCallback(() => { void fetchNextPage(); }, [fetchNextPage]);
+  const loadMore = useCallback(() => {
+    if (!pages.hasNextPage || pages.isFetching || fetchingNextRef.current) return;
+    fetchingNextRef.current = true;
+    void fetchNextPage().finally(() => { fetchingNextRef.current = false; });
+  }, [fetchNextPage, pages.hasNextPage, pages.isFetching]);
 
   const updateUrl = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());

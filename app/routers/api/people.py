@@ -21,7 +21,7 @@ router = APIRouter()
 @router.get("/people", response_model=list[PersonOut])
 def people(user: User = Depends(staff_required), db: Session = Depends(get_db)):
     d = people_service.listing(db, user)
-    visible = set(db.scalars(scope.booth_ids(user)))
+    visible = d["visible"]
     return [PersonOut(id=p.id, name=p.name, phone=p.phone, is_active=p.is_active,
                       can_toggle_active=people_service.can_toggle_active(db, user, p, visible),
                       booths=scope.person_booth_numbers(p, visible),

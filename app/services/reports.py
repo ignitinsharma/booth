@@ -4,7 +4,7 @@ import io
 
 from fastapi.responses import StreamingResponse
 from sqlalchemy import case, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..constants import AUDIT_ADMIN, BOOTH_PAGE_SIZE
 from ..labels import HEALTH, booth_label
@@ -81,16 +81,17 @@ def overview(db: Session, user: User, rng: str) -> dict:
     ids = scope.booth_ids(user)
     assigned = select(Assignment.id).join(User).where(
         Assignment.booth_id == Booth.id, User.is_active.is_(True)).exists()
-    return {
-        "booths": db.scalar(select(func.count()).select_from(Booth).where(Booth.id.in_(ids))) or 0,
-        "people": db.scalar(select(func.count()).select_from(scope.people_query(user).subquery())) or 0,
-        "done": db.scalar(select(func.count()).select_from(Task).where(
-            Task.booth_id.in_(ids), Task.status == TaskStatus.done, Task.completed_at >= since)) or 0,
-        "issues": db.scalar(select(func.count()).select_from(Issue).where(
-            Issue.booth_id.in_(ids), Issue.created_at >= since)) or 0,
-        "uncovered": db.scalar(select(func.count()).select_from(Booth).where(
-            Booth.id.in_(ids), ~assigned)) or 0,
-    }
+    counts = db.execute(select(
+        select(func.count()).select_from(Booth).where(Booth.id.in_(ids)).scalar_subquery(),
+        select(func.count()).select_from(scope.people_query(user).subquery()).scalar_subquery(),
+        select(func.count()).select_from(Task).where(
+            Task.booth_id.in_(ids), Task.status == TaskStatus.done, Task.completed_at >= since).scalar_subquery(),
+        select(func.count()).select_from(Issue).where(
+            Issue.booth_id.in_(ids), Issue.created_at >= since).scalar_subquery(),
+        select(func.count()).select_from(Booth).where(Booth.id.in_(ids), ~assigned).scalar_subquery(),
+    )).one()
+    return {"booths": counts[0], "people": counts[1], "done": counts[2],
+            "issues": counts[3], "uncovered": counts[4]}
 
 
 def booth_page(db: Session, user: User, rng: str, after: tuple[int, int] | None,
@@ -121,7 +122,8 @@ def person_page(db: Session, user: User, rng: str, after: tuple[str, int] | None
     if after is not None:
         name, person_id = after
         q = q.where(or_(User.name > name, (User.name == name) & (User.id > person_id)))
-    people = list(db.scalars(q.order_by(User.name, User.id).limit(41)))
+    people = list(db.scalars(q.order_by(User.name, User.id).limit(41)
+                             .options(selectinload(User.assignments).selectinload(Assignment.booth))))
     more = len(people) > 40
     people = people[:40]
     rows = people_rows(db, user, rng, people)

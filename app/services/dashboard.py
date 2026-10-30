@@ -1,11 +1,23 @@
 """Leader dashboard numbers."""
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..models import AuditLog, Issue, IssueStatus, Priority, User
 from ..timeutil import day_start_utc, organisation_today, timedelta, utcnow
 from . import audit, scope, stats
+
+
+def issue_counts(db: Session, user: User) -> dict[str, int]:
+    ids = scope.booth_ids(user)
+    open_states = (IssueStatus.open, IssueStatus.ack)
+    urgent, open_count, resolved = db.execute(select(
+        func.sum(case(((Issue.status.in_(open_states)) & (Issue.priority == Priority.urgent), 1), else_=0)),
+        func.sum(case((Issue.status.in_(open_states), 1), else_=0)),
+        func.sum(case(((Issue.status == IssueStatus.resolved) &
+                       (Issue.resolved_at >= utcnow() - timedelta(days=7)), 1), else_=0)),
+    ).where(Issue.booth_id.in_(ids))).one()
+    return {"urgent": int(urgent or 0), "open": int(open_count or 0), "resolved": int(resolved or 0)}
 
 
 def summary(db: Session, user: User) -> dict:
@@ -37,15 +49,7 @@ def summary(db: Session, user: User) -> dict:
             "total": len(critical),
         }
 
-    ids = scope.booth_ids(user)
-    open_states = (IssueStatus.open, IssueStatus.ack)
-    issue_q = select(func.count()).select_from(Issue).where(Issue.booth_id.in_(ids))
-    issues = {
-        "urgent": db.scalar(issue_q.where(Issue.status.in_(open_states), Issue.priority == Priority.urgent)),
-        "open": db.scalar(issue_q.where(Issue.status.in_(open_states))),
-        "resolved": db.scalar(issue_q.where(Issue.status == IssueStatus.resolved,
-                                            Issue.resolved_at >= utcnow() - timedelta(days=7))),
-    }
+    issues = issue_counts(db, user)
     people = db.scalar(select(func.count()).select_from(
         scope.people_query(user).where(User.is_active.is_(True)).subquery()))
     today = organisation_today(user.organisation.timezone)

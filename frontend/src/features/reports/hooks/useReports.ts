@@ -28,6 +28,8 @@ export function useReports() {
   const view: "booths" | "people" = params.get("view") === "people" ? "people" : "booths";
   const [downloading, setDownloading] = useState<"booths" | "people" | null>(null);
   const downloadingRef = useRef(false);
+  const fetchingBoothsRef = useRef(false);
+  const fetchingPeopleRef = useRef(false);
 
   const overview = useQuery({
     queryKey: ["reports", range, "overview"],
@@ -39,8 +41,8 @@ export function useReports() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
     enabled: view === "booths",
-    staleTime: Infinity,
-    gcTime: 0,
+    staleTime: 0,
+    gcTime: 3 * 60_000,
   });
   const people = useInfiniteQuery({
     queryKey: ["reports", range, "people", "page"],
@@ -48,14 +50,22 @@ export function useReports() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
     enabled: view === "people",
-    staleTime: Infinity,
-    gcTime: 0,
+    staleTime: 0,
+    gcTime: 3 * 60_000,
   });
 
   const fetchBooths = booths.fetchNextPage;
   const fetchPeople = people.fetchNextPage;
-  const loadMoreBooths = useCallback(() => { void fetchBooths(); }, [fetchBooths]);
-  const loadMorePeople = useCallback(() => { void fetchPeople(); }, [fetchPeople]);
+  const loadMoreBooths = useCallback(() => {
+    if (!booths.hasNextPage || booths.isFetching || fetchingBoothsRef.current) return;
+    fetchingBoothsRef.current = true;
+    void fetchBooths().finally(() => { fetchingBoothsRef.current = false; });
+  }, [fetchBooths, booths.hasNextPage, booths.isFetching]);
+  const loadMorePeople = useCallback(() => {
+    if (!people.hasNextPage || people.isFetching || fetchingPeopleRef.current) return;
+    fetchingPeopleRef.current = true;
+    void fetchPeople().finally(() => { fetchingPeopleRef.current = false; });
+  }, [fetchPeople, people.hasNextPage, people.isFetching]);
 
   const navigate = (nextRange: ReportRange, nextView: "booths" | "people") => {
     const sp = new URLSearchParams();

@@ -39,7 +39,7 @@ def _direct_person_id(thread, user):
 @router.get("/messages/directory", response_model=MessageDirectoryOut)
 def message_directory(user: User = Depends(login_required), db: Session = Depends(get_db)):
     booths = list(db.scalars(select(Booth).where(Booth.id.in_(scope.booth_ids(user))).order_by(Booth.number)))
-    return {"people": message_policy.directory_for(user),
+    return {"people": message_policy.directory_for(db, user),
             "booths": [{"id": b.id, "number": b.number, "village": b.village} for b in booths]}
 
 

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 from ...config import settings
 from ...constants import BOOTH_PAGE_SIZE, SYSTEM_ACTOR, THIS_BOOTH_ONLY, UNKNOWN_REPORTER
 from ...db import get_db
-from ...models import AuditLog, Issue, Role, Task, User
+from ...models import Assignment, AuditLog, Booth, Issue, Role, Task, User
 from ...security import (PERMISSIONS, can, csrf_token, login_required, login_user, logout_user,
                          require_perm, staff_required)
 from ...labels import ISSUE_KIND, booth_label
@@ -139,13 +139,15 @@ def activity_csv(from_date: date | None = Query(None, alias="from"), to_date: da
                                         "Households", "Notes", "Tasks done (24h)", "Legacy problem"], rows)
 
 
-def _me(user: User) -> MeOut:
+def _me(user: User, db: Session) -> MeOut:
     org = user.organisation
     phone = mask_phone(user.phone) if user.role == Role.admin else user.phone
     campaign = org.name if org else "Campaign"
+    booths = list(db.scalars(select(Booth.number).join(Assignment).where(
+        Assignment.user_id == user.id).order_by(Booth.number)))
     return MeOut(id=user.id, name=user.name, phone=phone, email=user.email, role=user.role.value,
                  organisation=OrganisationSummaryOut(id=org.id, name=org.name, is_tenant=org.is_tenant) if org else None,
-                 booths=user.booth_numbers,
+                 booths=booths,
                  permissions=[key for key, _label, _grants in PERMISSIONS if can(user, key)],
                  campaign=campaign, summary_enabled=settings.summary_enabled)
 
@@ -163,7 +165,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
         if error == "account_deactivated":
             raise HTTPException(401, {"code": error, "message": "This account has been deactivated. Ask your admin to activate it."})
         raise HTTPException(status, error)
-    return _me(user)
+    return _me(user, db)
 
 
 @router.post("/auth/signup", response_model=MeOut)
@@ -187,7 +189,7 @@ def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(500, "Something went wrong. Please try again.")
 
     login_user(request, user)
-    return _me(user)
+    return _me(user, db)
 
 
 @router.post("/auth/logout", status_code=204)
@@ -214,8 +216,8 @@ def account_password(body: PasswordIn, request: Request, user: User = Depends(lo
 
 
 @router.get("/me", response_model=MeOut)
-def me(user: User = Depends(login_required)):
-    return _me(user)
+def me(user: User = Depends(login_required), db: Session = Depends(get_db)):
+    return _me(user, db)
 
 
 @router.get("/nav-counts", response_model=NavCountsOut)

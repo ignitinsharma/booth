@@ -23,7 +23,7 @@ def listing(db: Session, user: User, q: str = "") -> dict:
         .group_by(Task.assignee_id))}
     visible = set(db.scalars(scope.booth_ids(user)))
     multi = sum(1 for p in people if sum(a.booth_id in visible for a in p.assignments) > 1)
-    return {"people": people, "task_counts": task_counts, "multi": multi, "q": q}
+    return {"people": people, "task_counts": task_counts, "multi": multi, "q": q, "visible": visible}
 
 
 def status_counts(db: Session, user: User) -> dict[str, int]:
