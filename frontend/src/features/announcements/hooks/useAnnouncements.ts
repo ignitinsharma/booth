@@ -1,6 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
+import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { plural } from "@/lib/format";
@@ -9,6 +10,7 @@ import { announcementsApi } from "../api";
 import type { Announcement } from "../types";
 
 export function useAnnouncements() {
+  const reducedMotion = useReducedMotion();
   const queryClient = useQueryClient();
   const { can } = useMe();
   const idParam = useSearchParams().get("id");
@@ -53,6 +55,16 @@ export function useAnnouncements() {
     return () => { cancelled = true; };
   }, [targetId, data, additional]);
 
+  useEffect(() => {
+    if (!highlightId) return;
+    const row = document.getElementById(`announcement-${highlightId}`);
+    if (!row) return;
+    row.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+    clearLinkId();
+    const timer = window.setTimeout(clearHighlight, 2500);
+    return () => window.clearTimeout(timer);
+  }, [highlightId, clearHighlight, clearLinkId, reducedMotion]);
+
   const remind = useMutation({
     mutationFn: announcementsApi.remind,
     onSuccess: () => Promise.all(["announcements", "message-threads"].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
@@ -62,9 +74,8 @@ export function useAnnouncements() {
     isLoading: isPending,
     error: error?.message ?? "",
     retry: () => refetch(),
+    reducedMotion,
     highlightId,
-    clearHighlight,
-    clearLinkId,
     canAnnounce: can("announce"),
     remind: (id: number) => remind.mutate(id),
     remindingId: remind.isPending ? remind.variables : null,

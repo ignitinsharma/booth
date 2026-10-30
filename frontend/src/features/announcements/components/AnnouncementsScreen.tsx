@@ -1,7 +1,5 @@
 "use client";
 import { motion } from "motion/react";
-import { useReducedMotion } from "motion/react";
-import { useEffect } from "react";
 import { CloudOff, Megaphone } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -18,19 +16,8 @@ import { cn } from "@/lib/utils";
 
 export function AnnouncementsScreen() {
   const a = useAnnouncements();
-  const reducedMotion = useReducedMotion();
-  const { highlightId, clearLinkId, clearHighlight } = a;
+  const reducedMotion = a.reducedMotion;
   const newButton = a.canAnnounce && <NewAnnouncementButton />;
-
-  useEffect(() => {
-    if (!highlightId) return;
-    const row = document.getElementById(`announcement-${highlightId}`);
-    if (!row) return;
-    row.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
-    clearLinkId();
-    const timer = window.setTimeout(clearHighlight, 2500);
-    return () => window.clearTimeout(timer);
-  }, [highlightId, clearHighlight, clearLinkId, reducedMotion]);
 
   return (
     <div className="flex flex-col gap-6">
