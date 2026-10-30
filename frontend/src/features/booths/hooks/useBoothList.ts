@@ -37,10 +37,13 @@ export function useBoothList() {
     queryFn: ({ pageParam, signal }) => boothsApi.page(filter, query.trim(), pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
-    gcTime: 0,
+    staleTime: 0,
+    gcTime: 3 * 60_000,
   });
   const fetchNextPage = pages.fetchNextPage;
-  const loadMore = useCallback(() => { void fetchNextPage(); }, [fetchNextPage]);
+  const loadMore = useCallback(() => {
+    if (pages.hasNextPage && !pages.isFetching) void fetchNextPage();
+  }, [fetchNextPage, pages.hasNextPage, pages.isFetching]);
 
   // keep filter + search in the URL so links and refreshes restore the view
   const sync = (next: { filter?: BoothFilter; q?: string }) => {

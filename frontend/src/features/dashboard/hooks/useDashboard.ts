@@ -30,6 +30,7 @@ export function useDashboard() {
     queryKey: ["dashboard"],
     queryFn: dashboardApi.get,
     refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
   const announcements = useQuery({ queryKey: ["announcements", "dashboard"], queryFn: () => announcementsApi.list(3) });
   // same query as the Tasks page, so the two share one cache

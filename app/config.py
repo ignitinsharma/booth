@@ -79,6 +79,7 @@ class Settings:
         self.summary_max_input_chars = max(500, int(env("SUMMARY_MAX_INPUT_CHARS", "6000")))
         self.summary_temperature = float(env("SUMMARY_TEMPERATURE", "0.2"))
         self.summary_include_direct = _env_bool("SUMMARY_INCLUDE_DIRECT", True)
+        self.perf_log = _env_bool("PERF_LOG", False)
         # Booth health score weights (must sum to 1.0) — configurable per campaign
         self.score_weights = {
             "activity": float(env("SCORE_W_ACTIVITY", "0.25")),

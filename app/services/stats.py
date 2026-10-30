@@ -49,42 +49,56 @@ def compute(db: Session, booths: list[Booth]) -> dict[int, BoothStats]:
     stats = {b.id: BoothStats(booth=b, people=[a.user for a in b.assignments if a.user.is_active]) for b in booths}
 
     not_done = Task.status != TaskStatus.done
-    for bid, pending, overdue, done_recent, total_recent in db.execute(
+    task_counts = (
         select(Task.booth_id,
-               func.sum(case((not_done, 1), else_=0)),
-               func.sum(case((and_(not_done, Task.due_at < now), 1), else_=0)),
-               func.sum(case((and_(Task.status == TaskStatus.done, Task.created_at >= since14), 1), else_=0)),
-               func.sum(case((Task.created_at >= since14, 1), else_=0)))
-        .where(Task.booth_id.in_(ids)).group_by(Task.booth_id)):
-        s = stats[bid]
-        s.pending, s.overdue, s.done_recent, s.total_recent = (int(x or 0) for x in
-                                                               (pending, overdue, done_recent, total_recent))
+               func.sum(case((not_done, 1), else_=0)).label("pending"),
+               func.sum(case((and_(not_done, Task.due_at < now), 1), else_=0)).label("overdue"),
+               func.sum(case((and_(Task.status == TaskStatus.done, Task.created_at >= since14), 1), else_=0))
+               .label("done_recent"),
+               func.sum(case((Task.created_at >= since14, 1), else_=0)).label("total_recent"))
+        .where(Task.booth_id.in_(ids)).group_by(Task.booth_id).subquery())
 
     serious = Issue.priority.in_((Priority.high, Priority.urgent))
-    for bid, open_n, serious_n in db.execute(
-        select(Issue.booth_id, func.count(), func.sum(case((serious, 1), else_=0)))
-        .where(Issue.booth_id.in_(ids), Issue.status.in_(OPEN_ISSUE)).group_by(Issue.booth_id)):
-        stats[bid].open_issues, stats[bid].serious_issues = int(open_n), int(serious_n or 0)
+    issue_counts = (
+        select(Issue.booth_id, func.count().label("open_issues"),
+               func.sum(case((serious, 1), else_=0)).label("serious_issues"))
+        .where(Issue.booth_id.in_(ids), Issue.status.in_(OPEN_ISSUE)).group_by(Issue.booth_id).subquery())
 
     week_ago = local_today() - timedelta(days=6)
-    for bid, days in db.execute(
-        select(DailyUpdate.booth_id, func.count(func.distinct(DailyUpdate.date)))
-        .where(DailyUpdate.booth_id.in_(ids), DailyUpdate.date >= week_ago).group_by(DailyUpdate.booth_id)):
-        stats[bid].update_days = int(days)
+    update_counts = (
+        select(DailyUpdate.booth_id, func.count(func.distinct(DailyUpdate.date)).label("update_days"))
+        .where(DailyUpdate.booth_id.in_(ids), DailyUpdate.date >= week_ago)
+        .group_by(DailyUpdate.booth_id).subquery())
 
     # last activity = latest of task events, issues, daily updates, booth-thread messages
-    sources = [
-        select(Task.booth_id, func.max(TaskEvent.created_at)).join(TaskEvent.task)
-        .where(Task.booth_id.in_(ids)).group_by(Task.booth_id),
-        select(Issue.booth_id, func.max(Issue.created_at)).where(Issue.booth_id.in_(ids)).group_by(Issue.booth_id),
-        select(DailyUpdate.booth_id, func.max(DailyUpdate.created_at))
-        .where(DailyUpdate.booth_id.in_(ids)).group_by(DailyUpdate.booth_id),
-        select(Thread.booth_id, func.max(Message.created_at)).join(Message.thread)
-        .where(Thread.booth_id.in_(ids)).group_by(Thread.booth_id),
-    ]
-    for q in sources:
-        for bid, latest in db.execute(q):
-            stats[bid].last_activity = _latest(stats[bid].last_activity, latest)
+    task_activity = (select(Task.booth_id, func.max(TaskEvent.created_at).label("latest"))
+                     .join(TaskEvent.task).where(Task.booth_id.in_(ids)).group_by(Task.booth_id).subquery())
+    issue_activity = (select(Issue.booth_id, func.max(Issue.created_at).label("latest"))
+                      .where(Issue.booth_id.in_(ids)).group_by(Issue.booth_id).subquery())
+    update_activity = (select(DailyUpdate.booth_id, func.max(DailyUpdate.created_at).label("latest"))
+                       .where(DailyUpdate.booth_id.in_(ids)).group_by(DailyUpdate.booth_id).subquery())
+    message_activity = (select(Thread.booth_id, func.max(Message.created_at).label("latest"))
+                        .join(Message.thread).where(Thread.booth_id.in_(ids)).group_by(Thread.booth_id).subquery())
+    query = (select(Booth.id, task_counts.c.pending, task_counts.c.overdue, task_counts.c.done_recent,
+                    task_counts.c.total_recent, issue_counts.c.open_issues, issue_counts.c.serious_issues,
+                    update_counts.c.update_days, task_activity.c.latest, issue_activity.c.latest,
+                    update_activity.c.latest, message_activity.c.latest)
+             .outerjoin(task_counts, task_counts.c.booth_id == Booth.id)
+             .outerjoin(issue_counts, issue_counts.c.booth_id == Booth.id)
+             .outerjoin(update_counts, update_counts.c.booth_id == Booth.id)
+             .outerjoin(task_activity, task_activity.c.booth_id == Booth.id)
+             .outerjoin(issue_activity, issue_activity.c.booth_id == Booth.id)
+             .outerjoin(update_activity, update_activity.c.booth_id == Booth.id)
+             .outerjoin(message_activity, message_activity.c.booth_id == Booth.id)
+             .where(Booth.id.in_(ids)))
+    for (bid, pending, overdue, done_recent, total_recent, open_issues, serious_issues,
+         update_days, last_task, last_issue, last_update, last_message) in db.execute(query):
+        s = stats[bid]
+        s.pending, s.overdue, s.done_recent, s.total_recent = (
+            int(value or 0) for value in (pending, overdue, done_recent, total_recent))
+        s.open_issues, s.serious_issues, s.update_days = (
+            int(value or 0) for value in (open_issues, serious_issues, update_days))
+        s.last_activity = _latest(last_task, last_issue, last_update, last_message)
 
     for s in stats.values():
         _score(s, now)
