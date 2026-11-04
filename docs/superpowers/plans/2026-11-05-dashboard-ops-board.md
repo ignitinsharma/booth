@@ -9,7 +9,7 @@ Dashboard order: Overview, Daily summary when enabled, Booth map, Operations boa
 ## Chunks
 
 - [x] 1. Verify base, create branch, and write this plan.
-- [ ] 2. Add board response models, pagination utilities, tasks endpoint, and focused tests.
+- [x] 2. Add board response models, pagination utilities, tasks endpoint, and focused tests.
 - [ ] 3. Add issues, announcements, and people endpoints and tests. Inspect indexes first; stop before any needed migration.
 - [ ] 4. Add scoped task nudge through direct messaging, one per task per hour, and tests; stop if schema or more than roughly 40 lines of wiring are needed.
 - [ ] 5. Add shared board components and query hook, lazy shell, dashboard placement and removal, and matching skeleton.
