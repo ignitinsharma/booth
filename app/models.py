@@ -180,6 +180,10 @@ class Assignment(Base):
 
 class Task(Base):
     __tablename__ = "tasks"
+    __table_args__ = (
+        Index("ix_tasks_board_due", "booth_id", "status", "due_at", "id"),
+        Index("ix_tasks_board_done", "booth_id", "status", "completed_at", "id"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     booth_id: Mapped[int] = mapped_column(ForeignKey("booths.id", ondelete="CASCADE"), index=True)
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
@@ -223,6 +227,7 @@ class TaskEvent(Base):
 
 class Issue(Base):
     __tablename__ = "issues"
+    __table_args__ = (Index("ix_issues_board_created", "booth_id", "status", "created_at", "id"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     booth_id: Mapped[int] = mapped_column(ForeignKey("booths.id", ondelete="CASCADE"), index=True)
     reported_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
@@ -356,7 +361,10 @@ class Acknowledgement(Base):
 
 class DailyUpdate(Base):
     __tablename__ = "daily_updates"
-    __table_args__ = (UniqueConstraint("booth_id", "update_day", name="uq_daily_updates_booth_update_day"),)
+    __table_args__ = (
+        UniqueConstraint("booth_id", "update_day", name="uq_daily_updates_booth_update_day"),
+        Index("ix_daily_updates_user_date", "user_id", "date"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     booth_id: Mapped[int] = mapped_column(ForeignKey("booths.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)

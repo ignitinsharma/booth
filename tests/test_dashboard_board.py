@@ -4,9 +4,10 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy import delete, select
 
-from app.models import Booth, Task, TaskStatus, User
+from app.models import (Announcement, AnnouncementRead, Assignment, Booth, Constituency,
+                        DailyUpdate, Issue, IssueStatus, Organisation, Role, Task, TaskStatus, User)
 from app.services.dashboard_board import due_label
-from app.timeutil import utcnow
+from app.timeutil import organisation_today, utcnow
 from tests.conftest import FIELD
 
 
@@ -78,4 +79,123 @@ def test_task_board_keyset_cursor_and_limit(admin, db):
         assert admin.get("/api/v1/dashboard/board/tasks?column=overdue&limit=31").status_code == 422
     finally:
         db.execute(delete(Task).where(Task.id.in_(ids)))
+        db.commit()
+
+
+def test_issue_board_columns_and_cursor(admin, field, db):
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    base = utcnow()
+    issues = [Issue(booth_id=booth.id, text=f"Board issue {n}", status=state,
+                    created_at=base + timedelta(seconds=n))
+              for n, state in enumerate((IssueStatus.open, IssueStatus.ack,
+                                         IssueStatus.resolved, IssueStatus.dismissed))]
+    db.add_all(issues)
+    db.commit()
+    ids = {issue.id for issue in issues}
+    try:
+        expected = {"new": {issues[0].id}, "acknowledged": {issues[1].id},
+                    "resolved": {issues[2].id, issues[3].id}}
+        for column, match in expected.items():
+            page = admin.get(f"/api/v1/dashboard/board/issues?column={column}&limit=30").json()
+            assert {item["id"] for item in page["items"] if item["id"] in ids} == match
+            assert "counts" in page
+        assert field.get("/api/v1/dashboard/board/issues?column=new").status_code == 403
+        assert admin.get("/api/v1/dashboard/board/issues?column=new&cursor=bad").status_code == 400
+    finally:
+        db.execute(delete(Issue).where(Issue.id.in_(ids)))
+        db.commit()
+
+
+def test_announcement_board_read_receipts_and_zero_denominator(admin, db):
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    workers = list(db.scalars(select(User).where(User.role == Role.field).limit(2)))
+    announcements = [Announcement(title=f"Board announcement {n}", body="Message body", booths=[booth])
+                     for n in range(2)]
+    db.add_all(announcements)
+    db.flush()
+    db.add_all([AnnouncementRead(announcement_id=announcements[0].id, user_id=workers[0].id,
+                                 read_at=utcnow()),
+                AnnouncementRead(announcement_id=announcements[0].id, user_id=workers[1].id)])
+    db.commit()
+    ids = {ann.id for ann in announcements}
+    try:
+        page = admin.get("/api/v1/dashboard/board/announcements?limit=2").json()
+        rows = {item["id"]: item for item in page["items"] if item["id"] in ids}
+        assert rows[announcements[0].id]["read_pct"] == 50
+        assert rows[announcements[0].id]["read_count"] == 1
+        assert rows[announcements[1].id]["recipient_count"] == 0
+        assert rows[announcements[1].id]["read_pct"] == 0
+    finally:
+        db.execute(delete(Announcement).where(Announcement.id.in_(ids)))
+        db.commit()
+
+
+def test_people_board_checkins_and_silence(admin, db):
+    org = db.scalar(select(Organisation).where(Organisation.is_tenant.is_(False)))
+    constituency = db.scalar(select(Constituency).where(Constituency.organisation_id == org.id))
+    worker = User(name="Board Checkin Worker", phone=None, password_hash="unused", role=Role.field,
+                  organisation_id=org.id)
+    booth = Booth(number=99998, village="Board test", constituency_id=constituency.id)
+    db.add_all([worker, booth])
+    db.flush()
+    db.add(Assignment(user_id=worker.id, booth_id=booth.id, is_contact=True))
+    db.commit()
+    today = organisation_today(org.timezone)
+    try:
+        page = admin.get("/api/v1/dashboard/board/people?limit=20").json()
+        row = next(item for item in page["items"] if item["id"] == worker.id)
+        assert row["is_lead"] and row["booths"] == [booth.number]
+        assert row["silent_days"] is None and row["status"] == "silent"
+        assert row["checkin_days"] == [False] * 7
+        update = DailyUpdate(booth_id=booth.id, user_id=worker.id, date=today - timedelta(days=1),
+                             update_day=today - timedelta(days=1), summary="Checked in")
+        db.add(update)
+        db.commit()
+        row = next(item for item in admin.get("/api/v1/dashboard/board/people?limit=20").json()["items"]
+                   if item["id"] == worker.id)
+        assert row["silent_days"] == 1 and row["status"] == "on_track"
+        assert row["checkin_days"][-2:] == [True, False]
+        update.date = today - timedelta(days=2)
+        update.update_day = update.date
+        db.commit()
+        row = next(item for item in admin.get("/api/v1/dashboard/board/people?limit=20").json()["items"]
+                   if item["id"] == worker.id)
+        assert row["silent_days"] == 2 and row["status"] == "silent"
+    finally:
+        db.execute(delete(DailyUpdate).where(DailyUpdate.user_id == worker.id))
+        db.execute(delete(Assignment).where(Assignment.user_id == worker.id))
+        db.execute(delete(User).where(User.id == worker.id))
+        db.execute(delete(Booth).where(Booth.id == booth.id))
+        db.commit()
+
+
+def test_board_endpoints_hide_foreign_organisation(admin, leader, db):
+    foreign = Organisation(name="Board foreign tenant", is_tenant=True)
+    db.add(foreign)
+    db.flush()
+    constituency = Constituency(organisation_id=foreign.id, name="Other constituency")
+    db.add(constituency)
+    db.flush()
+    booth = Booth(constituency_id=constituency.id, number=99999, village="Other")
+    person = User(name="Foreign board worker", organisation_id=foreign.id, role=Role.field,
+                  password_hash="unused")
+    db.add_all([booth, person])
+    db.flush()
+    db.add_all([Assignment(booth_id=booth.id, user_id=person.id),
+                Task(booth_id=booth.id, title="Foreign board task", due_at=datetime(2020, 1, 1)),
+                Issue(booth_id=booth.id, text="Foreign board issue"),
+                Announcement(title="Foreign board announcement", body="Hidden", booths=[booth])])
+    db.commit()
+    try:
+        for client in (admin, leader):
+            assert all(item["title"] != "Foreign board task" for item in client.get(
+                "/api/v1/dashboard/board/tasks?column=overdue&limit=30").json()["items"])
+            assert all(item["text"] != "Foreign board issue" for item in client.get(
+                "/api/v1/dashboard/board/issues?column=new&limit=30").json()["items"])
+            assert all(item["title"] != "Foreign board announcement" for item in client.get(
+                "/api/v1/dashboard/board/announcements?limit=30").json()["items"])
+            assert all(item["id"] != person.id for item in client.get(
+                "/api/v1/dashboard/board/people?limit=20").json()["items"])
+    finally:
+        db.execute(delete(Organisation).where(Organisation.id == foreign.id))
         db.commit()
