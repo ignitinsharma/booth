@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { CalendarClock, ChevronDown, CircleCheck, ClipboardX, CloudOff, RotateCcw } from "lucide-react";
+import { CalendarClock, ChevronDown, CircleCheck, ClipboardX, CloudOff, Play, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -71,6 +71,10 @@ export function TaskDetailContent({ d, back }: { d: ReturnType<typeof useTaskDet
                 {t.isDone ? (
                   <Button variant="outline" onClick={d.reopen} disabled={d.busy}>
                     <RotateCcw /> Reopen
+                  </Button>
+                ) : t.isOnHold ? (
+                  <Button onClick={d.resume} disabled={d.busy}>
+                    <Play /> Resume task
                   </Button>
                 ) : (
                   <Button onClick={d.complete} disabled={d.busy}>

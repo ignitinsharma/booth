@@ -13,7 +13,7 @@ export type Task = {
   due: string;
   overdue: boolean;
   /** Stored status; `status` shows "overdue" instead when late. */
-  state: "pending" | "progress" | "done";
+  state: "pending" | "progress" | "on_hold" | "done";
 };
 
 /** GET /api/v1/tasks/new-options and POST /api/v1/tasks (app/routers/api.py) */
@@ -35,7 +35,7 @@ export type TaskInput = {
 };
 
 /** GET /api/v1/tasks/{id} (TaskDetailOut in app/routers/api.py) */
-export type TaskEventKind = "created" | "started" | "progress" | "completed" | "reopened" | "extended" | "reassigned" | "note";
+export type TaskEventKind = "created" | "started" | "on_hold" | "resumed" | "progress" | "completed" | "reopened" | "extended" | "reassigned" | "note";
 export type TaskDetail = {
   id: number;
   title: string;
@@ -49,6 +49,8 @@ export type TaskDetail = {
   status: Task["status"];
   state: Task["state"];
   overdue: boolean;
+  /** UTC timestamp; the backend stores datetimes without a timezone suffix. */
+  due_at: string | null;
   due: string;
   created_by: string | null;
   people: { id: number; name: string }[];

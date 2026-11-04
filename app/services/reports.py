@@ -52,7 +52,8 @@ def people_rows(db: Session, user: User, rng: str, people: list[User] | None = N
     tasks = {uid: (int(d or 0), int(o or 0)) for uid, d, o in db.execute(
         select(Task.assignee_id,
                func.sum(case(((Task.status == TaskStatus.done) & (Task.completed_at >= since), 1), else_=0)),
-               func.sum(case(((Task.status != TaskStatus.done) & (Task.due_at < now), 1), else_=0)))
+               func.sum(case(((Task.status.in_((TaskStatus.pending, TaskStatus.progress))) &
+                              (Task.due_at < now), 1), else_=0)))
         .where(Task.assignee_id.in_(ids), Task.booth_id.in_(booth_ids)).group_by(Task.assignee_id))}
     issues = dict(db.execute(select(Issue.reported_by_id, func.count()).where(
         Issue.reported_by_id.in_(ids), Issue.booth_id.in_(booth_ids),

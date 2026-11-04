@@ -23,7 +23,7 @@ from ...services.nav import nav_counts
 from .schemas import (
     ActivityEntryOut, ActivityOptionOut, ActivityOptionsOut, ActivityPageOut, ActivityStatsOut,
     AttentionOut, AttentionReasonGroupOut, BoothDetailOut, BoothIssueOut, BoothOut, BoothPageOut, BoothPersonOut,
-    BoothTaskOut, CriticalLeadingCauseOut, DashboardOut, FeedDailyUpdateOut, FeedOut,
+    BoothTaskOut, CriticalLeadingCauseOut, DashboardBoothMapOut, DashboardOut, FeedDailyUpdateOut, FeedOut,
     LoginIn, MeOut, NavCountsOut, OrganisationSummaryOut, PasswordIn, ResetPasswordIn, ScorePartOut, SearchBoothOut, SearchIssueOut,
     SearchOut, SearchPersonOut, SearchTaskOut, SignupIn,
 )
@@ -230,6 +230,8 @@ def dashboard(user: User = Depends(staff_required), db: Session = Depends(get_db
     return DashboardOut(
         greeting=greeting(), date=long_date(), booths=d["booth_count"], people=d["people_count"],
         activities_today=d["activities_today"], health=d["counts"], uncovered=d["uncovered"], issues=d["issues"],
+        booth_map=[DashboardBoothMapOut(id=s.booth.id, number=s.booth.number, village=s.booth.village,
+                                        score=s.score, status=s.status) for s in d["booth_map"]],
         attention=[AttentionOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, score=s.score,
                                 status=s.status, covered=s.covered, open_issues=s.open_issues, overdue=s.overdue,
                                 last_activity=ago(s.last_activity)) for s in d["attention"]],
@@ -264,7 +266,8 @@ def booths(user: User = Depends(login_required), db: Session = Depends(get_db)):
     return [BoothOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, electors=s.booth.electors,
                      constituency=s.booth.constituency.name, people=[p.name for p in s.people], score=s.score,
                      covered=any(p.role == Role.field and p.is_active for p in s.people),
-                     status=s.status, pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues,
+                     status=s.status, pending_tasks=s.pending, on_hold_tasks=s.on_hold,
+                     overdue_tasks=s.overdue, open_issues=s.open_issues,
                      last_activity=s.last_activity, last_active=ago(s.last_activity),
                      attention_reasons=list(stats.attention_reasons(s, now))) for s in st.values()]
 
@@ -320,7 +323,8 @@ def booths_page(filter: str = "All", q: str = "", after: str | None = None,
         items=[BoothOut(id=s.booth.id, number=s.booth.number, village=s.booth.village, electors=s.booth.electors,
                         constituency=s.booth.constituency.name, people=[p.name for p in s.people], score=s.score,
                         covered=any(p.role == Role.field and p.is_active for p in s.people), status=s.status,
-                        pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues,
+                        pending_tasks=s.pending, on_hold_tasks=s.on_hold,
+                        overdue_tasks=s.overdue, open_issues=s.open_issues,
                         last_activity=s.last_activity, last_active=ago(s.last_activity),
                         attention_reasons=list(stats.attention_reasons(s, now))) for s in page],
         next_cursor=f"{page[-1].booth.number}:{page[-1].booth.id}" if more else None,
@@ -346,7 +350,8 @@ def booth_detail(booth_id: int, user: User = Depends(staff_required), db: Sessio
         contact=booth.contact.name if booth.contact else None, score=s.score, status=s.status,
         score_parts=[ScorePartOut(key=k, label=stats.COMPONENT_LABELS[k], value=v, weight=round(weights[k] * 100))
                      for k, v in s.components.items()],
-        pending_tasks=s.pending, overdue_tasks=s.overdue, open_issues=s.open_issues, update_days=s.update_days,
+        pending_tasks=s.pending, on_hold_tasks=s.on_hold, overdue_tasks=s.overdue,
+        open_issues=s.open_issues, update_days=s.update_days,
         last_active=ago(s.last_activity),
         people=[BoothPersonOut(id=p.id, name=p.name, phone=p.phone, is_active=p.is_active,
                                is_contact=bool(booth.contact and booth.contact.id == p.id),

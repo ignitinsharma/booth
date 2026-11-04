@@ -1,5 +1,5 @@
 import {
-  CalendarClock, CircleCheck, CirclePlay, CirclePlus, MessageSquareText, PencilLine, RotateCcw, UserRoundCog, type LucideIcon,
+  CalendarClock, CircleCheck, CirclePause, CirclePlay, CirclePlus, MessageSquareText, PencilLine, RotateCcw, UserRoundCog, type LucideIcon,
 } from "lucide-react";
 import { MediaImage } from "@/components/shared/MediaImage";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,8 @@ import type { TaskDetail, TaskEventKind } from "../types";
 const KIND: Record<TaskEventKind, { icon: LucideIcon; label: string; className: string }> = {
   created: { icon: CirclePlus, label: "Created", className: "bg-neutral-subtle text-text-subtle" },
   started: { icon: CirclePlay, label: "Started", className: "bg-info-subtle text-primary" },
+  on_hold: { icon: CirclePause, label: "Put on hold", className: "bg-warning-subtle text-warning-subtle-text" },
+  resumed: { icon: CirclePlay, label: "Resumed", className: "bg-info-subtle text-primary" },
   progress: { icon: PencilLine, label: "Progress update", className: "bg-info-subtle text-primary" },
   completed: { icon: CircleCheck, label: "Completed", className: "bg-success-subtle text-success" },
   reopened: { icon: RotateCcw, label: "Reopened", className: "bg-warning-subtle text-warning-subtle-text" },

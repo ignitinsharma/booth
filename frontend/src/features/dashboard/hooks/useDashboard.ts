@@ -74,6 +74,8 @@ export function useDashboard() {
       canAssign: can("assign_people"),
     },
 
+    boothMap: data && { booths: data.booth_map, counts: data.health },
+
     attention: (data?.reason_groups ?? []).filter((group) => group.count > 0).map((group) => ({
       key: group.reason,
       count: group.count,

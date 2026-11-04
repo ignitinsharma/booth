@@ -12,7 +12,7 @@ from ...services import scope
 from ...services import users as user_service
 from ...timeutil import ago
 from .schemas import (
-    AccountCreatedOut, AccountIn, AccountOut, AccountsOut, ConstituencyIdsIn, ConstituencyOptionOut,
+    AccountCreatedOut, AccountIn, AccountNameCheckOut, AccountOut, AccountsOut, ConstituencyIdsIn, ConstituencyOptionOut,
     CreatedOut, ImportCredentialOut, ImportOut, ImportProblemOut, NameIn, TempPasswordOut,
 )
 
@@ -56,10 +56,17 @@ def admin_users(user: User = Depends(admin_required), db: Session = Depends(get_
 def admin_create_user(body: AccountIn, user: User = Depends(admin_required), db: Session = Depends(get_db)):
     try:
         new, password = user_service.create(db, user, **body.model_dump())
+    except user_service.DuplicateName as e:
+        raise HTTPException(409, {"code": "duplicate_name", "message": str(e)})
     except user_service.UserError as e:
         raise HTTPException(400, str(e))
     db.commit()
     return AccountCreatedOut(id=new.id, name=new.name, phone=new.phone, password=password)
+
+
+@router.get("/admin/users/name-check", response_model=AccountNameCheckOut)
+def admin_name_check(name: str = "", user: User = Depends(admin_required), db: Session = Depends(get_db)):
+    return AccountNameCheckOut(exists=user_service.name_exists(db, user, name))
 
 
 @router.post("/admin/users/{user_id}/constituencies", status_code=204)

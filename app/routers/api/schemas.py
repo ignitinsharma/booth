@@ -134,6 +134,14 @@ class CriticalLeadingCauseOut(BaseModel):
     total: int
 
 
+class DashboardBoothMapOut(BaseModel):
+    id: int
+    number: int
+    village: str
+    score: int
+    status: str
+
+
 class DashboardOut(BaseModel):
     greeting: str
     date: str
@@ -141,6 +149,7 @@ class DashboardOut(BaseModel):
     people: int
     activities_today: int
     health: dict[str, int]  # good / attention / critical
+    booth_map: list[DashboardBoothMapOut]
     uncovered: int
     issues: dict[str, int]  # urgent / open / resolved (last 7 days)
     attention: list[AttentionOut]
@@ -238,6 +247,7 @@ class BoothDetailOut(BaseModel):
     status: str
     score_parts: list[ScorePartOut]
     pending_tasks: int
+    on_hold_tasks: int
     overdue_tasks: int
     open_issues: int
     update_days: int  # days with a daily update in the last 7
@@ -372,7 +382,7 @@ class TaskCreatedOut(BaseModel):
 
 class TaskEventOut(BaseModel):
     id: int
-    kind: str  # created | started | progress | completed | reopened | extended | reassigned | note
+    kind: str  # created | started | on_hold | resumed | progress | completed | reopened | extended | reassigned | note
     note: str
     author: str
     when: str
@@ -389,9 +399,10 @@ class TaskDetailOut(BaseModel):
     assignee_id: int | None
     assignee: str | None
     priority: str
-    status: str  # pending | progress | done | overdue
-    state: str   # stored status: pending | progress | done
+    status: str  # pending | progress | on_hold | done | overdue
+    state: str   # stored status: pending | progress | on_hold | done
     overdue: bool
+    due_at: datetime | None
     due: str
     created_by: str | None
     people: list[dict]  # [{"id", "name"}] active people at the booth (for reassigning)
@@ -615,6 +626,7 @@ class BoothOut(BaseModel):
     score: int
     status: str
     pending_tasks: int
+    on_hold_tasks: int
     overdue_tasks: int
     open_issues: int
     last_activity: datetime | None
@@ -636,7 +648,7 @@ class TaskOut(BaseModel):
     booth: int
     assignee: str | None
     priority: str
-    status: str  # pending | progress | done | overdue
+    status: str  # pending | progress | on_hold | done | overdue
     due_at: datetime | None
     booth_id: int
     due: str  # "Today 6:00 PM", "—"
@@ -751,6 +763,10 @@ class AccountIn(BaseModel):
     phone: str
     role: str = "field"
     constituency_ids: list[int] = []
+
+
+class AccountNameCheckOut(BaseModel):
+    exists: bool
 
 
 class AccountCreatedOut(BaseModel):
@@ -873,7 +889,7 @@ class FieldBoardTaskOut(BaseModel):
     title: str
     booth: int
     due: str      # "Today 6:00 PM", "—"
-    bucket: str   # overdue | today | upcoming | completed
+    bucket: str   # overdue | today | upcoming | on_hold | completed
     overdue: bool
 
 
@@ -881,15 +897,17 @@ class FieldBoardBoothOut(BaseModel):
     id: int
     number: int
     village: str
-    active: int     # my open tasks here (overdue + due today + upcoming)
+    active: int     # my open tasks here, including on hold
     completed: int
     overdue: int
+    on_hold: int
     tasks: list[FieldBoardTaskOut]
 
 
 class FieldBoardCountsOut(BaseModel):
     overdue: int
     today: int
+    on_hold: int
     completed: int
 
 

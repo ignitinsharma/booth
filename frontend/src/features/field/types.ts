@@ -51,8 +51,8 @@ export type FieldTask = {
   title: string;
   booth: number;
   priority: "normal" | "high" | "urgent";
-  status: "pending" | "progress" | "done" | "overdue";
-  state: "pending" | "progress" | "done";
+  status: "pending" | "progress" | "on_hold" | "done" | "overdue";
+  state: "pending" | "progress" | "on_hold" | "done";
   due: string;
   overdue: boolean;
 };
@@ -70,11 +70,12 @@ export type FieldBoardBooth = FieldBooth & {
   active: number;   // my open tasks here
   completed: number;
   overdue: number;
+  on_hold: number;
   tasks: FieldBoardTask[];  // overdue first, then due today/upcoming, completed last
 };
 export type FieldTaskBoard = {
   server_now: string;
-  counts: { overdue: number; today: number; completed: number };
+  counts: { overdue: number; today: number; on_hold: number; completed: number };
   booths: FieldBoardBooth[];  // booths with overdue work first
 };
 

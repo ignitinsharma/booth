@@ -8,6 +8,7 @@ import { useDashboard } from "../hooks/useDashboard";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { GADGET_GRID } from "@/components/shared/Gadget";
 import { DailySummaryGadget } from "./DailySummaryGadget";
+import { BoothMapGadget } from "./BoothMapGadget";
 import { AnnouncementsGadget, AttentionGadget, HealthGadget, IssuesGadget, OverdueTasksGadget, OverviewGadget } from "./Gadgets";
 import { useAssignStore } from "@/features/assign/store";
 
@@ -56,6 +57,7 @@ export function DashboardScreen() {
       <div className={GADGET_GRID}>
         <OverviewGadget items={d.overview} className={d.summaryEnabled ? undefined : "xl:col-span-12"} />
         {d.summaryEnabled && <DailySummaryGadget />}
+        {d.boothMap && <BoothMapGadget {...d.boothMap} />}
         <HealthGadget {...d.health} />
         <AttentionGadget rows={d.attention} />
         <IssuesGadget rows={d.issues} />

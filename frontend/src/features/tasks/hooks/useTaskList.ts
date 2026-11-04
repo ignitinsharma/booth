@@ -12,6 +12,7 @@ const FILTERS = [
   { value: "all", label: "All" },
   { value: "pending", label: "Pending" },
   { value: "progress", label: "In progress" },
+  { value: "on_hold", label: "On hold" },
   { value: "done", label: "Completed" },
   { value: "overdue", label: "Overdue" },
 ] as const;

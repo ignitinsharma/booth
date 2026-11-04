@@ -10,12 +10,13 @@ type Props = {
   peopleText: string;
   workText: string;
   score: number;
+  onHold: number;
   overdue: number;
   health: { label: string; color: string; tone: LozengeTone };
 };
 
 /** One booth in the list. The whole card links to the booth and lifts on hover. */
-export function BoothCard({ id, number, village, electorsText, peopleText, workText, score, overdue, health }: Props) {
+export function BoothCard({ id, number, village, electorsText, peopleText, workText, score, onHold, overdue, health }: Props) {
   return (
     <Link
       href={`/booths/${id}`}
@@ -39,6 +40,7 @@ export function BoothCard({ id, number, village, electorsText, peopleText, workT
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/60 pt-3 text-xs text-text-subtle">
           <span className="truncate">
             {workText}
+            {onHold > 0 && <span className="text-warning-subtle-text"> · {onHold} on hold</span>}
             {overdue > 0 && <span className="text-danger"> · {overdue} overdue</span>}
           </span>
           <span className="shrink-0 tabular-nums" title="Health score">

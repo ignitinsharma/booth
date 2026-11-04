@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..constants import AUDIT_ADMIN
 from ..models import Assignment, Constituency, Role, User
+from ..names import normalize_name
 from .auth import normalise_phone
 from ..security import hash_password, temp_password
 from . import audit, scope
@@ -12,6 +13,22 @@ from . import audit, scope
 
 class UserError(ValueError):
     """A message to show the admin."""
+
+
+class DuplicateName(UserError):
+    pass
+
+
+NAME_USED = "This name is already used. Add a surname or a different name."
+
+
+def _name_exists(db: Session, actor: User, normalized: str) -> bool:
+    return db.scalar(select(User.id).where(
+        scope.org_filter(User, actor), User.normalized_name == normalized).limit(1)) is not None
+
+
+def name_exists(db: Session, actor: User, name: str) -> bool:
+    return _name_exists(db, actor, normalize_name(name.strip()[:120]))
 
 
 def listing(db: Session, user: User, role: str = "") -> dict:
@@ -53,16 +70,23 @@ def _constituencies(db: Session, actor: User, ids: list[int]) -> list[Constituen
 def create(db: Session, actor: User, *, name: str, phone: str, role: str,
            constituency_ids: list[int]) -> tuple[User, str]:
     """Create an account and return it with its temporary password (show it once)."""
+    name = name.strip()[:120]
     phone = normalise_phone(phone)
-    if role not in Role.__members__ or not name.strip() or len(phone) < 10:
+    if role not in Role.__members__ or not name or len(phone) < 10:
         raise UserError("Name, a 10-digit phone and a role are required")
     tenant = actor.organisation is not None and actor.organisation.is_tenant
     if tenant and role == Role.admin.value:
         raise UserError("Only supervisors and field workers can be created here")
+    normalized = normalize_name(name)
+    if db.get_bind().dialect.name == "postgresql":
+        # One lock per organisation and normalized name closes the check/create race.
+        db.execute(select(func.pg_advisory_xact_lock(actor.organisation_id, func.hashtext(normalized))))
+    if _name_exists(db, actor, normalized):
+        raise DuplicateName(NAME_USED)
     if db.scalar(select(User).where(User.phone == phone)):
         raise UserError(f"Phone {phone} is already registered")
     password = temp_password()
-    new = User(name=name.strip()[:120], phone=phone, role=Role(role), password_hash=hash_password(password),
+    new = User(name=name, phone=phone, role=Role(role), password_hash=hash_password(password),
                organisation=actor.organisation)
     if new.role == Role.leader:
         new.constituencies = (list(db.scalars(select(Constituency).where(

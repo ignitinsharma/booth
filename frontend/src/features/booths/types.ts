@@ -14,6 +14,7 @@ export type Booth = {
   score: number;
   status: Health;
   pending_tasks: number;
+  on_hold_tasks: number;
   overdue_tasks: number;
   open_issues: number;
   last_activity: string | null;
@@ -42,6 +43,7 @@ export type BoothDetail = {
   status: Health;
   score_parts: { key: string; label: string; value: number; weight: number }[];
   pending_tasks: number;
+  on_hold_tasks: number;
   overdue_tasks: number;
   open_issues: number;
   update_days: number;

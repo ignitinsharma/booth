@@ -73,6 +73,7 @@ export function useBoothDetail() {
         { label: "Polling location", value: b.polling_location || "—" },
         { label: "Point of contact", value: b.contact ?? "—" },
         { label: "Open tasks", value: String(b.pending_tasks) },
+        { label: "On hold tasks", value: String(b.on_hold_tasks) },
         { label: "Overdue tasks", value: String(b.overdue_tasks), alert: b.overdue_tasks > 0 },
         { label: "Open issues", value: String(b.open_issues), alert: b.open_issues > 0 },
         { label: "Daily updates", value: `${b.update_days} of last 7 days` },

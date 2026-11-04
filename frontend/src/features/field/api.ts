@@ -36,6 +36,8 @@ export const fieldActions = {
     return { label: `Update on task #${id}`, path: `/m/tasks/${id}/update`, form };
   },
   completeTask: (id: number) => ({ label: `Completed task #${id}`, path: `/m/tasks/${id}/complete`, json: { note: "" } }),
+  holdTask: (id: number, note: string) => ({ label: `Task #${id} put on hold`, path: `/m/tasks/${id}/hold`, json: { note } }),
+  resumeTask: (id: number) => ({ label: `Task #${id} resumed`, path: `/m/tasks/${id}/resume`, json: {} }),
   report: (r: ReportInput, booth: string, uploaded?: { photo?: number; voice?: number }) => {
     const form = new FormData();
     form.set("booth_id", String(r.booth_id));

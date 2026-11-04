@@ -57,6 +57,8 @@ AUDIT_INFO = "info"
 
 TASK_EVENT_CREATED = "created"
 TASK_EVENT_STARTED = "started"
+TASK_EVENT_ON_HOLD = "on_hold"
+TASK_EVENT_RESUMED = "resumed"
 TASK_EVENT_PROGRESS = "progress"
 TASK_EVENT_COMPLETED = "completed"
 TASK_EVENT_REOPENED = "reopened"

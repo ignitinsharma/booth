@@ -72,6 +72,8 @@ Colors are unchanged from the original system. Use the token, never the hex.
 | discovery (purple) | `#6e5dc6` | `#f3f0ff` | `#5e4db2` |
 | neutral | — | `#f1f2f4` | `#44546f` |
 
+The Booth map uses `booth-map-critical` (`#c94b46`) for Critical tiles and its legend dot only. White booth numbers on this solid fill have 4.59:1 contrast; other danger indicators keep the shared `danger` colour.
+
 ### Data viz
 
 `data-blue #1d7afc` · `data-teal #2898bd` · `data-green #22a06b` · `data-yellow #e2b203` · `data-orange #faa53d` · `data-red #e34935` · `data-purple #8270db` · `data-gray #8590a2` · `track #ebecf0` (empty progress / donut track)
@@ -336,6 +338,7 @@ Tokens are named by role, not by look. Tailwind v4 CSS-first.
   --color-success: #1f845a;
   --color-warning: #f5cd47;
   --color-danger: #c9372c;
+  --color-booth-map-critical: #c94b46;
   --color-info: #0c66e4;
   --color-discovery: #6e5dc6;
 
@@ -676,3 +679,4 @@ To change the design, always go in this order:
 ### Changelog
 
 - 2026-10-20: Merged Hiretivo-style shape, depth, typography and rules into the original palette. Colors unchanged.
+- 2026-11-04: Added a map-only Critical fill with 4.59:1 white-text contrast.

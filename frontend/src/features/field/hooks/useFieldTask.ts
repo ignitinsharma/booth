@@ -5,11 +5,14 @@ import { api, ApiError } from "@/lib/api";
 import { PRIORITY, TASK_STATUS } from "@/lib/status";
 import { fieldActions } from "../api";
 import { fieldTaskDetailQuery } from "../field-task-detail-query";
+import { queuedTaskTransition } from "../offline/queue";
 import { useOfflineQueue } from "../offline/useOfflineQueue";
 import { uploadFile } from "../uploads";
 import type { TaskDetail } from "@/features/tasks/types";
 
 const NORMAL = { label: "Normal", tone: "neutral" as const };
+// Task detail timestamps are naive UTC from the API.
+const isPastDue = (dueAt: string | null | undefined) => !!dueAt && Date.parse(`${dueAt}Z`) < Date.now();
 
 export function useFieldTask(id: number, onCompleted: () => void) {
   const queryClient = useQueryClient();
@@ -19,6 +22,8 @@ export function useFieldTask(id: number, onCompleted: () => void) {
   });
 
   const [note, setNote] = useState("");
+  const [holdReason, setHoldReason] = useState("");
+  const [showHoldStep, setShowHoldStep] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   // upload starts the moment a photo is picked, so "Send update" only attaches it
   const [upload, setUpload] = useState<{ state: "uploading" | "done" | "error"; id?: number; error?: string } | null>(null);
@@ -90,8 +95,36 @@ export function useFieldTask(id: number, onCompleted: () => void) {
       onCompleted();
     },
   });
+  const hold = useMutation({
+    mutationFn: () => q.sendOrQueue(fieldActions.holdTask(id, holdReason.trim())),
+    onSuccess: (res) => {
+      setShowHoldStep(false);
+      setHoldReason("");
+      if (!res.queued) return refresh();
+      queryClient.setQueryData<TaskDetail>(["field-task", id], (old) => old && ({ ...old, state: "on_hold", status: "on_hold", overdue: false }));
+      setSavedOffline("Hold saved on your phone. Your leader sees it when signal returns.");
+    },
+  });
+  const resume = useMutation({
+    mutationFn: () => q.sendOrQueue(fieldActions.resumeTask(id)),
+    onSuccess: (res) => {
+      if (!res.queued) return refresh();
+      queryClient.setQueryData<TaskDetail>(["field-task", id], (old) => {
+        if (!old) return old;
+        const overdue = isPastDue(old.due_at);
+        return { ...old, state: "progress", status: overdue ? "overdue" : "progress", overdue };
+      });
+      setSavedOffline("Resume saved on your phone. Your leader sees it when signal returns.");
+    },
+  });
 
-  const status = t ? TASK_STATUS[t.status] : null;
+  const queuedTransition = queuedTaskTransition(q.items, id);
+  const queuedHold = queuedTransition.state === "on_hold";
+  const lastHold = t?.events.filter((event) => event.kind === "on_hold").at(-1);
+  const effectiveState = queuedTransition.state ?? t?.state;
+  const overdue = effectiveState === "on_hold" ? false : queuedTransition.state === "progress" ? isPastDue(t?.due_at) : t?.overdue ?? false;
+  const statusKey = queuedHold ? "on_hold" : queuedTransition.state === "progress" ? overdue ? "overdue" : "progress" : t?.status;
+  const status = statusKey ? TASK_STATUS[statusKey] : null;
   const uploading = upload?.state === "uploading";
   return {
     isLoading: isPending,
@@ -103,13 +136,20 @@ export function useFieldTask(id: number, onCompleted: () => void) {
       instructions: t.instructions || "—",
       chip: PRIORITY[t.priority] ?? NORMAL,
       due: t.due === "—" ? "No due date" : `Due ${t.due}`,
-      overdue: t.overdue,
+      overdue,
       meta: `Booth ${t.booth_number} · Task #${t.id}`,
       status: status!,
       events: t.events,
     },
-    isPendingTask: t?.state === "pending",
-    isOpen: !!t && t.state !== "done",
+    isPendingTask: effectiveState === "pending",
+    isOnHold: effectiveState === "on_hold",
+    isOpen: !!t && effectiveState !== "done",
+    holdInfo: {
+      reason: queuedHold ? queuedTransition.reason : lastHold?.note ?? "",
+      when: queuedHold
+        ? new Date(queuedTransition.at!).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+        : lastHold?.when ?? "Time pending",
+    },
 
     start: () => start.mutate(),
     isStarting: start.isPending,
@@ -125,7 +165,8 @@ export function useFieldTask(id: number, onCompleted: () => void) {
     isUploading: uploading,
     uploadError: upload?.state === "error" ? upload.error ?? "The photo could not be uploaded." : "",
     // a picked photo must finish uploading first; a failed upload blocks Send until removed or re-picked
-    canSend: !uploading && (!photo || upload?.state === "done") && (note.trim() !== "" || !!photo) && !update.isPending,
+    canSend: !uploading && (!photo || upload?.state === "done") && (note.trim() !== "" || !!photo) &&
+      !start.isPending && !update.isPending && !complete.isPending && !hold.isPending && !resume.isPending,
     isSending: update.isPending,
     sent: update.isSuccess && !savedOffline,
     savedOffline,
@@ -136,8 +177,30 @@ export function useFieldTask(id: number, onCompleted: () => void) {
 
     completeTask: () => complete.mutate(),
     isCompleting: complete.isPending || complete.isSuccess,
-    isBusy: start.isPending || update.isPending || complete.isPending || uploading,
-    actionError: (start.error ?? update.error ?? complete.error)?.message ?? "",
+    holdReason,
+    setHoldReason: (value: string) => {
+      if (hold.isError) hold.reset();
+      setHoldReason(value);
+    },
+    showHoldStep,
+    openHoldStep: () => {
+      if (hold.isError) hold.reset();
+      setShowHoldStep(true);
+    },
+    cancelHoldStep: () => {
+      setShowHoldStep(false);
+      setHoldReason("");
+      if (hold.isError) hold.reset();
+    },
+    putOnHold: (event: React.FormEvent) => {
+      event.preventDefault();
+      hold.mutate();
+    },
+    isPuttingOnHold: hold.isPending,
+    resumeTask: () => resume.mutate(),
+    isResuming: resume.isPending,
+    isBusy: start.isPending || update.isPending || complete.isPending || hold.isPending || resume.isPending || uploading,
+    actionError: (start.error ?? update.error ?? complete.error ?? hold.error ?? resume.error)?.message ?? "",
     reportTaskId: id,
   };
 }

@@ -12,7 +12,7 @@ export function useFieldTasks() {
     error: error?.message ?? "",
     retry: () => refetch(),
     booths,
-    counts: data?.counts ?? { overdue: 0, today: 0, completed: 0 },
+    counts: data?.counts ?? { overdue: 0, today: 0, on_hold: 0, completed: 0 },
     hasBooths: booths.length > 0,
   };
 }
