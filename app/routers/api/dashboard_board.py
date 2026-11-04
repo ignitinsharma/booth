@@ -1,13 +1,13 @@
 """Scoped, slim operations-board API."""
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ...db import get_db
 from ...models import User
-from ...security import staff_required
+from ...security import require_perm, staff_required
 from ...services import dashboard_board
 
 router = APIRouter(prefix="/dashboard/board")
@@ -111,3 +111,11 @@ def board_people(sort: Literal["attention"] = "attention", page: int = Query(1, 
                  limit: int = Query(20, ge=1, le=20), user: User = Depends(staff_required),
                  db: Session = Depends(get_db)):
     return dashboard_board.people_page(db, user, page, limit)
+
+
+@router.post("/tasks/{task_id}/nudge", status_code=204)
+def board_task_nudge(task_id: int, user: User = Depends(require_perm("create_task")),
+                     db: Session = Depends(get_db)):
+    dashboard_board.nudge_task(db, user, task_id)
+    db.commit()
+    return Response(status_code=204)

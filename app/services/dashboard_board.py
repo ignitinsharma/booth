@@ -9,10 +9,11 @@ from fastapi import HTTPException
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
-from ..models import AnnouncementRead, Booth, DailyUpdate, Issue, IssueStatus, Task, TaskStatus, User
+from ..constants import AUDIT_TASK, TASK_EVENT_NUDGED
+from ..models import AnnouncementRead, Booth, DailyUpdate, Issue, IssueStatus, Task, TaskEvent, TaskStatus, User
 from ..timeutil import ago, organisation_today, timedelta, utcnow, when
 from ..labels import booth_label
-from . import announcements, people as people_service, scope
+from . import announcements, audit, message_policy, messaging, people as people_service, scope
 
 
 def encode_cursor(**values) -> str:
@@ -214,3 +215,26 @@ def people_page(db: Session, user: User, page: int, limit: int) -> dict:
                       "status": "silent" if silent is None or silent >= PEOPLE_SILENT_DAYS else "on_track"})
     return {"items": items, "next_cursor": str(page + 1) if page * limit < len(people) else None,
             **({"counts": {"all": len(people)}} if page == 1 else {})}
+
+
+def nudge_task(db: Session, user: User, task_id: int) -> None:
+    """Lock the task, then enforce one durable nudge per task in any rolling hour."""
+    task = db.scalar(select(Task).where(Task.id == task_id, Task.booth_id.in_(scope.booth_ids(user)))
+                     .with_for_update())
+    if task is None:
+        raise HTTPException(404, "Task not found")
+    if not task.is_overdue:
+        raise HTTPException(400, "Only overdue tasks can be nudged")
+    if not task.assignee or not message_policy.can_message(user, task.assignee):
+        raise HTTPException(400, "This task has no eligible assignee to nudge")
+    now = utcnow()
+    recent = db.scalar(select(TaskEvent.id).where(
+        TaskEvent.task_id == task.id, TaskEvent.kind == TASK_EVENT_NUDGED,
+        TaskEvent.created_at > now - timedelta(hours=1)).limit(1))
+    if recent is not None:
+        raise HTTPException(429, "This task was nudged in the last hour")
+    label = due_label(task.due_at, now, user.organisation.timezone)
+    messaging.send_direct(db, user, task.assignee, f"Reminder: {task.title} is overdue ({label}).")
+    db.add(TaskEvent(task_id=task.id, author_id=user.id, kind=TASK_EVENT_NUDGED,
+                     note=f"Nudge sent to {task.assignee.name}", created_at=now))
+    audit.log(db, user, f"Task #{task.id} nudged", booth=task.booth, kind=AUDIT_TASK, created_at=now)

@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import delete, select
 
 from app.models import (Announcement, AnnouncementRead, Assignment, Booth, Constituency,
-                        DailyUpdate, Issue, IssueStatus, Organisation, Role, Task, TaskStatus, User)
+                        DailyUpdate, Issue, IssueStatus, Message, Organisation, Role, Task, TaskEvent, TaskStatus, User)
 from app.services.dashboard_board import due_label
 from app.timeutil import organisation_today, utcnow
 from tests.conftest import FIELD
@@ -198,4 +198,28 @@ def test_board_endpoints_hide_foreign_organisation(admin, leader, db):
                 "/api/v1/dashboard/board/people?limit=20").json()["items"])
     finally:
         db.execute(delete(Organisation).where(Organisation.id == foreign.id))
+        db.commit()
+
+
+def test_task_nudge_sends_once_per_hour_and_checks_permission(leader, field, db):
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    worker = db.scalar(select(User).where(User.phone == FIELD))
+    task = Task(booth_id=booth.id, assignee_id=worker.id, title="Board nudge target",
+                due_at=utcnow() - timedelta(days=2))
+    db.add(task)
+    db.commit()
+    path = f"/api/v1/dashboard/board/tasks/{task.id}/nudge"
+    try:
+        assert field.post_json(path).status_code == 403
+        assert leader.post_json(path).status_code == 204
+        message = db.scalar(select(Message).where(Message.body.contains("Board nudge target")))
+        assert message and message.body.startswith("Reminder:")
+        assert leader.post_json(path).status_code == 429
+        assert db.scalar(select(TaskEvent).where(TaskEvent.task_id == task.id,
+                                                 TaskEvent.kind == "nudged")) is not None
+        assert leader.post_json("/api/v1/dashboard/board/tasks/999999999/nudge").status_code == 404
+    finally:
+        db.execute(delete(TaskEvent).where(TaskEvent.task_id == task.id))
+        db.execute(delete(Task).where(Task.id == task.id))
+        db.execute(delete(Message).where(Message.body.contains("Board nudge target")))
         db.commit()
