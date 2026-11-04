@@ -4,6 +4,7 @@
  * notes need signal, like the old /m app.
  */
 import { api, ApiError } from "@/lib/api";
+import { fieldActions } from "../api";
 
 export type QueuedBody = { json: unknown } | { form: [string, string][] };
 export type QueuedItem = { id: string; label: string; path: string; body?: QueuedBody; at: number };
@@ -31,6 +32,19 @@ function write(k: string, items: unknown[]) {
 export const queued = (userId: number) => read<QueuedItem>(key(userId, "queue"));
 export const rejected = (userId: number) => read<RejectedItem>(key(userId, "rejected"));
 export const clearRejected = (userId: number) => write(key(userId, "rejected"), []);
+
+/** Interpret the latest unsent hold or resume using the same paths as the field actions. */
+export function queuedTaskTransition(items: QueuedItem[], taskId: number): { state: "on_hold" | "progress" | null; reason: string; at: number | null } {
+  const holdPath = fieldActions.holdTask(taskId, "").path;
+  const resumePath = fieldActions.resumeTask(taskId).path;
+  const latest = [...items].reverse().find((item) => item.path === holdPath || item.path === resumePath);
+  if (!latest) return { state: null, reason: "", at: null };
+  if (latest.path === resumePath) return { state: "progress", reason: "", at: null };
+  const body = latest.body;
+  const reason = body && "json" in body && body.json && typeof body.json === "object" &&
+    "note" in body.json && typeof body.json.note === "string" ? body.json.note : "";
+  return { state: "on_hold", reason, at: latest.at };
+}
 
 /** Re-render when the queue changes in this tab, another tab, or the connection changes. */
 export function subscribe(onChange: () => void) {

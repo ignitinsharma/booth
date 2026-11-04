@@ -4,6 +4,8 @@ import type { AccountCreated, AccountInput, Accounts, ImportKind, ImportResult }
 export const adminApi = {
   addConstituency: (name: string) => api.post<{ id: number }>("/admin/constituencies", { name }),
   users: () => api.get<Accounts>("/admin/users"),
+  nameExists: (name: string, signal: AbortSignal) =>
+    api.get<{ exists: boolean }>(`/admin/users/name-check?name=${encodeURIComponent(name)}`, { signal }),
   createUser: (body: AccountInput) => api.post<AccountCreated>("/admin/users", body),
   setConstituencies: (id: number, constituency_ids: number[]) => api.post<void>(`/admin/users/${id}/constituencies`, { constituency_ids }),
   toggleActive: (id: number) => api.post<void>(`/admin/users/${id}/active`),

@@ -99,6 +99,7 @@ export function BoothListScreen() {
                   peopleText={b.peopleText}
                   workText={b.workText}
                   score={b.score}
+                  onHold={b.on_hold_tasks}
                   overdue={b.overdue_tasks}
                   health={b.health}
                 />

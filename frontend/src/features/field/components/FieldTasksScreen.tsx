@@ -17,7 +17,7 @@ import { useSectionSpy } from "../hooks/useSectionSpy";
 import type { FieldBoardBooth } from "../types";
 import { TaskCard } from "./TaskCard";
 
-const PILLS = ["overdue", "today", "completed"] as const;
+const PILLS = ["overdue", "today", "on_hold", "completed"] as const;
 const MORE = 10; // longer sections show this many tasks first
 
 /** My tasks: every task of mine, under one heading per booth I cover. */
@@ -36,7 +36,7 @@ export function FieldTasksScreen() {
       <SkeletonRegion label="Loading tasks" className="flex flex-col gap-4">
         <h1 className="text-2xl font-semibold tracking-tight text-text">My tasks</h1>
         <div className="flex flex-wrap items-center gap-2">
-          {[0, 1, 2].map((i) => <SkeletonPill key={i} className="h-7 w-28" />)}
+          {[0, 1, 2, 3].map((i) => <SkeletonPill key={i} className="h-7 w-28" />)}
         </div>
         {[0, 1].map((i) => (
           <SkeletonCard key={i} className="gap-3 px-5 py-4">

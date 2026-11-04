@@ -82,6 +82,17 @@ export function DashboardSkeleton({ summaryEnabled = false }: { summaryEnabled?:
           </DashboardWidget>
         )}
 
+        <DashboardWidget titleWidth="w-28" className="col-span-12">
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap gap-2">
+              {Array.from({ length: 24 }, (_, i) => <SkeletonPill key={i} className="size-10 rounded-lg" />)}
+            </div>
+            <div className="flex flex-wrap gap-4">
+              {Array.from({ length: 3 }, (_, i) => <SkeletonLine key={i} className="h-3 w-24" />)}
+            </div>
+          </div>
+        </DashboardWidget>
+
         <DashboardWidget titleWidth="w-32" footerWidth="w-24" className="md:col-span-6 xl:col-span-6">
           <div className="flex flex-col gap-4">
             <SkeletonLine className="h-5 w-48" />

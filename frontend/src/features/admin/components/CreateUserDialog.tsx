@@ -33,7 +33,11 @@ export function CreateUserDialog({ isTenant, constituencies, onCreated, onClose 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-2">
                 <Label htmlFor="acc-name">Name</Label>
-                <Input id="acc-name" maxLength={120} value={f.name} onChange={(e) => c.setName(e.target.value)} autoFocus />
+                <Input id="acc-name" maxLength={120} value={f.name} onChange={(e) => c.setName(e.target.value)}
+                       aria-invalid={!!c.nameError} aria-describedby={c.nameError || c.nameCheckError || c.isCheckingName ? "acc-name-status" : undefined} autoFocus />
+                {c.isCheckingName && <p id="acc-name-status" role="status" className="text-xs text-text-subtle">Checking...</p>}
+                {c.nameError && <p id="acc-name-status" role="alert" className="text-xs text-danger">{c.nameError}</p>}
+                {c.nameCheckError && <p id="acc-name-status" role="alert" className="text-xs text-danger">{c.nameCheckError}</p>}
               </div>
               <div className="flex min-w-0 flex-col gap-2">
                 <Label htmlFor="acc-phone">Phone</Label>

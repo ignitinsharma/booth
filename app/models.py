@@ -4,6 +4,7 @@ from datetime import date, datetime
 from datetime import date as date_type
 
 from sqlalchemy import (JSON, Boolean, Column, Date, DateTime, Enum, Float, ForeignKey, Index, Integer, String,
+                        event,
                         Table, Text, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -11,6 +12,7 @@ from .constants import AUDIT_INFO, SUMMARY_PENDING, UPLOAD_PENDING
 from .config import settings
 from .db import Base
 from .timeutil import utcnow
+from .names import normalize_name
 
 
 def _enum(e: type[enum.Enum]) -> Enum:
@@ -32,6 +34,7 @@ class Priority(str, enum.Enum):
 class TaskStatus(str, enum.Enum):
     pending = "pending"
     progress = "progress"
+    on_hold = "on_hold"
     done = "done"
 
 
@@ -92,8 +95,10 @@ class Constituency(Base):
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (Index("ix_users_org_normalized_name", "organisation_id", "normalized_name"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
+    normalized_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     organisation_id: Mapped[int | None] = mapped_column(
         ForeignKey("organisations.id", ondelete="CASCADE"), index=True)
     phone: Mapped[str | None] = mapped_column(String(20), unique=True, index=True)
@@ -128,6 +133,12 @@ class User(Base):
     @property
     def is_staff(self) -> bool:
         return self.role in (Role.admin, Role.leader)
+
+
+@event.listens_for(User, "before_insert")
+@event.listens_for(User, "before_update")
+def _sync_normalized_user_name(_mapper, _connection, user: User) -> None:
+    user.normalized_name = normalize_name(user.name)
 
 
 class Booth(Base):
@@ -189,7 +200,7 @@ class Task(Base):
 
     @property
     def is_overdue(self) -> bool:
-        return self.status != TaskStatus.done and self.due_at is not None and self.due_at < utcnow()
+        return self.status not in (TaskStatus.done, TaskStatus.on_hold) and self.due_at is not None and self.due_at < utcnow()
 
     @property
     def display_status(self) -> str:

@@ -6,9 +6,9 @@ import pytest
 from sqlalchemy import delete, func, select
 
 from app.config import settings
-from app.models import Booth, Task, User
+from app.models import Booth, Role, Task, User
 from app.security import hash_password, verify_password
-from tests.conftest import ADMIN, FIELD, FIELD2, LEADER, Client, app, make_client
+from tests.conftest import ADMIN, FIELD, FIELD2, LEADER, Client, app, make_client, unique_phone
 
 
 def json_client():
@@ -171,6 +171,17 @@ def test_dashboard_reasons_match_scoped_booths(leader, admin, db):
         visible_ids = {booth["id"] for booth in booths}
         assert outside_booth.id not in visible_ids
         assert dashboard["booths"] == len(booths)
+        assert {booth["id"] for booth in dashboard["booth_map"]} == visible_ids
+        assert [(booth["number"], booth["id"]) for booth in dashboard["booth_map"]] == sorted(
+            (booth["number"], booth["id"]) for booth in dashboard["booth_map"])
+        assert {status: sum(booth["status"] == status for booth in dashboard["booth_map"])
+                for status in dashboard["health"]} == dashboard["health"]
+        assert all({"id", "number", "village", "score", "status"} == set(booth)
+                   for booth in dashboard["booth_map"])
+        assert {booth["id"]: (booth["number"], booth["village"], booth["score"], booth["status"])
+                for booth in dashboard["booth_map"]} == {
+                    booth["id"]: (booth["number"], booth["village"], booth["score"], booth["status"])
+                    for booth in booths}
         assert dashboard["reason_groups"] == baseline["reason_groups"]
         assert dashboard["critical_leading_cause"] == baseline["critical_leading_cause"]
         assert dashboard["uncovered"] == next(group["count"] for group in dashboard["reason_groups"]
@@ -600,6 +611,7 @@ def test_task_detail_and_actions(leader, field, db):
 
     d = leader.get(f"/api/v1/tasks/{tid}").json()
     assert d["booth_number"] == 14 and d["assignee"] == harpreet.name and d["state"] == "pending"
+    assert d["due_at"] is None
     assert [e["kind"] for e in d["events"]] == ["created"]
     assert {p["id"] for p in d["people"]} >= {harpreet.id, gurpreet.id}
     assert leader.get("/api/v1/tasks/999999").status_code == 404
@@ -617,6 +629,7 @@ def test_task_detail_and_actions(leader, field, db):
 
     d = leader.get(f"/api/v1/tasks/{tid}").json()
     assert [e["kind"] for e in d["events"]] == ["created", "completed", "reopened", "extended", "reassigned", "note"]
+    assert d["due_at"] is not None
     assert d["assignee_id"] == gurpreet.id and d["events"][-1]["note"] == "checked"
     assert db.scalar(select(AuditLog).where(AuditLog.action == f"Task #{tid} reassigned to {gurpreet.name}"))
 
@@ -981,6 +994,50 @@ def test_admin_users_api(admin, leader, field, db):
     db.commit()
 
 
+def test_admin_name_check_and_create_guard(admin, leader, field, db):
+    from app.models import Organisation
+    from app.names import normalize_name
+
+    assert normalize_name("  RU \t  Singh  ") == "ru singh"
+    assert admin.get("/api/v1/admin/users/name-check", params={"name": "  RAVI   sharma "}).json() == {
+        "exists": True}
+    assert admin.get("/api/v1/admin/users/name-check", params={"name": "A free name"}).json() == {
+        "exists": False}
+    assert leader.get("/api/v1/admin/users/name-check", params={"name": "Ravi Sharma"}).status_code == 403
+    assert field.get("/api/v1/admin/users/name-check", params={"name": "Ravi Sharma"}).status_code == 403
+
+    duplicate = admin.post_json("/api/v1/admin/users", {
+        "name": " ravi  SHARMA ", "phone": unique_phone(), "role": "field"})
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"] == {"code": "duplicate_name",
+                                          "message": "This name is already used. Add a surname or a different name."}
+
+    org_id = db.scalar(select(User.organisation_id).where(User.phone == ADMIN))
+    inactive = User(name="Reserved  Name", phone=unique_phone(), role=Role.field,
+                    password_hash="unused", organisation_id=org_id, is_active=False)
+    foreign_org = Organisation(name="Name check foreign organisation")
+    foreign = User(name="Foreign Name", phone=unique_phone(), role=Role.field,
+                   password_hash="unused", organisation=foreign_org)
+    db.add_all([inactive, foreign_org, foreign])
+    db.commit()
+    try:
+        assert inactive.normalized_name == "reserved name"
+        assert admin.get("/api/v1/admin/users/name-check", params={"name": "reserved name"}).json()["exists"]
+        assert not admin.get("/api/v1/admin/users/name-check", params={"name": "foreign name"}).json()["exists"]
+        inactive.name = "Edited   Name"
+        db.commit()
+        assert inactive.normalized_name == "edited name"
+        assert admin.get("/api/v1/admin/users/name-check", params={"name": " EDITED name "}).json()["exists"]
+        assert not admin.get("/api/v1/admin/users/name-check", params={"name": "reserved name"}).json()["exists"]
+        assert [column.name for column in next(i for i in User.__table__.indexes
+                                                if i.name == "ix_users_org_normalized_name").columns] == [
+            "organisation_id", "normalized_name"]
+    finally:
+        db.delete(inactive)
+        db.delete(foreign_org)
+        db.commit()
+
+
 def test_admin_import_api(admin, leader, db):
     from app.models import Assignment, AuditLog, Constituency
     csrf = admin.get("/api/v1/csrf").json()["token"]
@@ -1232,13 +1289,14 @@ def test_field_task_board_api(field, leader, db):
     assert leader.get("/api/v1/m/task-board").status_code == 403
 
     board = field.get("/api/v1/m/task-board").json()
-    assert set(board) == {"server_now", "counts", "booths"} and set(board["counts"]) == {"overdue", "today", "completed"}
+    assert set(board) == {"server_now", "counts", "booths"} and set(board["counts"]) == {"overdue", "today", "on_hold", "completed"}
     assert {b["number"] for b in board["booths"]} == {a.booth.number for a in harpreet.assignments}
     assert board["counts"]["overdue"] == sum(b["overdue"] for b in board["booths"])
     assert board["counts"]["completed"] == sum(b["completed"] for b in board["booths"])
+    assert board["counts"]["on_hold"] == sum(b["on_hold"] for b in board["booths"])
     assert board["counts"]["today"] == sum(1 for b in board["booths"] for t in b["tasks"] if t["bucket"] == "today")
 
-    rank = {name: i for i, name in enumerate(("overdue", "today", "upcoming", "completed"))}
+    rank = {name: i for i, name in enumerate(("overdue", "today", "upcoming", "on_hold", "completed"))}
     for b in board["booths"]:
         ids = [t["id"] for t in b["tasks"]]
         assert len(ids) == len(set(ids)) and all(t["booth"] == b["number"] for t in b["tasks"])
@@ -1279,6 +1337,48 @@ def test_field_task_board_empty_booth_rows_last(field, db):
         db.rollback()  # the extra assignment and task are only for this test
 
 
+@pytest.mark.parametrize("hold_body, reason", [({}, ""), ({"note": " Waiting for supplies "}, "Waiting for supplies")])
+def test_field_task_hold_resume_history_and_overdue(field, leader, db, hold_body, reason):
+    from app.models import TaskEvent
+    from app.timeutil import local_today, timedelta
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    worker = db.scalar(select(User).where(User.phone == FIELD))
+    lc = leader.get("/api/v1/csrf").json()["token"]
+    created = leader.post("/api/v1/tasks", json={
+        "title": "Hold test", "booth_id": booth.id, "assignee_id": worker.id,
+        "due_date": (local_today() - timedelta(days=2)).isoformat(), "due_time": "09:00",
+    }, headers={"X-CSRF-Token": lc})
+    assert created.status_code == 200
+    task_id = created.json()["id"]
+    fc = field.get("/api/v1/csrf").json()["token"]
+    headers = {"X-CSRF-Token": fc}
+    try:
+        assert field.post(f"/api/v1/m/tasks/{task_id}/start", headers=headers).status_code == 204
+        overdue_before = field.get("/api/v1/m/home").json()["totals"]["overdue"]
+        assert overdue_before > 0
+
+        assert field.post(f"/api/v1/m/tasks/{task_id}/hold", json=hold_body, headers=headers).status_code == 204
+        held = field.get(f"/api/v1/m/tasks/{task_id}").json()
+        assert held["state"] == "on_hold" and not held["overdue"]
+        assert field.get("/api/v1/m/home").json()["totals"]["overdue"] == overdue_before - 1
+        hold_event = held["events"][-1]
+        assert (hold_event["kind"], hold_event["note"], hold_event["author"]) == ("on_hold", reason, worker.name)
+        assert hold_event["when"]
+
+        assert field.post(f"/api/v1/m/tasks/{task_id}/resume", headers=headers).status_code == 204
+        resumed = field.get(f"/api/v1/m/tasks/{task_id}").json()
+        assert resumed["state"] == "progress" and resumed["overdue"]
+        resume_event = resumed["events"][-1]
+        assert (resume_event["kind"], resume_event["author"]) == ("resumed", worker.name)
+        assert resume_event["when"]
+        assert field.get("/api/v1/m/home").json()["totals"]["overdue"] == overdue_before
+    finally:
+        for event in db.scalars(select(TaskEvent).where(TaskEvent.task_id == task_id)):
+            db.delete(event)
+        db.delete(db.get(Task, task_id))
+        db.commit()
+
+
 def test_field_home_week_keep_and_recent_issues(field, db):
     """The Home week chart keeps a handful per day, and the issues panel shows only mine, newest first."""
     from app.models import Assignment, Issue, IssueStatus
@@ -1312,11 +1412,15 @@ def test_field_home_week_keep_and_recent_issues(field, db):
 
 def test_field_task_actions_api(field, leader, db):
     from app.models import TaskEvent
+    from app.services import field as field_service, nav, reports, stats
+    from app.timeutil import local_today, timedelta
     b14 = db.scalar(select(Booth).where(Booth.number == 14))
     harpreet = db.scalar(select(User).where(User.phone == FIELD))
+    leader_user = db.scalar(select(User).where(User.phone == LEADER))
     lc = leader.get("/api/v1/csrf").json()["token"]
     tid = leader.post("/api/v1/tasks", json={"title": "Field detail test", "booth_id": b14.id, "assignee_id": harpreet.id,
-                                             "priority": "high", "instructions": "Line one\nLine two"},
+                                             "priority": "high", "instructions": "Line one\nLine two",
+                                             "due_date": (local_today() - timedelta(days=2)).isoformat(), "due_time": "09:00"},
                       headers={"X-CSRF-Token": lc}).json()["id"]
     fc = field.get("/api/v1/csrf").json()["token"]
     post = lambda url, **kw: field.post(url, headers={"X-CSRF-Token": fc}, **kw)  # noqa: E731
@@ -1340,11 +1444,36 @@ def test_field_task_actions_api(field, leader, db):
     api_login(other, FIELD2)
     assert other.get(upd["photo"]).status_code == 404  # not their booth
 
+    def overdue_counts():
+        return (nav.nav_counts(db, leader_user)["tasks"],
+                stats.compute(db, [b14])[b14.id].overdue,
+                field_service.home_totals(db, harpreet, 0)["overdue"],
+                field.get("/api/v1/m/task-board").json()["counts"]["overdue"],
+                next(row[2] for row in reports.people_rows(db, leader_user, "30d", [harpreet])))
+
+    before_hold = overdue_counts()
+    assert all(count > 0 for count in before_hold)
     assert post(f"/api/v1/m/tasks/{tid}/start").status_code == 204  # already started: no change
+    assert post(f"/api/v1/m/tasks/{tid}/hold", json={"note": " Waiting for supplies "}).status_code == 204
+    d = field.get(f"/api/v1/m/tasks/{tid}").json()
+    assert d["state"] == d["status"] == "on_hold" and not d["overdue"]
+    assert d["events"][-1]["kind"] == "on_hold"
+    assert d["events"][-1]["note"] == "Waiting for supplies"
+    held_board = field.get("/api/v1/m/task-board").json()
+    assert next(t for b in held_board["booths"] for t in b["tasks"] if t["id"] == tid)["bucket"] == "on_hold"
+    assert next(t for t in leader.get("/api/v1/tasks").json() if t["id"] == tid)["overdue"] is False
+    assert next(b for b in leader.get("/api/v1/booths").json() if b["id"] == b14.id)["on_hold_tasks"] > 0
+    assert overdue_counts() == tuple(count - 1 for count in before_hold)
+    assert post(f"/api/v1/m/tasks/{tid}/update", data={"note": "Still waiting"}).status_code == 409
+    assert post(f"/api/v1/m/tasks/{tid}/complete", json={"note": ""}).status_code == 409
+    assert post(f"/api/v1/m/tasks/{tid}/resume").status_code == 204
+    d = field.get(f"/api/v1/m/tasks/{tid}").json()
+    assert d["state"] == "progress" and d["overdue"] and d["events"][-1]["kind"] == "resumed"
+    assert overdue_counts() == before_hold
     assert post(f"/api/v1/m/tasks/{tid}/complete", json={"note": "All done"}).status_code == 204
     d = field.get(f"/api/v1/m/tasks/{tid}").json()
     assert d["state"] == "done" and d["events"][-1]["kind"] == "completed"
-    assert leader.get(f"/api/v1/tasks/{tid}").json()["events"][-2]["photo"] == upd["photo"]
+    assert next(e for e in leader.get(f"/api/v1/tasks/{tid}").json()["events"] if e["kind"] == "progress")["photo"] == upd["photo"]
 
     assert other.get(f"/api/v1/m/tasks/{tid}").status_code == 404
     assert leader.get(f"/api/v1/m/tasks/{tid}").status_code == 403

@@ -57,5 +57,6 @@ def summary(db: Session, user: User) -> dict:
     return {
         "booth_count": len(booths), "people_count": people, "activities_today": activities_today,
         "counts": counts, "uncovered": uncovered, "attention": attention, "issues": issues,
+        "booth_map": sorted(st.values(), key=lambda s: (s.booth.number, s.booth.id)),
         "reason_groups": reason_groups, "critical_leading_cause": leading_cause,
     }

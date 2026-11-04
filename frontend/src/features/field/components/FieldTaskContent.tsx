@@ -1,11 +1,12 @@
 "use client";
-import { Camera, CircleCheck, CloudOff, Loader2, Play, SearchX, Send, TriangleAlert, WifiOff, X } from "lucide-react";
+import { Camera, CircleCheck, CirclePause, CloudOff, Loader2, Pause, Play, SearchX, Send, TriangleAlert, WifiOff, X } from "lucide-react";
 import { ConfirmButton } from "@/components/shared/ConfirmButton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { TaskHistory } from "@/features/tasks/components/TaskHistory";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { SkeletonCard } from "@/components/skeleton/SkeletonCard";
 import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
 import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
@@ -16,7 +17,8 @@ import type { useFieldTask } from "../hooks/useFieldTask";
 import { Lozenge } from "@/components/ui/lozenge";
 import { ReportIssueButton } from "./ReportIssueButton";
 
-const BIG = "h-12 w-full rounded-md text-base";
+const BIG = "h-12 w-full rounded-lg text-base";
+const HALF = "h-12 w-full min-w-0 flex-col gap-0 px-1 text-xs leading-tight whitespace-normal sm:flex-row sm:gap-2 sm:px-6 sm:text-base";
 
 /** The task screen itself, shared by the full page and the modal. `back` is page-only chrome. */
 export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTask>; back?: React.ReactNode }) {
@@ -61,10 +63,7 @@ export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTas
         </div>
         <h1 className="text-lg font-semibold text-text">{t.title}</h1>
         <p className="flex items-center gap-2 text-xs text-text-subtle">
-          {t.meta} ·
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-full" style={{ background: t.status.color }} aria-hidden /> {t.status.label}
-          </span>
+          {t.meta} · <Lozenge tone={t.status.tone}>{t.status.label}</Lozenge>
         </p>
         <div className="border-t border-border/60 pt-3">
           <p className="mb-1 text-xs font-medium text-text-subtle">Instructions</p>
@@ -78,6 +77,15 @@ export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTas
           <WifiOff size={16} strokeWidth={1.75} className="shrink-0" /> {f.savedOffline}
         </p>
       )}
+      {f.isOnHold && (
+        <div role="status" className="flex gap-3 rounded-lg border border-warning bg-warning-subtle px-4 py-3 text-warning-subtle-text">
+          <CirclePause size={20} strokeWidth={1.75} className="shrink-0" />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">On hold · {f.holdInfo.when}</p>
+            {f.holdInfo.reason && <p className="mt-1 break-words text-sm whitespace-pre-wrap">{f.holdInfo.reason}</p>}
+          </div>
+        </div>
+      )}
 
       {f.isOpen &&
         (f.isPendingTask ? (
@@ -85,12 +93,17 @@ export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTas
             {f.isStarting ? <Loader2 className="animate-spin" /> : <Play />}
             {f.isStarting ? "Starting…" : "Start task"}
           </Button>
+        ) : f.isOnHold ? (
+          <Button className={BIG} onClick={f.resumeTask} disabled={f.isBusy}>
+            {f.isResuming ? <Loader2 className="animate-spin" /> : <Play />}
+            {f.isResuming ? "Resuming…" : "Resume task"}
+          </Button>
         ) : (
           <>
             <Card className="px-5">
               <form onSubmit={f.sendUpdate} noValidate className="flex flex-col gap-3">
                 <Label htmlFor="update-note">Progress update</Label>
-                <Textarea id="update-note" value={f.note} onChange={(e) => f.setNote(e.target.value)} placeholder="e.g. 4 of 9 households done" disabled={f.isSending} />
+                <Textarea id="update-note" value={f.note} onChange={(e) => f.setNote(e.target.value)} placeholder="e.g. 4 of 9 households done" disabled={f.isBusy} />
                 {f.preview ? (
                   <div className="relative w-fit">
                     {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen photo */}
@@ -99,14 +112,14 @@ export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTas
                       type="button"
                       aria-label="Remove photo"
                       onClick={() => f.setPhoto(null)}
-                      disabled={f.isSending}
+                      disabled={f.isBusy}
                       className="absolute -top-2 -right-2 flex size-7 items-center justify-center rounded-md bg-primary text-text-inverse"
                     >
                       <X size={14} />
                     </button>
                   </div>
                 ) : (
-                  <Button variant="outline" nativeButton={false} render={<label htmlFor="update-photo" />} className="w-fit cursor-pointer" disabled={f.isSending}>
+                  <Button variant="outline" nativeButton={false} render={<label htmlFor="update-photo" />} className="w-fit cursor-pointer" disabled={f.isBusy}>
                     <Camera /> Add photo
                   </Button>
                 )}
@@ -118,6 +131,7 @@ export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTas
                   accept="image/*"
                   capture="environment"
                   className="sr-only"
+                  disabled={f.isBusy}
                   onChange={(e) => {
                     f.setPhoto(e.target.files?.[0] ?? null);
                     e.target.value = ""; // choosing the same photo again still fires onChange
@@ -130,19 +144,43 @@ export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTas
                 {f.sent && !f.note && <p className="text-sm text-success">Update sent to your leader</p>}
               </form>
             </Card>
-            <ConfirmButton
-              title="Mark this task complete?"
-              description="Your leader sees it as completed straight away."
-              confirmLabel="Mark complete"
-              onConfirm={f.completeTask}
-              disabled={f.isCompleting}
-              variant="default"
-              size="lg"
-              className={cn(BIG, "bg-success text-text-inverse hover:bg-success/90")}
-            >
-              {f.isCompleting ? <Loader2 className="animate-spin" /> : <CircleCheck />}
-              {f.isCompleting ? "Completing…" : "Mark complete"}
-            </ConfirmButton>
+            {f.showHoldStep ? (
+              <Card className="gap-3 px-4 py-4">
+                <form onSubmit={f.putOnHold} className="flex flex-col gap-3">
+                  <Label htmlFor="hold-reason">Reason (optional)</Label>
+                  <Input id="hold-reason" maxLength={200} value={f.holdReason}
+                         onChange={(event) => f.setHoldReason(event.target.value)}
+                         placeholder="A short reason" disabled={f.isBusy} />
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button type="submit" size="lg" className={HALF} disabled={f.isBusy}>
+                      {f.isPuttingOnHold ? <Loader2 className="animate-spin" /> : <Pause />}
+                      {f.isPuttingOnHold ? "Saving…" : "Confirm hold"}
+                    </Button>
+                    <Button type="button" variant="outline" size="lg" className={HALF}
+                            onClick={f.cancelHoldStep} disabled={f.isBusy}>Cancel</Button>
+                  </div>
+                </form>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" size="lg" className={HALF} onClick={f.openHoldStep} disabled={f.isBusy}>
+                  <Pause /> Put on hold
+                </Button>
+                <ConfirmButton
+                  title="Mark this task complete?"
+                  description="Your leader sees it as completed straight away."
+                  confirmLabel="Mark complete"
+                  onConfirm={f.completeTask}
+                  disabled={f.isBusy}
+                  variant="default"
+                  size="lg"
+                  className={cn(HALF, "bg-success text-text-inverse hover:bg-success/90")}
+                >
+                  {f.isCompleting ? <Loader2 className="animate-spin" /> : <CircleCheck />}
+                  {f.isCompleting ? "Completing…" : "Mark complete"}
+                </ConfirmButton>
+              </div>
+            )}
           </>
         ))}
 

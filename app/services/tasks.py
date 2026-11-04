@@ -6,8 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..constants import (
-    AUDIT_TASK, TASK_EVENT_COMPLETED, TASK_EVENT_CREATED, TASK_EVENT_EXTENDED, TASK_EVENT_NOTE, TASK_EVENT_REASSIGNED,
-    TASK_EVENT_REOPENED, TASK_EVENT_STARTED,
+    AUDIT_TASK, TASK_EVENT_COMPLETED, TASK_EVENT_CREATED, TASK_EVENT_EXTENDED, TASK_EVENT_NOTE, TASK_EVENT_ON_HOLD,
+    TASK_EVENT_REASSIGNED, TASK_EVENT_REOPENED, TASK_EVENT_RESUMED, TASK_EVENT_STARTED,
 )
 from ..models import Issue, IssueStatus, Priority, Role, Task, TaskEvent, TaskStatus, User
 from ..timeutil import local_to_utc, local_today, timedelta, utcnow
@@ -90,13 +90,20 @@ def get(db: Session, user: User, task_id: int) -> Task:
 def set_status(db: Session, task: Task, actor: User, status: TaskStatus, note: str = "") -> None:
     if task.status == status:
         return
+    if status == TaskStatus.on_hold and task.status != TaskStatus.progress:
+        raise TaskError("Start the task before putting it on hold")
+    if task.status == TaskStatus.on_hold and status != TaskStatus.progress:
+        raise TaskError("Resume the task before changing its status")
     moment = utcnow()
-    kind = {TaskStatus.done: TASK_EVENT_COMPLETED, TaskStatus.progress: TASK_EVENT_STARTED}.get(
-        status, TASK_EVENT_REOPENED)
+    kind = (TASK_EVENT_RESUMED if task.status == TaskStatus.on_hold else
+            {TaskStatus.done: TASK_EVENT_COMPLETED, TaskStatus.progress: TASK_EVENT_STARTED,
+             TaskStatus.on_hold: TASK_EVENT_ON_HOLD}.get(status, TASK_EVENT_REOPENED))
     task.status = status
     task.completed_at = moment if status == TaskStatus.done else None
     task.events.append(TaskEvent(author_id=actor.id, kind=kind, note=note, created_at=moment))
-    verb = {"completed": "marked complete", "started": "started", "reopened": "reopened"}[kind]
+    verb = {TASK_EVENT_COMPLETED: "marked complete", TASK_EVENT_STARTED: "started",
+            TASK_EVENT_ON_HOLD: "put on hold", TASK_EVENT_RESUMED: "resumed",
+            TASK_EVENT_REOPENED: "reopened"}[kind]
     audit.log(db, actor, f"Task #{task.id} {verb}", booth=task.booth, kind=AUDIT_TASK, created_at=moment)
 
 

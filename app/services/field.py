@@ -10,7 +10,7 @@ from ..models import (Announcement, AuditLog, Booth, DailyUpdate, Issue,
                       IssueKind, IssueStatus, Priority, Task, TaskEvent, TaskStatus, User)
 from ..timeutil import day_start_utc, local_now, local_today, organisation_today, timedelta, to_local, utcnow, when
 from . import announcements as announcement_service, audit, scope
-from .tasks import set_status
+from .tasks import TaskError, set_status
 
 
 def own_booths(user: User) -> list[Booth]:
@@ -90,18 +90,20 @@ def next_tasks(db: Session, user: User, limit: int = 5) -> list[Task]:
     """My open tasks across every booth, most urgent first (the Home 'Up next' list)."""
     return list(db.scalars(select(Task).options(selectinload(Task.booth), selectinload(Task.assignee))
                            .where(Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user)),
-                                  Task.status != TaskStatus.done)
+                                  Task.status.in_((TaskStatus.pending, TaskStatus.progress)))
                            .order_by(Task.due_at.is_(None), Task.due_at, Task.id)
                            .limit(limit)))
 
 
 # how soon a task is due, not its workflow status (the tasks page groups and labels by this)
-BUCKETS = ("overdue", "today", "upcoming", "completed")
+BUCKETS = ("overdue", "today", "upcoming", "on_hold", "completed")
 
 
 def bucket(task: Task, today: date) -> str:
     if task.status == TaskStatus.done:
         return "completed"
+    if task.status == TaskStatus.on_hold:
+        return "on_hold"
     if task.is_overdue:
         return "overdue"
     return "today" if task.due_at and to_local(task.due_at).date() == today else "upcoming"
@@ -128,14 +130,15 @@ def task_board(db: Session, user: User) -> dict:
     booths = {b.id: b for b in own_booths(user)}
     booths.update({t.booth.id: t.booth for t in tasks})  # a task can outlive the assignment it was created under
 
-    today, counts, rows = local_today(), {"overdue": 0, "today": 0, "completed": 0}, []
+    today, counts, rows = local_today(), {"overdue": 0, "today": 0, "on_hold": 0, "completed": 0}, []
     for b in sorted(booths.values(), key=lambda x: x.number):
         pairs = _ordered(by_booth.get(b.id, []), today)
         n = {name: sum(1 for x, _ in pairs if x == name) for name in BUCKETS}
         counts = {k: counts[k] + n[k] for k in counts}
         rows.append({
             "id": b.id, "number": b.number, "village": b.village,
-            "active": n["overdue"] + n["today"] + n["upcoming"], "completed": n["completed"], "overdue": n["overdue"],
+            "active": n["overdue"] + n["today"] + n["upcoming"] + n["on_hold"],
+            "completed": n["completed"], "overdue": n["overdue"], "on_hold": n["on_hold"],
             "tasks": [{"id": t.id, "title": t.title, "booth": b.number, "due": when(t.due_at),
                        "bucket": name, "overdue": name == "overdue"} for name, t in pairs],
         })
@@ -145,12 +148,26 @@ def task_board(db: Session, user: User) -> dict:
 
 
 def start_task(db: Session, user: User, task: Task) -> None:
+    if task.status == TaskStatus.on_hold:
+        raise TaskError("Resume the task before starting it")
     if task.status == TaskStatus.pending:
         set_status(db, task, user, TaskStatus.progress)
 
 
+def hold_task(db: Session, user: User, task: Task, reason: str = "") -> None:
+    set_status(db, task, user, TaskStatus.on_hold, reason.strip()[:200])
+
+
+def resume_task(db: Session, user: User, task: Task) -> None:
+    if task.status != TaskStatus.on_hold:
+        raise TaskError("This task is not on hold")
+    set_status(db, task, user, TaskStatus.progress)
+
+
 def send_update(db: Session, user: User, task: Task, note: str, photo: str | None) -> bool:
     """A progress note and/or photo for the leader; starts a pending task. False if both are empty."""
+    if task.status == TaskStatus.on_hold:
+        raise TaskError("Resume the task before sending an update")
     note = note.strip()
     if not note and not photo:
         return False
@@ -223,7 +240,8 @@ def home_totals(db: Session, user: User, streak_days: int) -> dict:
         Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user)),
         Task.status != TaskStatus.done)) or 0
     overdue = db.scalar(select(func.count()).select_from(Task).where(
-        Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user)), Task.status != TaskStatus.done,
+        Task.assignee_id == user.id, Task.booth_id.in_(scope.org_booth_ids(user)),
+        Task.status.in_((TaskStatus.pending, TaskStatus.progress)),
         Task.due_at.is_not(None), Task.due_at < utcnow())) or 0
     open_issues = 0
     if ids:

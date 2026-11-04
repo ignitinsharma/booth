@@ -63,7 +63,7 @@ def _task_detail_out(t: Task, people: bool) -> TaskDetailOut:
         id=t.id, title=t.title, instructions=t.instructions, booth_id=t.booth_id, booth_number=t.booth.number,
         village=t.booth.village, assignee_id=t.assignee_id, assignee=t.assignee.name if t.assignee else None,
         priority=t.priority.value, status=t.display_status, state=t.status.value, overdue=t.is_overdue,
-        due=when(t.due_at), created_by=t.created_by.name if t.created_by else None,
+        due_at=t.due_at, due=when(t.due_at), created_by=t.created_by.name if t.created_by else None,
         people=[{"id": a.user.id, "name": a.user.name} for a in t.booth.assignments
                 if a.user.is_active] if people else [],
         events=[TaskEventOut(id=e.id, kind=e.kind, note=e.note, author=e.author.name if e.author else SYSTEM_ACTOR,
@@ -86,7 +86,10 @@ def task_set_status(task_id: int, body: StatusIn, user: User = Depends(require_p
                     db: Session = Depends(get_db)):
     if body.status not in TaskStatus.__members__:
         raise HTTPException(400, "Unknown status")
-    task_service.set_status(db, task_service.get(db, user, task_id), user, TaskStatus(body.status))
+    try:
+        task_service.set_status(db, task_service.get(db, user, task_id), user, TaskStatus(body.status))
+    except task_service.TaskError as e:
+        raise HTTPException(409, str(e))
     db.commit()
     return Response(status_code=204)
 

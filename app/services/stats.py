@@ -18,6 +18,7 @@ class BoothStats:
     booth: Booth
     people: list[User] = field(default_factory=list)
     pending: int = 0
+    on_hold: int = 0
     overdue: int = 0
     done_recent: int = 0
     total_recent: int = 0
@@ -49,10 +50,12 @@ def compute(db: Session, booths: list[Booth]) -> dict[int, BoothStats]:
     stats = {b.id: BoothStats(booth=b, people=[a.user for a in b.assignments if a.user.is_active]) for b in booths}
 
     not_done = Task.status != TaskStatus.done
+    overdue_eligible = Task.status.in_((TaskStatus.pending, TaskStatus.progress))
     task_counts = (
         select(Task.booth_id,
                func.sum(case((not_done, 1), else_=0)).label("pending"),
-               func.sum(case((and_(not_done, Task.due_at < now), 1), else_=0)).label("overdue"),
+               func.sum(case((Task.status == TaskStatus.on_hold, 1), else_=0)).label("on_hold"),
+               func.sum(case((and_(overdue_eligible, Task.due_at < now), 1), else_=0)).label("overdue"),
                func.sum(case((and_(Task.status == TaskStatus.done, Task.created_at >= since14), 1), else_=0))
                .label("done_recent"),
                func.sum(case((Task.created_at >= since14, 1), else_=0)).label("total_recent"))
@@ -79,7 +82,7 @@ def compute(db: Session, booths: list[Booth]) -> dict[int, BoothStats]:
                        .where(DailyUpdate.booth_id.in_(ids)).group_by(DailyUpdate.booth_id).subquery())
     message_activity = (select(Thread.booth_id, func.max(Message.created_at).label("latest"))
                         .join(Message.thread).where(Thread.booth_id.in_(ids)).group_by(Thread.booth_id).subquery())
-    query = (select(Booth.id, task_counts.c.pending, task_counts.c.overdue, task_counts.c.done_recent,
+    query = (select(Booth.id, task_counts.c.pending, task_counts.c.on_hold, task_counts.c.overdue, task_counts.c.done_recent,
                     task_counts.c.total_recent, issue_counts.c.open_issues, issue_counts.c.serious_issues,
                     update_counts.c.update_days, task_activity.c.latest, issue_activity.c.latest,
                     update_activity.c.latest, message_activity.c.latest)
@@ -91,11 +94,11 @@ def compute(db: Session, booths: list[Booth]) -> dict[int, BoothStats]:
              .outerjoin(update_activity, update_activity.c.booth_id == Booth.id)
              .outerjoin(message_activity, message_activity.c.booth_id == Booth.id)
              .where(Booth.id.in_(ids)))
-    for (bid, pending, overdue, done_recent, total_recent, open_issues, serious_issues,
+    for (bid, pending, on_hold, overdue, done_recent, total_recent, open_issues, serious_issues,
          update_days, last_task, last_issue, last_update, last_message) in db.execute(query):
         s = stats[bid]
-        s.pending, s.overdue, s.done_recent, s.total_recent = (
-            int(value or 0) for value in (pending, overdue, done_recent, total_recent))
+        s.pending, s.on_hold, s.overdue, s.done_recent, s.total_recent = (
+            int(value or 0) for value in (pending, on_hold, overdue, done_recent, total_recent))
         s.open_issues, s.serious_issues, s.update_days = (
             int(value or 0) for value in (open_issues, serious_issues, update_days))
         s.last_activity = _latest(last_task, last_issue, last_update, last_message)

@@ -20,6 +20,7 @@ export type Dashboard = {
   people: number;
   activities_today: number;
   health: Record<Health, number>;
+  booth_map: { id: number; number: number; village: string; score: number; status: Health }[];
   uncovered: number;
   issues: { urgent: number; open: number; resolved: number };
   attention: AttentionBooth[];

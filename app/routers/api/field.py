@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ...constants import (MSG_ADD_NOTE_OR_PHOTO, UPLOAD_ISSUE_PHOTO, UPLOAD_ISSUE_VOICE, UPLOAD_KIND_AUDIO,
                          UPLOAD_KIND_IMAGE, UPLOAD_TASK_PHOTO)
 from ...db import get_db
-from ...models import DailyUpdate, User
+from ...models import DailyUpdate, TaskStatus, User
 from ...security import field_required
 from ...labels import ISSUE_KIND, booth_label
 from ...services import announcements as announcement_service, messaging, uploads
@@ -103,7 +103,31 @@ def field_task(task_id: int, user: User = Depends(field_required), db: Session =
 
 @router.post("/m/tasks/{task_id}/start", status_code=204)
 def field_task_start(task_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
-    field_service.start_task(db, user, field_service.my_task(db, user, task_id))
+    try:
+        field_service.start_task(db, user, field_service.my_task(db, user, task_id))
+    except field_service.TaskError as e:
+        raise HTTPException(409, str(e))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/m/tasks/{task_id}/hold", status_code=204)
+def field_task_hold(task_id: int, body: FieldNoteIn, user: User = Depends(field_required),
+                    db: Session = Depends(get_db)):
+    try:
+        field_service.hold_task(db, user, field_service.my_task(db, user, task_id), body.note)
+    except field_service.TaskError as e:
+        raise HTTPException(409, str(e))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/m/tasks/{task_id}/resume", status_code=204)
+def field_task_resume(task_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
+    try:
+        field_service.resume_task(db, user, field_service.my_task(db, user, task_id))
+    except field_service.TaskError as e:
+        raise HTTPException(409, str(e))
     db.commit()
     return Response(status_code=204)
 
@@ -113,6 +137,8 @@ async def field_task_update(task_id: int, note: str = Form(""), photo: UploadFil
                             upload_id: int | None = Form(None), user: User = Depends(field_required),
                             db: Session = Depends(get_db)):
     task = field_service.my_task(db, user, task_id)
+    if task.status == TaskStatus.on_hold:
+        raise HTTPException(409, "Resume the task before sending an update")
     if upload_id is not None and photo is not None and photo.filename:
         raise HTTPException(400, "Send one photo, not both a file and an upload id")
     claimed = uploads.claim(db, user, upload_id, UPLOAD_TASK_PHOTO, task=task) if upload_id is not None else None
@@ -131,7 +157,10 @@ async def field_task_update(task_id: int, note: str = Form(""), photo: UploadFil
 @router.post("/m/tasks/{task_id}/complete", status_code=204)
 def field_task_complete(task_id: int, body: FieldNoteIn, user: User = Depends(field_required),
                         db: Session = Depends(get_db)):
-    field_service.complete_task(db, user, field_service.my_task(db, user, task_id), body.note)
+    try:
+        field_service.complete_task(db, user, field_service.my_task(db, user, task_id), body.note)
+    except field_service.TaskError as e:
+        raise HTTPException(409, str(e))
     db.commit()
     return Response(status_code=204)
 

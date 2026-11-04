@@ -19,21 +19,23 @@ export const ISSUE_STATUS: Record<IssueStatus, Status> = {
   dismissed: { label: "Dismissed", color: COLOR.grey, tone: "neutral" },
 };
 
-export type TaskStatus = "pending" | "progress" | "done" | "overdue";
+export type TaskStatus = "pending" | "progress" | "on_hold" | "done" | "overdue";
 export const TASK_STATUS: Record<TaskStatus, Status> = {
   pending: { label: "Pending", color: COLOR.grey, tone: "neutral" },
   progress: { label: "In progress", color: COLOR.blue, tone: "info" },
+  on_hold: { label: "On hold", color: COLOR.orange, tone: "warning" },
   done: { label: "Completed", color: COLOR.green, tone: "success" },
   overdue: { label: "Overdue", color: COLOR.red, tone: "danger" },
 };
 
-export type TaskBucket = "overdue" | "today" | "upcoming" | "completed";
+export type TaskBucket = "overdue" | "today" | "upcoming" | "on_hold" | "completed";
 
 /** How a task reads on the tasks board: how soon it's due, not its workflow status (app/services/field.py). */
 export const TASK_BUCKET: Record<TaskBucket, Status> = {
   overdue: { label: "Overdue", color: COLOR.red, tone: "danger" },
   today: { label: "Due today", color: COLOR.orange, tone: "warning" },
   upcoming: { label: "Upcoming", color: "var(--color-text-subtlest)", tone: "neutral" },
+  on_hold: { label: "On hold", color: COLOR.orange, tone: "warning" },
   completed: { label: "Completed", color: COLOR.green, tone: "success" },
 };
 
@@ -48,9 +50,9 @@ export const PRIORITY: Record<"normal" | "high" | "urgent", Chip | null> = {
 
 const PRIORITY_EDGE = { normal: "var(--color-text-subtlest)", high: "var(--color-data-orange)", urgent: "var(--color-data-red)" };
 
-/** How a task reads in a list: done and overdue show their status, everything else its priority. */
+/** How a task reads in a list: completed, held and overdue show their status. */
 export function taskLook(t: { status: TaskStatus; priority: "normal" | "high" | "urgent" }) {
-  if (t.status === "done" || t.status === "overdue") {
+  if (t.status === "done" || t.status === "on_hold" || t.status === "overdue") {
     const s = TASK_STATUS[t.status];
     return { edge: s.color, chip: { label: s.label, tone: s.tone } };
   }

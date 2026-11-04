@@ -58,9 +58,11 @@ export function useTaskDetail(id: number) {
         { label: "Created by", value: t.created_by ?? "—" },
       ],
       isDone: t.state === "done",
+      isOnHold: t.state === "on_hold",
     },
     complete: () => run(() => tasksApi.setStatus(id, "done")),
     reopen: () => run(() => tasksApi.setStatus(id, "pending")),
+    resume: () => run(() => tasksApi.setStatus(id, "progress")),
     extend: (hours: number) => run(() => tasksApi.extend(id, hours)),
     // reassign
     personItems: (t?.people ?? []).map((p) => ({ value: String(p.id), label: p.name })),
