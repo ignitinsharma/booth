@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardPlus, Megaphone, PenSquare, UserPlus } from "lucide-react";
+import { CircleAlert, ClipboardPlus, Megaphone, PenSquare, UserPlus } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useLogout } from "@/features/auth/hooks/useLogout";
@@ -55,6 +55,7 @@ export function useShell() {
     // the Topbar "Create" menu: only what this person may do
     createItems: [
       { modal: "createTask" as const, label: "Task", icon: ClipboardPlus, permission: "create_task" as const },
+      { modal: "createIssue" as const, label: "Issue", icon: CircleAlert, permission: "report_issue" as const },
       { href: "/messages" as const, label: "Message", icon: PenSquare, permission: "send_message" as const },
       { modal: "newAnnouncement" as const, label: "Announcement", icon: Megaphone, permission: "announce" as const },
       { action: "assign" as const, label: "Assign person to booths", icon: UserPlus, permission: "assign_people" as const },

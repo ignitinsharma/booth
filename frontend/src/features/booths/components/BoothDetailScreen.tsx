@@ -1,5 +1,5 @@
 "use client";
-import { ClipboardPlus, CloudOff, MapPinOff, MessageSquare, UserPlus } from "lucide-react";
+import { CircleAlert, ClipboardPlus, CloudOff, MapPinOff, MessageSquare, UserPlus } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ActivityList } from "@/components/shared/ActivityList";
@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ListCard } from "@/components/shared/ListCard";
 import { Button } from "@/components/ui/button";
 import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
+import { CreateIssueButton } from "@/features/issues/components/CreateIssueButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { SkeletonDetail } from "@/components/skeleton/SkeletonDetail";
@@ -74,6 +75,9 @@ export function BoothDetailScreen() {
               <Button variant="outline" onClick={d.openMessage} disabled={d.openingMessage}>
                 <MessageSquare /> Message team
               </Button>
+              <CreateIssueButton boothId={b.id} variant="outline">
+                <CircleAlert /> Report issue
+              </CreateIssueButton>
               {d.canAssignTask && (
                 <CreateTaskButton context={{ boothId: b.id }}>
                   <ClipboardPlus /> Assign task

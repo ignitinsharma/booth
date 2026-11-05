@@ -51,7 +51,7 @@ export function useIssueList() {
   const ack = useMutation({
     mutationFn: issuesApi.acknowledge,
     onSuccess: () =>
-      Promise.all(["issues", "issue", "dashboard", "nav-counts", "booth"].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
+      Promise.all(["issues", "issue", "dashboard", "nav-counts", "booth", "field-badges", "field-home"].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
   });
 
   const sync = (next: { filter?: IssueFilter; q?: string }) => {
@@ -78,7 +78,7 @@ export function useIssueList() {
     isLoading: isPending,
     error: error?.message ?? "",
     retry: () => refetch(),
-    subtitle: summary ? `Reported from the field · ${summary}` : "",
+    subtitle: summary ? `Reported from booths · ${summary}` : "Reported from booths",
     canResolve: can("resolve_issue"),
     canCreateTask: can("create_task"),
     filter,

@@ -8,6 +8,7 @@ import { preloadModal } from "@/lib/modal-registry";
 import { useModalStore } from "@/lib/modal-store";
 import { useAssignStore } from "@/features/assign/store";
 import { taskOptionsQuery } from "@/features/tasks/task-options";
+import { issueOptionsQuery } from "@/features/issues/issue-options";
 import { announcementBoothsQuery } from "@/features/announcements/announcement-options";
 import { SearchAutocomplete } from "@/features/search/components/SearchAutocomplete";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -27,7 +28,7 @@ type Props = {
   unreadMessages: boolean;
   openIssues: boolean;
   /** "Create" menu entries the user is allowed to use. */
-  createItems: ({ label: string; icon: LucideIcon } & ({ modal: "createTask" | "newAnnouncement"; action?: never; href?: never }
+  createItems: ({ label: string; icon: LucideIcon } & ({ modal: "createTask" | "createIssue" | "newAnnouncement"; action?: never; href?: never }
     | { action: "assign"; modal?: never; href?: never } | { href: "/messages"; modal?: never; action?: never }))[];
   onLogout: () => void;
   /** Toggles the sidebar (collapse/expand on desktop, opens the drawer on phones). */
@@ -43,6 +44,10 @@ export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout
   const warmTask = () => {
     preloadModal("createTask");
     void queryClient.prefetchQuery(taskOptionsQuery());
+  };
+  const warmIssue = () => {
+    preloadModal("createIssue");
+    void queryClient.prefetchQuery(issueOptionsQuery());
   };
   const warmAnnouncement = () => {
     preloadModal("newAnnouncement");
@@ -66,7 +71,7 @@ export function Topbar({ user, unreadMessages, openIssues, createItems, onLogout
               <DropdownMenuContent align="start" className="w-52">
                 {createItems.map((c) => (
                   c.modal ? (
-                    <DropdownMenuItem key={c.modal} onPointerEnter={c.modal === "createTask" ? warmTask : warmAnnouncement} onFocus={c.modal === "createTask" ? warmTask : warmAnnouncement} onClick={() => openModal(c.modal, {}, createTrigger.current)}>
+                    <DropdownMenuItem key={c.modal} onPointerEnter={c.modal === "createTask" ? warmTask : c.modal === "createIssue" ? warmIssue : warmAnnouncement} onFocus={c.modal === "createTask" ? warmTask : c.modal === "createIssue" ? warmIssue : warmAnnouncement} onClick={() => openModal(c.modal, {}, createTrigger.current)}>
                       <c.icon size={16} strokeWidth={1.75} /> {c.label}
                     </DropdownMenuItem>
                   ) : c.href ? (
