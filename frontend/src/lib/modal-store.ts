@@ -4,6 +4,7 @@ import { create } from "zustand";
 
 export type ModalProps = {
   createTask: { boothId?: number; personId?: number; issueId?: number };
+  createIssue: { boothId?: number };
   newAnnouncement: Record<string, never>;
   newGroup: Record<string, never>;
   importData: Record<string, never>;
