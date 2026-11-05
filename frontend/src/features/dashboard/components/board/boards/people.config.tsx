@@ -25,7 +25,7 @@ const PersonRow = memo(function PersonRow({ item }: { item: BoardPerson }) {
     : item.status === "silent" ? "bg-danger-subtle text-danger-subtle-text" : "bg-success-subtle text-success-subtle-text";
   return <tr className="h-11 border-b border-border hover:bg-surface-sunken">
     <td className="px-3 py-1">
-      <Link href={`/people/${item.id}`} className="flex items-center gap-2 rounded-sm font-medium text-text focus-visible:outline-2 focus-visible:outline-focus">
+      <Link href={`/people/${item.id}`} className="flex items-center gap-2 rounded-lg font-medium text-text focus-visible:outline-2 focus-visible:outline-focus">
         <Avatar size="sm"><AvatarFallback>{item.name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
         <span className="min-w-0 truncate hover:underline">{item.name}</span>
         {item.is_lead && <Badge variant="secondary" className={`${BOARD_BADGE_CLASS} rounded-full`}>Lead</Badge>}

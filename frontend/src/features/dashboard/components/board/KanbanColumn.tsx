@@ -18,8 +18,8 @@ export function KanbanColumn<T extends { id: number }>({ tab, column, className,
   const q = useBoardColumn(tab, column.key, column.fetchPage);
   const sentinel = useInfiniteScroll(!!q.hasNextPage && !q.isFetching && !q.error, q.loadMore, root, "200px 0px");
   return (
-    <section aria-label={column.title} className={className ?? "min-w-0 rounded-2xl bg-surface-sunken"}>
-      <header className="sticky top-0 z-10 flex h-8 items-center gap-2 rounded-t-2xl bg-surface-sunken px-2">
+    <section aria-label={column.title} className={className ?? "min-w-0 rounded-xl bg-surface-sunken"}>
+      <header className="sticky top-0 z-10 flex h-8 items-center gap-2 rounded-t-xl bg-surface-sunken px-2">
         <h3 className="text-xs font-semibold text-text-subtle">{column.title}</h3>
         {q.count !== undefined && <span className="text-xs tabular-nums text-text-subtlest">{q.count}</span>}
       </header>

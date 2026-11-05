@@ -48,7 +48,7 @@ const TaskCard = memo(function TaskCard({ item, column }: { item: BoardTask; col
     footer={<BoardBooth number={item.booth_number} />}
     trailing={<BoardAvatar name={item.assignee?.name ?? null} village={item.village} />}
     actions={canManage && item.status !== "done" ? [
-      ...(late && item.assignee ? [{ label: "Nudge", icon: Bell, disabled: nudge.isPending, onClick: () => nudge.mutate() }] : []),
+      ...(late ? [{ label: "Nudge", icon: Bell, disabled: nudge.isPending || !item.assignee, onClick: () => nudge.mutate() }] : []),
       { label: "Mark done", icon: Check, disabled: done.isPending, onClick: () => done.mutate() },
     ] : undefined} />;
 });

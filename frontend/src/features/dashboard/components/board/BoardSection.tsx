@@ -17,7 +17,7 @@ function BoardLoading({ count = 3 }: { count?: number }) {
       {Array.from({ length: count }, (_, i) => (
         <div
           key={i}
-          className="h-[552px] w-5/6 shrink-0 rounded-2xl bg-surface-sunken p-2 sm:w-[46%] lg:w-auto"
+          className="h-[552px] w-5/6 shrink-0 rounded-xl bg-surface-sunken p-2 sm:w-[46%] lg:w-auto"
         >
           <SkeletonLine className="h-4 w-24" />
           <div className="mt-4 space-y-2">
@@ -39,12 +39,12 @@ function BoardLoading({ count = 3 }: { count?: number }) {
 }
 function PeopleLoading() {
   return (
-    <SkeletonRegion label="Loading people" className="bg-surface">
+    <SkeletonRegion label="Loading people" className="max-h-[520px] overflow-hidden bg-surface">
       <SkeletonLine className="mb-3 h-3 w-28" />
       <div className="h-10 border-b border-border px-3 py-3">
         <SkeletonLine className="h-3 w-24" />
       </div>
-      {Array.from({ length: 10 }, (_, i) => (
+      {Array.from({ length: 11 }, (_, i) => (
         <div
           key={i}
           className="flex h-11 items-center gap-4 border-b border-border px-3"
