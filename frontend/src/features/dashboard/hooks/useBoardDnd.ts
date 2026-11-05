@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import {
   KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors,
   type DragEndEvent, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter,
@@ -8,7 +8,7 @@ import {
 import { toastManager } from "@/components/ui/ToastProvider";
 import type { BoardPage } from "../types";
 
-export type MoveCommand<T> = { item: T; to: string; request: () => Promise<unknown>; successMessage?: string };
+export type MoveCommand<T> = { item: T; to: string; request: () => Promise<unknown>; successMessage?: string; errorTitle?: string };
 export type BoardDndConfig<T> = {
   canDrag: (item: T, from: string) => boolean;
   canDrop: (item: T, from: string, to: string) => boolean;
@@ -19,6 +19,53 @@ export type BoardDndConfig<T> = {
 
 type Pages<T> = InfiniteData<BoardPage<T>, string | null>;
 type Active<T> = { item: T; from: string };
+
+/** Shared optimistic transition for drag gestures and card action buttons. */
+export async function moveBoardItem<T extends { id: number }>(queryClient: QueryClient, tab: string,
+    item: T, from: string, command: MoveCommand<T>) {
+  const to = command.to;
+  const sourceKey = ["dashboard-board", tab, from];
+  const destinationKey = ["dashboard-board", tab, to];
+  await Promise.all([queryClient.cancelQueries({ queryKey: sourceKey, exact: true }),
+    queryClient.cancelQueries({ queryKey: destinationKey, exact: true })]);
+  const source = queryClient.getQueryData<Pages<T>>(sourceKey);
+  const destination = queryClient.getQueryData<Pages<T>>(destinationKey);
+  if (source) queryClient.setQueryData<Pages<T>>(sourceKey, {
+    ...source, pages: source.pages.map((page, index) => ({ ...page,
+      items: page.items.filter((row) => row.id !== item.id),
+      counts: index === 0 && page.counts ? { ...page.counts, [from]: Math.max(0, (page.counts[from] ?? 0) - 1) } : page.counts,
+    })),
+  });
+  if (destination) queryClient.setQueryData<Pages<T>>(destinationKey, {
+    ...destination, pages: destination.pages.map((page, index) => ({ ...page,
+      items: index === 0 ? [command.item, ...page.items.filter((row) => row.id !== item.id)] : page.items.filter((row) => row.id !== item.id),
+      counts: index === 0 && page.counts ? { ...page.counts, [to]: (page.counts[to] ?? 0) + 1 } : page.counts,
+    })),
+  });
+  try {
+    await command.request();
+    // Mark only the moved columns stale; refetching an infinite query here would reload every page.
+    await Promise.all([queryClient.invalidateQueries({ queryKey: sourceKey, exact: true, refetchType: "none" }),
+      queryClient.invalidateQueries({ queryKey: destinationKey, exact: true, refetchType: destination ? "none" : "active" }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] })]);
+    if (command.successMessage) toastManager.add({ title: command.successMessage, type: "info" });
+    return true;
+  } catch (error) {
+    queryClient.setQueryData(sourceKey, source);
+    queryClient.setQueryData(destinationKey, destination);
+    if (!destination) void queryClient.invalidateQueries({ queryKey: destinationKey, exact: true });
+    toastManager.add({ title: command.errorTitle ?? "Couldn't move item", description: error instanceof Error ? error.message : "Please try again.", type: "error" });
+    return false;
+  }
+}
+
+// Pointer events also fire for touch. Let TouchSensor enforce its press delay on phones.
+class NonTouchPointerSensor extends PointerSensor {
+  static activators: typeof PointerSensor.activators = PointerSensor.activators.map((activator) => ({
+    ...activator,
+    handler: (event, options) => event.nativeEvent.pointerType === "touch" ? false : activator.handler(event, options),
+  }));
+}
 
 /** Server ordering is authoritative: only cross-column moves are supported, never reordering within a column. */
 export function useBoardDnd<T extends { id: number }>(tab: string, columns: string[], config: BoardDndConfig<T>) {
@@ -44,45 +91,11 @@ export function useBoardDnd<T extends { id: number }>(tab: string, columns: stri
     };
   }, [keys]);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(NonTouchPointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates,
       keyboardCodes: { start: ["Space"], end: ["Space"], cancel: ["Escape"] }, scrollBehavior: "auto" }),
   );
-
-  const move = useCallback(async (item: T, from: string, command: MoveCommand<T>) => {
-    const to = command.to;
-    const sourceKey = ["dashboard-board", tab, from];
-    const destinationKey = ["dashboard-board", tab, to];
-    await Promise.all([queryClient.cancelQueries({ queryKey: sourceKey, exact: true }),
-      queryClient.cancelQueries({ queryKey: destinationKey, exact: true })]);
-    const source = queryClient.getQueryData<Pages<T>>(sourceKey);
-    const destination = queryClient.getQueryData<Pages<T>>(destinationKey);
-    if (source) queryClient.setQueryData<Pages<T>>(sourceKey, {
-      ...source, pages: source.pages.map((page, index) => ({ ...page,
-        items: page.items.filter((row) => row.id !== item.id),
-        counts: index === 0 && page.counts ? { ...page.counts, [from]: Math.max(0, (page.counts[from] ?? 0) - 1) } : page.counts,
-      })),
-    });
-    if (destination) queryClient.setQueryData<Pages<T>>(destinationKey, {
-      ...destination, pages: destination.pages.map((page, index) => ({ ...page,
-        items: index === 0 ? [command.item, ...page.items.filter((row) => row.id !== item.id)] : page.items.filter((row) => row.id !== item.id),
-        counts: index === 0 && page.counts ? { ...page.counts, [to]: (page.counts[to] ?? 0) + 1 } : page.counts,
-      })),
-    });
-    try {
-      await command.request();
-      // Mark only the moved columns stale; refetching an infinite query here would reload every page.
-      await Promise.all([queryClient.invalidateQueries({ queryKey: sourceKey, exact: true, refetchType: "none" }),
-        queryClient.invalidateQueries({ queryKey: destinationKey, exact: true, refetchType: "none" }),
-        queryClient.invalidateQueries({ queryKey: ["dashboard"] })]);
-      if (command.successMessage) toastManager.add({ title: command.successMessage, type: "info" });
-    } catch (error) {
-      queryClient.setQueryData(sourceKey, source);
-      queryClient.setQueryData(destinationKey, destination);
-      toastManager.add({ title: "Couldn't move item", description: error instanceof Error ? error.message : "Please try again.", type: "error" });
-    }
-  }, [queryClient, tab]);
 
   const onDragStart = useCallback(({ active: dragged }: DragStartEvent) => {
     const data = dragged.data.current;
@@ -105,8 +118,8 @@ export function useBoardDnd<T extends { id: number }>(tab: string, columns: stri
       return;
     }
     const command = await config.onDrop(item, from, to);
-    if (command) await move(item, from, command);
-  }, [config, move]);
+    if (command) await moveBoardItem(queryClient, tab, item, from, command);
+  }, [config, queryClient, tab]);
 
   return { sensors, active, over, suppressClickUntil, onDragStart, onDragOver, onDragCancel, onDragEnd };
 }

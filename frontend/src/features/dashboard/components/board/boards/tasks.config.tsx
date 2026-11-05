@@ -3,7 +3,7 @@ import { memo, useMemo } from "react";
 import { CalendarDays, Check, MapPin } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { toastManager } from "@/components/ui/ToastProvider";
 import { tasksApi } from "@/features/tasks/api";
@@ -13,47 +13,20 @@ import type { BoardPage, BoardTask } from "../../../types";
 import { BoardCard } from "../BoardCard";
 import { KanbanBoard } from "../KanbanBoard";
 import type { ColumnConfig } from "../KanbanColumn";
-import type { BoardDndConfig, MoveCommand } from "../../../hooks/useBoardDnd";
+import { moveBoardItem, type BoardDndConfig, type MoveCommand } from "../../../hooks/useBoardDnd";
 
 const taskPage = (column: string, cursor: string | null) => api.get<BoardPage<BoardTask>>(
   `/dashboard/board/tasks?column=${column}&limit=15${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
-type TaskPages = InfiniteData<BoardPage<BoardTask>, string | null>;
 
 const TaskCard = memo(function TaskCard({ item, column }: { item: BoardTask; column: "overdue" | "todo" | "done" }) {
   const queryClient = useQueryClient();
   const { can } = useMe();
   const canManage = can("create_task");
   const done = useMutation({
-    mutationFn: () => tasksApi.setStatus(item.id, "done"),
-    onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: ["dashboard-board", "tasks"] });
-      const previous = queryClient.getQueriesData<TaskPages>({ queryKey: ["dashboard-board", "tasks"] });
-      previous.forEach(([key, data]) => {
-        if (!data) return;
-        const target = key[2];
-        queryClient.setQueryData<TaskPages>(key, {
-          ...data,
-          pages: data.pages.map((page, index) => ({
-            ...page,
-            items: target === "done" && index === 0
-              ? [{ ...item, status: "done" as const }, ...page.items.filter((row) => row.id !== item.id)]
-              : page.items.filter((row) => row.id !== item.id),
-            counts: page.counts ? { ...page.counts,
-              [column]: Math.max(0, (page.counts[column] ?? 0) - 1),
-              done: (page.counts.done ?? 0) + 1 } : undefined,
-          })),
-        });
-      });
-      return { previous };
-    },
-    onError: (error, _variables, context) => {
-      context?.previous.forEach(([key, data]) => queryClient.setQueryData(key, data));
-      toastManager.add({ title: "Couldn't mark task done", description: error.message, type: "error" });
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["dashboard-board", "tasks"] });
-      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-    },
+    mutationFn: () => moveBoardItem(queryClient, "tasks", item, column, {
+      item: { ...item, status: "done" }, to: "done", request: () => tasksApi.setStatus(item.id, "done"),
+      errorTitle: "Couldn't mark task done",
+    }),
   });
   const nudge = useMutation({
     mutationFn: () => api.post<void>(`/dashboard/board/tasks/${item.id}/nudge`),

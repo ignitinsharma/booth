@@ -37,7 +37,7 @@ Final checks: 276 pytest tests passed; ESLint, `tsc --noEmit`, and the normal Tu
 
 - [x] 11. Add segmented PageTabs variant, board header toolbar, token-based Kanban/card/list styling, and matching skeletons; update DESIGN.md.
 - [x] 12. Add only @dnd-kit/core, shared config-driven cross-column drag, optimistic moves, on-hold completion, optional issue reopen target, and tests.
-- [ ] 13. Stabilize the drag render path and verify cache, scroll, and request guardrails.
+- [x] 13. Stabilize the drag render path and verify cache, scroll, and request guardrails.
 - [ ] 14. Run full pytest, ESLint, TypeScript, normal Turbopack build, and browser visual/network/drag checks; report results.
 
 Task drops: Overdue or To do → Done; Done → To do or Overdue (actual destination follows due_at); on-hold → Done. Overdue ↔ To do is blocked with an extend-due-date message. Issue drops: New → Acknowledged; New or Acknowledged → Resolved after a note; Resolved → New via `POST /issues/{id}/reopen?target=new`. Acknowledged → New is blocked. Existing reopen callers default to Acknowledged. No within-column reordering.

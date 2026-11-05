@@ -6,7 +6,6 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { toastManager } from "@/components/ui/ToastProvider";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { issuesApi } from "@/features/issues/api";
 import { api } from "@/lib/api";
@@ -14,7 +13,7 @@ import type { BoardIssue, BoardPage } from "../../../types";
 import { BoardCard } from "../BoardCard";
 import { KanbanBoard } from "../KanbanBoard";
 import type { ColumnConfig } from "../KanbanColumn";
-import type { BoardDndConfig, MoveCommand } from "../../../hooks/useBoardDnd";
+import { moveBoardItem, type BoardDndConfig, type MoveCommand } from "../../../hooks/useBoardDnd";
 
 const ResolveDialog = dynamic(() => import("./ResolveDialog").then((m) => m.ResolveDialog));
 const issuePage = (column: string, cursor: string | null) => api.get<BoardPage<BoardIssue>>(
@@ -24,19 +23,18 @@ const IssueCard = memo(function IssueCard({ item, column }: { item: BoardIssue; 
   const queryClient = useQueryClient();
   const { can } = useMe();
   const [resolving, setResolving] = useState(false);
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["dashboard-board", "issues"] });
-    void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-  };
   const ack = useMutation({
-    mutationFn: () => issuesApi.acknowledge(item.id),
-    onSuccess: refresh,
-    onError: (error: Error) => toastManager.add({ title: "Couldn't acknowledge issue", description: error.message, type: "error" }),
+    mutationFn: () => moveBoardItem(queryClient, "issues", item, column, {
+      item: { ...item, status: "ack" }, to: "acknowledged", request: () => issuesApi.acknowledge(item.id),
+      errorTitle: "Couldn't acknowledge issue",
+    }),
   });
   const resolve = useMutation({
-    mutationFn: (note: string) => issuesApi.resolve(item.id, note),
-    onSuccess: () => { setResolving(false); refresh(); },
-    onError: (error: Error) => toastManager.add({ title: "Couldn't resolve issue", description: error.message, type: "error" }),
+    mutationFn: (note: string) => moveBoardItem(queryClient, "issues", item, column, {
+      item: { ...item, status: "resolved" }, to: "resolved", request: () => issuesApi.resolve(item.id, note),
+      errorTitle: "Couldn't resolve issue",
+    }),
+    onSuccess: (moved) => { if (moved) setResolving(false); },
   });
   return <>
     <BoardCard title={item.text} href={`/issues/${item.id}`} className="pl-9"
