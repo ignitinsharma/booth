@@ -16,7 +16,7 @@ Dashboard order: Overview, Daily summary when enabled, Booth map, Operations boa
 - [x] 6. Add Tasks config, optimistic Done, and Nudge actions.
 - [x] 7. Add Issues config, Acknowledge, and lazy note-required Resolve dialog.
 - [x] 8. Add Announcements list and People table configs.
-- [ ] 9. Polish responsive scroll, stable loading, empty/error/retry states, and keyboard and screen-reader behavior.
+- [x] 9. Polish responsive scroll, stable loading, empty/error/retry states, and keyboard and screen-reader behavior.
 - [ ] 10. Run full pytest, ESLint, TypeScript, Next build, and browser network and manual QA; document results.
 
 ## Interfaces and decisions

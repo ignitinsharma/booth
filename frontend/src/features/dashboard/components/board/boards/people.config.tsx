@@ -28,8 +28,8 @@ const PersonRow = memo(function PersonRow({ item }: { item: BoardPerson }) {
       </Link>
     </td>
     <td className="px-3 py-3 text-text-subtle">{item.booths.length ? item.booths.map((n) => `Booth ${n}`).join(", ") : "No booth"}</td>
-    <td className="px-3 py-3"><div className="flex gap-1" aria-label={`${item.checkin_days.filter(Boolean).length} check-ins in the last 7 days`}>
-      {item.checkin_days.map((checked, i) => <span key={i} aria-label={`${7 - i} days ago: ${checked ? "checked in" : "no check-in"}`}
+    <td className="px-3 py-3"><div className="flex gap-1" role="group" aria-label={`${item.checkin_days.filter(Boolean).length} check-ins in the last 7 days; oldest to newest`}>
+      {item.checkin_days.map((checked, i) => <span key={i} role="img" aria-label={`${6 - i} days ago: ${checked ? "checked in" : "no check-in"}`}
         className={`size-2.5 rounded-full ${checked ? "bg-success" : "bg-neutral-subtle"}`} />)}
     </div></td>
     <td className="px-3 py-3 tabular-nums text-text-subtle">{item.tasks_done} of {item.tasks_total}</td>
@@ -40,7 +40,7 @@ const PersonRow = memo(function PersonRow({ item }: { item: BoardPerson }) {
 export function PeopleBoard() {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const q = useBoardColumn("people", "all", fetchPeople);
-  const sentinel = useInfiniteScroll(!!q.hasNextPage && !q.isFetching, q.loadMore, root, "200px 0px");
+  const sentinel = useInfiniteScroll(!!q.hasNextPage && !q.isFetching && !q.error, q.loadMore, root, "200px 0px");
   return <div className="space-y-3">
     <div className="flex items-center justify-between gap-3">
       <span className="text-xs text-text-subtle">Needs attention first{q.count !== undefined && ` · ${q.count} workers`}</span>
@@ -56,7 +56,7 @@ export function PeopleBoard() {
       {q.isLoading && <div className="space-y-4 p-3" aria-label="Loading people">{Array.from({ length: 5 }, (_, i) => <SkeletonLine key={i} className="h-10 w-full" />)}</div>}
       {q.error && <div className="flex flex-col items-start gap-2 p-4"><p className="text-sm text-danger">{q.error}</p><Button size="sm" variant="outline" onClick={q.retry}>Retry</Button></div>}
       {!q.isLoading && !q.error && q.items.length === 0 && <EmptyState icon={Users} title="No workers" size="compact" variant="inline" />}
-      {q.hasNextPage && <div ref={sentinel} className="h-4" aria-hidden />}
+      {q.hasNextPage && !q.error && <div ref={sentinel} className="h-4" aria-hidden />}
       {q.isFetchingNextPage && <div className="flex justify-center py-2" role="status"><Loader2 className="size-4 animate-spin text-text-subtle" /><span className="sr-only">Loading more</span></div>}
     </div>
   </div>;

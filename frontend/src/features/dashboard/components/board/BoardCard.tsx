@@ -14,7 +14,7 @@ export const BoardCard = memo(function BoardCard({ title, meta, href, taskId, ba
         ? <TaskDetailLink id={taskId} className={targetClass} ariaLabel={`Open task: ${title}`}><span className="sr-only">Open task</span></TaskDetailLink>
         : href && <Link href={href} className={targetClass} aria-label={`Open ${title}`} />}
       <div className="pointer-events-none relative flex items-start justify-between gap-2">
-        <h4 className="min-w-0 text-sm font-semibold text-text">{title}</h4>
+        <h4 className="min-w-0 line-clamp-2 text-sm font-semibold text-text">{title}</h4>
         {badge}
       </div>
       <p className="pointer-events-none relative mt-2 text-xs leading-relaxed text-text-subtle">{meta}</p>

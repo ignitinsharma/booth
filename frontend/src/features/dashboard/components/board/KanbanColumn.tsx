@@ -15,7 +15,7 @@ type Props<T> = { tab: string; column: ColumnConfig<T>; className?: string };
 export function KanbanColumn<T extends { id: number }>({ tab, column, className }: Props<T>) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const q = useBoardColumn(tab, column.key, column.fetchPage);
-  const sentinel = useInfiniteScroll(!!q.hasNextPage && !q.isFetching, q.loadMore, root, "200px 0px");
+  const sentinel = useInfiniteScroll(!!q.hasNextPage && !q.isFetching && !q.error, q.loadMore, root, "200px 0px");
   return (
     <section aria-label={column.title} className={className ?? "min-w-0 rounded-xl border border-border bg-page"}>
       <header className="flex h-12 items-center justify-between border-b border-border px-4">
@@ -24,10 +24,11 @@ export function KanbanColumn<T extends { id: number }>({ tab, column, className 
       </header>
       <div ref={setRoot} className="h-[520px] overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin]">
         {q.isLoading ? <div className="space-y-3" aria-label={`Loading ${column.title}`}>{Array.from({ length: 3 }, (_, i) => <SkeletonCard key={i} className="h-28"><SkeletonLine className="h-4 w-3/4" /><SkeletonLine className="h-3 w-1/2" /><SkeletonLine className="h-3 w-24" /></SkeletonCard>)}</div>
-          : q.error ? <div className="flex flex-col items-start gap-2 p-2"><p className="text-sm text-danger">{q.error}</p><Button size="sm" variant="outline" onClick={q.retry}>Retry</Button></div>
+          : q.error && q.items.length === 0 ? <div className="flex flex-col items-start gap-2 p-2"><p className="text-sm text-danger">{q.error}</p><Button size="sm" variant="outline" onClick={q.retry}>Retry</Button></div>
           : q.items.length === 0 ? <EmptyState icon={Rows3} title={`No ${column.title.toLowerCase()} items`} size="compact" variant="inline" />
           : <div className="space-y-3">{q.items.map((item) => <div key={item.id}>{column.renderItem(item)}</div>)}</div>}
-        {q.hasNextPage && <div ref={sentinel} className="h-4" aria-hidden />}
+        {q.error && q.items.length > 0 && <div className="flex items-center gap-2 p-2"><p className="text-sm text-danger">{q.error}</p><Button size="sm" variant="outline" onClick={q.retry}>Retry</Button></div>}
+        {q.hasNextPage && !q.error && <div ref={sentinel} className="h-4" aria-hidden />}
         {q.isFetchingNextPage && <div className="flex justify-center py-2" role="status"><Loader2 className="size-4 animate-spin text-text-subtle" /><span className="sr-only">Loading more</span></div>}
       </div>
     </section>

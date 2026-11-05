@@ -24,7 +24,7 @@ export function DashboardSkeleton({ summaryEnabled = false }: { summaryEnabled?:
       <section className={cn(GADGET_CARD, "col-span-12")}>
         <div className="px-4 py-3"><SkeletonLine className="h-4 w-36" /></div>
         <div className="flex gap-4 border-b border-border px-4 py-3">{Array.from({ length: 4 }, (_, i) => <SkeletonLine key={i} className="h-5 w-24" />)}</div>
-        <div className="grid gap-4 p-4 md:grid-cols-3">{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-[568px] rounded-xl border border-border bg-page p-3"><SkeletonLine className="mb-4 h-5 w-24" />{Array.from({ length: 3 }, (_, j) => <div key={j} className="mb-3 h-28 rounded-xl border border-border bg-surface p-4"><SkeletonLine className="mb-3 h-4 w-3/4" /><SkeletonLine className="h-3 w-1/2" /></div>)}</div>)}</div>
+        <div className="flex gap-4 overflow-hidden p-4 md:grid md:grid-cols-3">{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-[568px] w-5/6 shrink-0 rounded-xl border border-border bg-page p-3 sm:w-1/2 md:w-auto"><SkeletonLine className="mb-4 h-5 w-24" />{Array.from({ length: 3 }, (_, j) => <div key={j} className="mb-3 h-28 rounded-xl border border-border bg-surface p-4"><SkeletonLine className="mb-3 h-4 w-3/4" /><SkeletonLine className="h-3 w-1/2" /></div>)}</div>)}</div>
       </section>
     </div>
   </SkeletonRegion>;
