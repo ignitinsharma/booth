@@ -80,7 +80,7 @@ def test_permissions():
     leader, admin, field = perms(LEADER), perms(ADMIN), perms(FIELD)
     assert "create_task" in leader and "manage_users" not in leader
     assert "manage_users" in admin
-    assert "report_issue" in field and "create_task" not in field
+    assert "report_issue" in field and "resolve_issue" in field and "create_task" not in field
 
 
 def test_nav_counts(leader, field, db):
@@ -642,7 +642,7 @@ def test_issues_api_and_ack(leader, field, db):
     assert [rank[i["priority"]] for i in issues] == sorted(rank[i["priority"]] for i in issues)
 
     csrf = leader.get("/api/v1/csrf").json()["token"]
-    issue = db.scalar(select(Issue).where(Issue.status == IssueStatus.open))
+    issue = db.scalar(select(Issue).join(Booth).where(Issue.status == IssueStatus.open, Booth.number == 14))
     assert leader.post(f"/api/v1/issues/{issue.id}/ack", headers={"X-CSRF-Token": csrf}).status_code == 204
     db.expire_all()
     assert issue.status == IssueStatus.ack and issue.acknowledged_at
@@ -651,19 +651,24 @@ def test_issues_api_and_ack(leader, field, db):
     db.expire_all()
     assert issue.acknowledged_at == before
     assert leader.post("/api/v1/issues/999999/ack", headers={"X-CSRF-Token": csrf}).status_code == 404
-    assert field.post(f"/api/v1/issues/{issue.id}/ack", headers={"X-CSRF-Token": csrf}).status_code == 403
+    assert field.post(f"/api/v1/issues/{issue.id}/ack", headers={"X-CSRF-Token": csrf}).status_code == 204
+    outside = db.scalar(select(Issue).join(Booth).where(Booth.number == 18))
+    assert field.post(f"/api/v1/issues/{outside.id}/ack", headers={"X-CSRF-Token": csrf}).status_code == 404
 
 
 def test_issue_detail_and_actions(leader, field, db):
     from app.models import Issue, IssueStatus, Message
     csrf = leader.get("/api/v1/csrf").json()["token"]
     post = lambda url, body=None: leader.post(url, json=body or {}, headers={"X-CSRF-Token": csrf})  # noqa: E731
-    issue = db.scalar(select(Issue).where(Issue.status.in_([IssueStatus.open, IssueStatus.ack])).order_by(Issue.id))
+    issue = db.scalar(select(Issue).join(Booth).where(
+        Booth.number == 14, Issue.status.in_([IssueStatus.open, IssueStatus.ack])).order_by(Issue.id))
 
     d = leader.get(f"/api/v1/issues/{issue.id}").json()
     assert d["booth_number"] == issue.booth.number and d["text"] == issue.text and d["closed_by"] is None
     assert leader.get("/api/v1/issues/999999").status_code == 404
-    assert field.get(f"/api/v1/issues/{issue.id}").status_code == 403
+    assert field.get(f"/api/v1/issues/{issue.id}").status_code == 200
+    outside = db.scalar(select(Issue).join(Booth).where(Booth.number == 18))
+    assert field.get(f"/api/v1/issues/{outside.id}").status_code == 404
 
     messages_before = db.scalar(select(func.count()).select_from(Message))
     r = post(f"/api/v1/issues/{issue.id}/ask", {"question": "Which lane exactly?"})
@@ -685,7 +690,7 @@ def test_issue_detail_and_actions(leader, field, db):
     db.expire_all()
     assert issue.status == IssueStatus.dismissed
     post(f"/api/v1/issues/{issue.id}/reopen")  # leave it open for later tests
-    assert field.post(f"/api/v1/issues/{issue.id}/reopen", headers={"X-CSRF-Token": csrf}).status_code == 403
+    assert field.post(f"/api/v1/issues/{issue.id}/reopen", headers={"X-CSRF-Token": csrf}).status_code == 204
 
 
 def test_messages_api(leader, field, db):
@@ -1959,7 +1964,8 @@ def test_migration_mismatch_is_reported():
     ("/api/v1/tasks/new-options", {"admin", "leader"}),
     ("/api/v1/tasks/{task}", {"admin", "leader"}),
     ("/api/v1/issues", {"admin", "leader", "field"}),
-    ("/api/v1/issues/{issue}", {"admin", "leader"}),
+    ("/api/v1/issues/new-options", {"admin", "leader", "field"}),
+    ("/api/v1/issues/{issue}", {"admin", "leader", "field"}),
     ("/api/v1/reports", {"admin", "leader"}),
     ("/api/v1/reports/overview", {"admin", "leader"}),
     ("/api/v1/reports/booths/page", {"admin", "leader"}),
@@ -2005,15 +2011,16 @@ def test_read_api_role_matrix(path, allowed, admin, leader, field, anon, db):
     ("POST", "/api/v1/people/0/active", {"admin", "leader"}),
     ("POST", "/api/v1/people/0/reset-password", {"admin", "leader"}),
     ("POST", "/api/v1/tasks", {"admin", "leader"}),
+    ("POST", "/api/v1/issues", {"admin", "leader", "field"}),
     ("POST", "/api/v1/tasks/0/status", {"admin", "leader"}),
     ("POST", "/api/v1/tasks/0/extend", {"admin", "leader"}),
     ("POST", "/api/v1/tasks/0/reassign", {"admin", "leader"}),
     ("POST", "/api/v1/tasks/0/note", {"admin", "leader"}),
-    ("POST", "/api/v1/issues/0/resolve", {"admin", "leader"}),
-    ("POST", "/api/v1/issues/0/dismiss", {"admin", "leader"}),
-    ("POST", "/api/v1/issues/0/reopen", {"admin", "leader"}),
-    ("POST", "/api/v1/issues/0/ask", {"admin", "leader"}),
-    ("POST", "/api/v1/issues/0/ack", {"admin", "leader"}),
+    ("POST", "/api/v1/issues/0/resolve", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/issues/0/dismiss", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/issues/0/reopen", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/issues/0/ask", {"admin", "leader", "field"}),
+    ("POST", "/api/v1/issues/0/ack", {"admin", "leader", "field"}),
     ("POST", "/api/v1/announcements", {"admin", "leader", "field"}),
     ("POST", "/api/v1/announcements/0/read", {"admin", "leader", "field"}),
     ("POST", "/api/v1/announcements/0/remind", {"admin", "leader"}),
@@ -2480,4 +2487,171 @@ def test_ambiguous_old_update_uses_plain_message_day_for_stats(leader, db):
     finally:
         for row in [old, generated, update, booth]:
             db.delete(row)
+        db.commit()
+
+
+def _remove_test_issue(db, issue_id):
+    from app.models import AuditLog, Issue, Message
+
+    db.execute(delete(Message).where(Message.body.contains(f"issue #{issue_id}")))
+    db.execute(delete(AuditLog).where(AuditLog.action.like(f"Issue #{issue_id} %")))
+    db.execute(delete(AuditLog).where(AuditLog.action.like(f"Asked % issue #{issue_id}")))
+    db.execute(delete(Issue).where(Issue.id == issue_id))
+    db.commit()
+
+
+def test_staff_issue_create_scope(admin, leader, field, db):
+    from app.models import AuditLog, Constituency, Issue, IssueStatus, Organisation
+
+    own = db.scalar(select(Booth).where(Booth.number == 14))
+    other = db.scalar(select(Booth).where(Booth.number == 18))
+    jagraon = db.scalar(select(Constituency).where(Constituency.name == "Jagraon"))
+    outside = Booth(constituency=jagraon, number=999, village="Outside leader scope")
+    foreign_org = Organisation(name="Issue create foreign organisation")
+    foreign_constituency = Constituency(organisation=foreign_org, name="Issue create foreign constituency")
+    foreign = Booth(constituency=foreign_constituency, number=997, village="Outside organisation")
+    db.add_all([outside, foreign_org, foreign_constituency, foreign])
+    db.commit()
+    created = []
+    try:
+        for client, booth in ((admin, other), (leader, own), (field, own)):
+            response = client.post_json("/api/v1/issues", {"booth_id": booth.id, "text": "Scoped report"})
+            assert response.status_code == 200, response.text
+            issue_id = response.json()["id"]
+            created.append(issue_id)
+            db.expire_all()
+            issue = db.get(Issue, issue_id)
+            assert issue.status == IssueStatus.open and issue.reported_by_id == client.get("/api/v1/me").json()["id"]
+            assert db.scalar(select(AuditLog).where(AuditLog.action == f"Issue #{issue_id} reported"))
+        assert admin.post_json("/api/v1/issues", {"booth_id": outside.id, "text": "Allowed"}).status_code == 200
+        created.append(db.scalar(select(Issue.id).where(Issue.booth_id == outside.id).order_by(Issue.id.desc())))
+        assert leader.post_json("/api/v1/issues", {"booth_id": outside.id, "text": "No"}).status_code == 404
+        assert field.post_json("/api/v1/issues", {"booth_id": other.id, "text": "No"}).status_code == 404
+        for client in (admin, leader, field):
+            assert client.post_json("/api/v1/issues", {"booth_id": foreign.id, "text": "No"}).status_code == 404
+        assert leader.post_json("/api/v1/issues", {"booth_id": own.id, "text": "  "}).status_code == 400
+        assert leader.post_json("/api/v1/issues", {"booth_id": own.id, "kind": "task_problem",
+                                                        "text": "Not a staff kind"}).status_code == 400
+    finally:
+        for issue_id in created:
+            _remove_test_issue(db, issue_id)
+        db.delete(outside)
+        db.delete(foreign)
+        db.delete(foreign_constituency)
+        db.delete(foreign_org)
+        db.commit()
+
+
+def test_issue_options_scope(admin, leader, field, db):
+    from app.models import Constituency, Role
+    from app.services import scope
+
+    own = db.scalar(select(Booth).where(Booth.number == 14))
+    outside_constituency = db.scalar(select(Constituency).where(Constituency.name == "Jagraon"))
+    outside = Booth(constituency=outside_constituency, number=999, village="Options outside")
+    no_booths = User(name="No Booths", phone=unique_phone(), role=Role.field,
+                     password_hash=hash_password("demo1234"), organisation_id=own.constituency.organisation_id)
+    db.add_all([outside, no_booths])
+    db.commit()
+    try:
+        for client, phone in ((admin, ADMIN), (leader, LEADER), (field, FIELD)):
+            response = client.get("/api/v1/issues/new-options")
+            assert response.status_code == 200, response.text
+            options = response.json()
+            user = db.scalar(select(User).where(User.phone == phone))
+            assert [b["id"] for b in options["booths"]] == [b.id for b in scope.booths(db, user)]
+            assert [k["value"] for k in options["kinds"]] == ["problem", "information", "urgent", "other"]
+            assert [p["value"] for p in options["priorities"]] == ["normal", "high", "urgent"]
+            assert options["prefill"] == {"booth_id": None, "kind": "problem", "priority": "normal", "text": ""}
+        assert outside.id in [b["id"] for b in admin.get("/api/v1/issues/new-options").json()["booths"]]
+        assert outside.id not in [b["id"] for b in leader.get("/api/v1/issues/new-options").json()["booths"]]
+        assert [b["number"] for b in field.get("/api/v1/issues/new-options").json()["booths"]] == [14, 15]
+        assert make_client(no_booths.phone).get("/api/v1/issues/new-options").status_code == 404
+    finally:
+        db.delete(no_booths)
+        db.delete(outside)
+        db.commit()
+
+
+def test_field_can_manage_own_booth_issue(field, db):
+    from app.models import Issue, IssueStatus
+
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    issue = Issue(booth_id=booth.id, reported_by_id=field.get("/api/v1/me").json()["id"], text="Manage issue")
+    db.add(issue)
+    db.commit()
+    try:
+        url = f"/api/v1/issues/{issue.id}"
+        assert field.post_json(f"{url}/ack").status_code == 204
+        assert field.post_json(f"{url}/resolve", {"note": " "}).status_code == 400
+        assert field.post_json(f"{url}/resolve", {"note": "Fixed"}).status_code == 204
+        db.expire_all()
+        assert issue.status == IssueStatus.resolved
+        assert field.post_json(f"{url}/reopen").status_code == 204
+        assert field.post_json(f"{url}/dismiss", {"note": "Duplicate"}).status_code == 204
+        db.expire_all()
+        assert issue.status == IssueStatus.dismissed
+    finally:
+        _remove_test_issue(db, issue.id)
+
+
+def test_close_does_not_self_message(field, db):
+    from app.models import Message
+
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    created = field.post_json("/api/v1/issues", {"booth_id": booth.id, "text": "My report"})
+    assert created.status_code == 200
+    issue_id = created.json()["id"]
+    try:
+        before = db.scalar(select(func.count()).select_from(Message))
+        assert field.post_json(f"/api/v1/issues/{issue_id}/resolve", {"note": "Fixed myself"}).status_code == 204
+        assert db.scalar(select(func.count()).select_from(Message)) == before
+    finally:
+        _remove_test_issue(db, issue_id)
+
+
+def test_ask_own_issue_rejected(field, db):
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    created = field.post_json("/api/v1/issues", {"booth_id": booth.id, "text": "My question"})
+    assert created.status_code == 200
+    issue_id = created.json()["id"]
+    try:
+        assert field.get(f"/api/v1/issues/{issue_id}").json()["mine"] is True
+        response = field.post_json(f"/api/v1/issues/{issue_id}/ask", {"question": "Any update?"})
+        assert response.status_code == 400
+        assert response.json()["detail"] == "You reported this issue, so there is no one to ask"
+    finally:
+        _remove_test_issue(db, issue_id)
+
+
+def test_field_ask_other_reporter(leader, field, db):
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    created = leader.post_json("/api/v1/issues", {"booth_id": booth.id, "text": "Leader report"})
+    assert created.status_code == 200
+    issue_id = created.json()["id"]
+    try:
+        assert field.get(f"/api/v1/issues/{issue_id}").json()["mine"] is False
+        response = field.post_json(f"/api/v1/issues/{issue_id}/ask", {"question": "Which lane?"})
+        assert response.status_code == 200 and response.json()["thread_id"] > 0
+    finally:
+        _remove_test_issue(db, issue_id)
+
+
+def test_field_badges_issues(field, db):
+    from app.models import Issue, IssueStatus
+
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    outside = db.scalar(select(Booth).where(Booth.number == 18))
+    own = Issue(booth_id=booth.id, text="Open at my booth", status=IssueStatus.open)
+    other = Issue(booth_id=outside.id, text="Open elsewhere", status=IssueStatus.open)
+    db.add_all([own, other])
+    db.commit()
+    try:
+        count = db.scalar(select(func.count()).select_from(Issue).where(
+            Issue.booth_id.in_([booth.id, db.scalar(select(Booth.id).where(Booth.number == 15))]),
+            Issue.status == IssueStatus.open))
+        assert field.get("/api/v1/m/badges").json()["issues"] == count
+    finally:
+        db.delete(own)
+        db.delete(other)
         db.commit()
