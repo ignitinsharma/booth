@@ -9,10 +9,10 @@ import { KanbanColumn, type ColumnConfig } from "../KanbanColumn";
 const AnnouncementRow = memo(function AnnouncementRow({ item }: { item: BoardAnnouncement }) {
   return <BoardCard title={item.title} meta={item.body_preview}
     href={`/announcements?id=${item.id}`}
-    footer={<div className="flex flex-wrap items-center gap-3">
-      <span>To {item.audience} · {item.created_date}</span>
-      <span className="ml-auto tabular-nums">Read by {item.read_pct}%</span>
+    footer={<span>To {item.audience} · {item.created_date}</span>}
+    trailing={<div className="flex items-center gap-2 text-xs text-text-subtle">
       <ProgressBar value={item.read_pct} aria-label={`${item.read_count} of ${item.recipient_count} recipients read ${item.title}`} className="w-24 [&_[data-slot=progress-track]]:h-1" />
+      <span className="whitespace-nowrap tabular-nums">Read by {item.read_pct}%</span>
     </div>} />;
 });
 

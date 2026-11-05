@@ -9,8 +9,8 @@ import { useMe } from "@/features/auth/hooks/useMe";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
 
-function BoardLoading() { return <SkeletonRegion label="Loading board" className="flex gap-4 overflow-hidden md:grid md:grid-cols-3">{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-[568px] w-5/6 shrink-0 rounded-xl border border-border bg-page p-3 sm:w-1/2 md:w-auto"><SkeletonLine className="h-4 w-24" /><div className="mt-6 space-y-3">{Array.from({ length: 3 }, (_, j) => <div key={j} className="h-32 rounded-xl border border-border bg-surface p-3"><SkeletonLine className="h-4 w-3/4" /><SkeletonLine className="mt-3 h-3 w-1/2" /></div>)}</div></div>)}</SkeletonRegion>; }
-function ListLoading() { return <SkeletonRegion label="Loading list" className="h-[568px] rounded-xl border border-border bg-page p-4"><SkeletonLine className="h-5 w-28" /><div className="mt-6 space-y-3">{Array.from({ length: 5 }, (_, i) => <SkeletonLine key={i} className="h-10 w-full" />)}</div></SkeletonRegion>; }
+function BoardLoading() { return <SkeletonRegion label="Loading board" className="flex gap-2 overflow-hidden md:grid md:grid-cols-3">{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-[552px] w-5/6 shrink-0 rounded-2xl bg-page p-2 sm:w-1/2 md:w-auto"><SkeletonLine className="h-4 w-24" /><div className="mt-4 space-y-2">{Array.from({ length: 3 }, (_, j) => <div key={j} className="h-28 rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]"><SkeletonLine className="h-4 w-3/4" /><SkeletonLine className="mt-2 h-3 w-1/2" /><SkeletonLine className="mt-3 h-3 w-24" /></div>)}</div></div>)}</SkeletonRegion>; }
+function ListLoading() { return <SkeletonRegion label="Loading list" className="h-[552px] rounded-2xl bg-page p-2"><SkeletonLine className="h-4 w-28" /><div className="mt-4 space-y-2">{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-10 rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]"><SkeletonLine className="h-3 w-3/4" /></div>)}</div></SkeletonRegion>; }
 const Tasks = dynamic(() => import("./boards/tasks.config").then((m) => m.TasksBoard), { loading: BoardLoading });
 const People = dynamic(() => import("./boards/people.config").then((m) => m.PeopleBoard), { loading: ListLoading });
 const Issues = dynamic(() => import("./boards/issues.config").then((m) => m.IssuesBoard), { loading: BoardLoading });
@@ -22,7 +22,7 @@ type Tab = (typeof TABS)[number]["value"];
 export function BoardSection() {
   const [tab, setTab] = useState<Tab>("tasks");
   const { can } = useMe();
-  return <Gadget title="Operations board" className="col-span-12" padding="none" headerClassName="flex-wrap gap-3 border-b border-border" actionsClassName="w-full md:w-auto"
+  return <Gadget title="Operations board" className="col-span-12 border-0" padding="none" headerClassName="flex-wrap gap-3" actionsClassName="w-full md:w-auto"
     actions={<PageTabs items={[...TABS]} value={tab} onChange={setTab} label="Operations board tabs" variant="segmented" />}>
     <div className="flex min-h-11 items-center justify-end gap-3 px-4 pt-3">
       <Link href={LINKS[tab]} className="text-xs font-medium text-text-subtle hover:text-primary hover:underline">View all {tab}</Link>

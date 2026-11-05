@@ -1,28 +1,43 @@
 "use client";
 import Link from "next/link";
 import { memo, type ReactNode } from "react";
+import { MapPin, UserRound } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { TaskDetailLink } from "@/features/tasks/components/TaskDetailLink";
 import { cn } from "@/lib/utils";
 
-type Props = { title: string; meta: ReactNode; href?: string; taskId?: number; leading?: ReactNode; badge?: ReactNode; footer?: ReactNode; actions?: ReactNode; tone?: "danger" | "muted"; className?: string; onNavigate?: (event: React.MouseEvent) => void };
+type Props = { title: string; meta: ReactNode; href?: string; taskId?: number; badge?: ReactNode; footer?: ReactNode; trailing?: ReactNode; actions?: ReactNode; tone?: "danger" | "muted"; className?: string; onNavigate?: (event: React.MouseEvent) => void };
+
+export const BOARD_BADGE_CLASS = "px-1.5 py-1 text-[length:var(--text-board-badge)] leading-none";
+
+export function BoardBooth({ number }: { number: number }) {
+  return <span className="flex items-center gap-1 whitespace-nowrap text-xs text-text-subtle"><MapPin className="size-3" aria-hidden />Booth {number}</span>;
+}
+
+export function BoardAvatar({ name, village }: { name: string | null; village: string }) {
+  const label = name ? `${name} · ${village}` : `Unassigned · ${village}`;
+  return <Avatar size="sm" title={label} aria-label={label} className="bg-neutral-subtle">
+    <AvatarFallback className="text-[length:var(--text-board-badge)]">{name ? name.slice(0, 2).toUpperCase() : <UserRound className="size-4" aria-hidden />}</AvatarFallback>
+  </Avatar>;
+}
 
 /** A whole-card detail target with sibling action buttons, avoiding nested controls. */
-export const BoardCard = memo(function BoardCard({ title, meta, href, taskId, leading, badge, footer, actions, tone, className, onNavigate }: Props) {
-  const targetClass = "absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+export const BoardCard = memo(function BoardCard({ title, meta, href, taskId, badge, footer, trailing, actions, tone, className, onNavigate }: Props) {
+  const targetClass = "absolute inset-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
   return (
-    <article className={cn("relative rounded-xl border border-border bg-surface p-3 transition-colors hover:border-border-strong hover:bg-surface-hover focus-within:border-primary", tone === "danger" && "border-l-2 border-l-danger", tone === "muted" && "opacity-75", className)}>
+    <article className={cn("group relative min-h-28 rounded-lg bg-surface p-3 shadow-[var(--shadow-card)] transition-colors hover:bg-surface-hover", tone === "muted" && "text-text-subtle", className)}>
       {taskId !== undefined
         ? <TaskDetailLink id={taskId} className={targetClass} ariaLabel={`Open task: ${title}`} onClick={onNavigate}><span className="sr-only">Open task</span></TaskDetailLink>
         : href && <Link href={href} className={targetClass} aria-label={`Open ${title}`} onClick={onNavigate} />}
-      {leading && <div className="pointer-events-none relative mb-2">{leading}</div>}
       <div className="pointer-events-none relative flex items-start justify-between gap-2">
-        <h4 className="min-w-0 line-clamp-2 text-sm font-semibold text-text">{title}</h4>
+        <h4 className={cn("min-w-0 line-clamp-2 text-sm font-medium leading-5 text-text", tone === "muted" && "text-text-subtle")}>{title}</h4>
         {badge}
       </div>
-      <div className="pointer-events-none relative mt-2 text-xs leading-relaxed text-text-subtle">{meta}</div>
-      {(footer || actions) && <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+      <div className="pointer-events-none relative mt-2 text-xs leading-4 text-text-subtle">{meta}</div>
+      {(footer || actions || trailing) && <div className="pointer-events-none relative z-10 mt-2 flex min-h-6 items-center justify-between gap-1">
         <div className="min-w-0 text-xs text-text-subtle">{footer}</div>
-        {actions && <div className="flex flex-wrap gap-1">{actions}</div>}
+        {actions && <div className="board-card-actions flex items-center gap-1 opacity-0 pointer-events-none transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">{actions}</div>}
+        {trailing && <div className="ml-auto shrink-0">{trailing}</div>}
       </div>}
     </article>
   );

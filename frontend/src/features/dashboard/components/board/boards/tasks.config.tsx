@@ -1,16 +1,16 @@
 "use client";
 import { memo, useMemo } from "react";
-import { CalendarDays, Check, MapPin } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { CalendarDays, Check, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { toastManager } from "@/components/ui/ToastProvider";
 import { tasksApi } from "@/features/tasks/api";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { api } from "@/lib/api";
 import type { BoardPage, BoardTask } from "../../../types";
-import { BoardCard } from "../BoardCard";
+import { BOARD_BADGE_CLASS, BoardAvatar, BoardBooth, BoardCard } from "../BoardCard";
 import { KanbanBoard } from "../KanbanBoard";
 import type { ColumnConfig } from "../KanbanColumn";
 import { moveBoardItem, type BoardDndConfig, type MoveCommand } from "../../../hooks/useBoardDnd";
@@ -34,24 +34,22 @@ const TaskCard = memo(function TaskCard({ item, column }: { item: BoardTask; col
     onError: (error: Error) => toastManager.add({ title: "Couldn't nudge worker", description: error.message, type: "error" }),
   });
   const late = column === "overdue";
-  return <BoardCard title={item.title} taskId={item.id} className="pl-9"
-    tone={late ? "danger" : column === "done" ? "muted" : undefined}
-    leading={column === "done" ? <Check className="size-3.5 text-success" aria-label="Completed" /> : undefined}
-    meta={<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <Badge variant="outline" className="h-5">Booth {item.booth_number}</Badge>
-      <span className="flex items-center gap-1"><MapPin className="size-3" aria-hidden />{item.village}</span>
-      {item.assignee ? <span className="flex items-center gap-1"><Avatar size="sm" className="size-4"><AvatarFallback className="text-[9px]">{item.assignee.name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>{item.assignee.name}</span>
-        : <span className="italic text-text-subtlest">Unassigned</span>}
-    </div>}
-    badge={<span className="flex flex-wrap justify-end gap-1">
-      {item.status === "on_hold" && <Badge className="bg-warning-subtle text-warning-subtle-text">On hold</Badge>}
-      {item.priority === "urgent" && <Badge variant="destructive">Urgent</Badge>}
-      {item.priority === "high" && <Badge className="bg-warning-subtle text-warning-subtle-text">High</Badge>}
+  return <BoardCard title={item.title} taskId={item.id}
+    tone={column === "done" ? "muted" : undefined}
+    meta={<span className={`flex items-center gap-1 ${late ? "text-danger" : ""}`}><CalendarDays className="size-3.5" aria-hidden />{item.due_label}
+      {late && <TriangleAlert className="size-3.5" aria-label="Overdue" />}
+      {column === "done" && <Check className="size-3.5 text-success" aria-label="Completed" />}
     </span>}
-    footer={<span className={`flex items-center gap-1 ${late ? "text-danger" : ""}`}><CalendarDays className="size-3.5" aria-hidden />{item.due_label}</span>}
+    badge={<span className="flex flex-wrap justify-end gap-1">
+      {item.status === "on_hold" && <Badge className={`${BOARD_BADGE_CLASS} bg-warning-subtle text-warning-subtle-text`}>On hold</Badge>}
+      {item.priority === "urgent" && <Badge className={`${BOARD_BADGE_CLASS} bg-danger-subtle text-danger-subtle-text`}>Urgent</Badge>}
+      {item.priority === "high" && <Badge className={`${BOARD_BADGE_CLASS} bg-warning-subtle text-warning-subtle-text`}>High</Badge>}
+    </span>}
+    footer={<BoardBooth number={item.booth_number} />}
+    trailing={<BoardAvatar name={item.assignee?.name ?? null} village={item.village} />}
     actions={canManage && item.status !== "done" ? <>
-      {column === "overdue" && item.assignee && <Button size="xs" variant="outline" disabled={nudge.isPending} onClick={() => nudge.mutate()}>Nudge</Button>}
-      <Button size="xs" variant="outline" disabled={done.isPending} onClick={() => done.mutate()}>Mark done</Button>
+      {column === "overdue" && item.assignee && <Button size="xs" variant="ghost" disabled={nudge.isPending} onClick={() => nudge.mutate()}>Nudge</Button>}
+      <Button size="xs" variant="ghost" disabled={done.isPending} onClick={() => done.mutate()}>Mark done</Button>
     </> : undefined} />;
 });
 
@@ -82,5 +80,6 @@ export function TasksBoard() {
           : "Moved to To do because this task is not overdue." : undefined };
     },
   }), [canManage]);
-  return <KanbanBoard tab="tasks" columns={COLUMNS} dnd={dnd} />;
+  return <KanbanBoard tab="tasks" columns={COLUMNS} dnd={dnd}
+    footerSlot={canManage ? <CreateTaskButton size="sm" variant="ghost" aria-label="New task" className="h-8 w-full rounded-lg border border-dashed border-border text-text-subtlest">+</CreateTaskButton> : undefined} />;
 }

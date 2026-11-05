@@ -218,7 +218,7 @@ Icon buttons are **rounded squares** (8px radius), never circles. Always need an
 ### Operations board
 
 - Kanban columns use `page` panels with a sticky uppercase header, status token dot, and a 520px independently scrolling body. Mobile columns scroll and snap horizontally.
-- Compact board cards use 12px padding, `border`, `surface`, and 12px radius. Priority and status badges are text-labeled pills. Use `--shadow-overlay` only for the lifted drag preview; stationary cards remain shadow-free.
+- Operations board cards use 12px padding, an 8px radius, and `--shadow-card`; its active segmented tab shares that narrow shadow exception, while the lifted drag preview keeps `--shadow-overlay`.
 
 ### Modals, drawers, popovers
 
