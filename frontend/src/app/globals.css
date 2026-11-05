@@ -58,6 +58,7 @@
   /* Surfaces */
   --color-page: #f7f8f9;
   --color-surface: #ffffff;
+  --color-surface-sunken: #fafafb;
   --color-surface-hover: #f1f2f4;
   --color-surface-pressed: #dcdfe4;
   --color-border-strong: #b3b9c4;
@@ -109,8 +110,8 @@
   --color-data-gray: #8590a2;
   --color-track: #ebecf0;
 
-  /* Narrow exception: Operations board cards and its active tab use Jira card elevation. */
-  --shadow-card: 0 1px 1px rgba(9, 30, 66, .25), 0 0 1px rgba(9, 30, 66, .31);
+  /* Narrow exception: Operations board card hover and drag preview. */
+  --shadow-card: 0 1px 3px rgb(9 30 66 / 0.06);
   --shadow-overlay: 0 8px 12px rgb(9 30 66 / 0.15), 0 0 1px rgb(9 30 66 / 0.31);
   --text-board-badge: 11px;
   --text-board-tab: 13px;
@@ -120,9 +121,13 @@
 .board-column-scroll::-webkit-scrollbar { width: 6px; }
 .board-column-scroll::-webkit-scrollbar-track { background: transparent; }
 .board-column-scroll::-webkit-scrollbar-thumb { border-radius: 9999px; background: var(--color-border-strong); }
+.board-segmented-tabs [role="tab"]:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+.board-segmented-tabs [role="tab"]:focus-visible { outline-width: 1px !important; outline-style: solid !important; outline-color: var(--color-focus) !important; outline-offset: -1px !important; box-shadow: none !important; }
 
+.board-touch-actions { display: none; }
 @media (hover: none) {
-  .board-card-actions { opacity: 1; pointer-events: auto; }
+  .board-desktop-actions { display: none; }
+  .board-touch-actions { display: block; }
 }
 
 /* shadcn theme variables, pointed at our tokens. No dark theme in this app. */

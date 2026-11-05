@@ -1,10 +1,9 @@
 "use client";
 import dynamic from "next/dynamic";
 import { memo, useMemo, useState } from "react";
-import { Clock3 } from "lucide-react";
+import { Check, CircleCheck, Clock3 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { issuesApi } from "@/features/issues/api";
 import { api } from "@/lib/api";
@@ -43,10 +42,10 @@ const IssueCard = memo(function IssueCard({ item, column }: { item: BoardIssue; 
         : item.status === "dismissed" ? <Badge className={BOARD_BADGE_CLASS} variant="secondary">Dismissed</Badge> : undefined}
       footer={<BoardBooth number={item.booth_number} />}
       trailing={<BoardAvatar name={item.reporter} village={item.village} />}
-      actions={can("resolve_issue") && column !== "resolved" ? <>
-        {column === "new" && <Button size="xs" variant="ghost" disabled={ack.isPending} onClick={() => ack.mutate()}>Acknowledge</Button>}
-        <Button size="xs" variant="ghost" onClick={() => setResolving(true)}>Resolve</Button>
-      </> : undefined} />
+      actions={can("resolve_issue") && column !== "resolved" ? [
+        ...(column === "new" ? [{ label: "Acknowledge", icon: Check, disabled: ack.isPending, onClick: () => ack.mutate() }] : []),
+        { label: "Resolve", icon: CircleCheck, onClick: () => setResolving(true) },
+      ] : undefined} />
     {resolving && <ResolveDialog onClose={() => setResolving(false)} onResolve={(note) => resolve.mutate(note)} busy={resolve.isPending} />}
   </>;
 });

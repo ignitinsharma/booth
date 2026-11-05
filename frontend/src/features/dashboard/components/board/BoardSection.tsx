@@ -9,7 +9,7 @@ import { useMe } from "@/features/auth/hooks/useMe";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
 
-function BoardLoading({ count = 3 }: { count?: number }) { return <SkeletonRegion label="Loading board" className={`flex gap-2 overflow-hidden lg:grid ${count === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>{Array.from({ length: count }, (_, i) => <div key={i} className="h-[552px] w-5/6 shrink-0 rounded-2xl bg-page p-2 sm:w-[46%] lg:w-auto"><SkeletonLine className="h-4 w-24" /><div className="mt-4 space-y-2">{Array.from({ length: 3 }, (_, j) => <div key={j} className="h-28 rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]"><SkeletonLine className="h-4 w-3/4" /><SkeletonLine className="mt-2 h-3 w-1/2" /><SkeletonLine className="mt-3 h-3 w-24" /></div>)}</div></div>)}</SkeletonRegion>; }
+function BoardLoading({ count = 3 }: { count?: number }) { return <SkeletonRegion label="Loading board" className={`flex gap-2 overflow-hidden lg:grid ${count === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>{Array.from({ length: count }, (_, i) => <div key={i} className="h-[552px] w-5/6 shrink-0 rounded-2xl bg-surface-sunken p-2 sm:w-[46%] lg:w-auto"><SkeletonLine className="h-4 w-24" /><div className="mt-4 space-y-2">{Array.from({ length: 3 }, (_, j) => <div key={j} className="h-28 rounded-lg border border-border bg-surface p-3"><SkeletonLine className="h-4 w-3/4" /><SkeletonLine className="mt-2 h-3 w-1/2" /><SkeletonLine className="mt-3 h-3 w-24" /></div>)}</div></div>)}</SkeletonRegion>; }
 function ListLoading() { return <SkeletonRegion label="Loading list" className="h-[552px] rounded-2xl bg-page p-2"><SkeletonLine className="h-4 w-28" /><div className="mt-4 space-y-2">{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-10 rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]"><SkeletonLine className="h-3 w-3/4" /></div>)}</div></SkeletonRegion>; }
 const Tasks = dynamic(() => import("./boards/tasks.config").then((m) => m.TasksBoard), { loading: () => <BoardLoading count={4} /> });
 const People = dynamic(() => import("./boards/people.config").then((m) => m.PeopleBoard), { loading: ListLoading });
@@ -22,12 +22,10 @@ type Tab = (typeof TABS)[number]["value"];
 export function BoardSection() {
   const [tab, setTab] = useState<Tab>("tasks");
   const { can } = useMe();
-  return <Gadget title="Operations board" className="col-span-12 border-0" padding="none" headerClassName="flex-wrap gap-3" actionsClassName="w-full md:w-auto"
-    actions={<PageTabs items={[...TABS]} value={tab} onChange={setTab} label="Operations board tabs" variant="segmented" />}>
-    <div className="flex min-h-11 items-center justify-end gap-3 px-4 pt-3">
-      <Link href={LINKS[tab]} className="text-xs font-medium text-text-subtle hover:text-primary hover:underline">View all {tab}</Link>
-      {tab === "tasks" && can("create_task") && <CreateTaskButton size="sm">New task</CreateTaskButton>}
-    </div>
+  return <Gadget title="Operations board" className="col-span-12 border-0" padding="none" headerClassName="flex-wrap gap-2" actionsClassName="w-full flex-wrap justify-between gap-2 md:w-auto md:justify-end"
+    actions={<><PageTabs items={[...TABS]} value={tab} onChange={setTab} label="Operations board tabs" variant="segmented" />
+      <div className="flex items-center gap-2"><Link href={LINKS[tab]} className="text-xs font-medium text-text-subtle hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus">View all {tab}</Link>
+        {tab === "tasks" && can("create_task") && <CreateTaskButton size="sm">New task</CreateTaskButton>}</div></>}>
     <div role="tabpanel" aria-label={TABS.find((item) => item.value === tab)?.label} className="p-4">
       {tab === "tasks" ? <Tasks /> : tab === "people" ? <People /> : tab === "issues" ? <Issues /> : <Announcements />}
     </div>

@@ -32,7 +32,7 @@ const BoardColumn = memo(function BoardColumn<T extends { id: number }>({ tab, c
     disabled={!dnd.canDrag(item, from)} suppressClickUntil={suppressClickUntil} />, [dnd, suppressClickUntil]);
   return <div className="w-5/6 shrink-0 snap-start sm:w-[46%] lg:w-auto">
     <KanbanColumn tab={tab} column={column}
-      className={`h-full rounded-2xl bg-page ${highlight === "allowed" ? "outline-2 outline-primary bg-primary-subtle" : highlight === "blocked" ? "cursor-not-allowed outline-2 outline-danger bg-danger-subtle" : ""}`}
+      className={`h-full rounded-2xl bg-surface-sunken ${highlight === "allowed" ? "outline-2 outline-primary bg-primary-subtle" : highlight === "blocked" ? "cursor-not-allowed outline-2 outline-danger bg-danger-subtle" : ""}`}
       wrapItem={wrapItem} footerSlot={footerSlot} showDropSlot={showDropSlot} droppableRef={setNodeRef} />
   </div>;
 }) as <T extends { id: number }>(props: ColumnProps<T>) => ReactNode;

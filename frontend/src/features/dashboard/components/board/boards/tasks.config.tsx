@@ -1,10 +1,8 @@
 "use client";
 import { memo, useMemo } from "react";
-import { CalendarDays, Check, TriangleAlert } from "lucide-react";
+import { Bell, CalendarDays, Check, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { toastManager } from "@/components/ui/ToastProvider";
 import { tasksApi } from "@/features/tasks/api";
 import { useMe } from "@/features/auth/hooks/useMe";
@@ -49,10 +47,10 @@ const TaskCard = memo(function TaskCard({ item, column }: { item: BoardTask; col
     </span>}
     footer={<BoardBooth number={item.booth_number} />}
     trailing={<BoardAvatar name={item.assignee?.name ?? null} village={item.village} />}
-    actions={canManage && item.status !== "done" ? <>
-      {late && item.assignee && <Button size="xs" variant="ghost" disabled={nudge.isPending} onClick={() => nudge.mutate()}>Nudge</Button>}
-      <Button size="xs" variant="ghost" disabled={done.isPending} onClick={() => done.mutate()}>Mark done</Button>
-    </> : undefined} />;
+    actions={canManage && item.status !== "done" ? [
+      ...(late && item.assignee ? [{ label: "Nudge", icon: Bell, disabled: nudge.isPending, onClick: () => nudge.mutate() }] : []),
+      { label: "Mark done", icon: Check, disabled: done.isPending, onClick: () => done.mutate() },
+    ] : undefined} />;
 });
 
 const COLUMNS: ColumnConfig<BoardTask>[] = [
@@ -75,6 +73,5 @@ export function TasksBoard() {
         request: () => tasksApi.setStatus(item.id, status) };
     },
   }), [canManage]);
-  return <KanbanBoard tab="tasks" columns={COLUMNS} dnd={dnd}
-    footerSlot={canManage ? <CreateTaskButton size="sm" variant="ghost" aria-label="New task" className="h-8 w-full rounded-lg border border-dashed border-border text-text-subtlest">+</CreateTaskButton> : undefined} />;
+  return <KanbanBoard tab="tasks" columns={COLUMNS} dnd={dnd} />;
 }

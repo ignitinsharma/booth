@@ -211,14 +211,15 @@ Icon buttons are **rounded squares** (8px radius), never circles. Always need an
 ### Tabs
 
 - Underline tabs for page sections and list filters (`PageTabs`): 2px `primary` indicator slides between tabs, `border-b border-border` under the row
-- The Operations board uses the segmented `PageTabs` variant: a `neutral-subtle` pill track, muted inactive labels, and a white active pill with a subtle `border` (no shadow).
+- The Operations board uses the segmented `PageTabs` variant: a `surface-sunken` track, muted inactive labels, and a white active pill. Tabs show a slim ring only on `:focus-visible`.
 - Inactive `text-text-subtle`, hover `text-text`, active `text-primary`
 - Form choices use `ChoiceGroup` (compact button group, selected = `primary-subtle` + `primary` border)
 
 ### Operations board
 
-- Kanban columns use `page` panels with a sticky uppercase header, status token dot, and a 520px independently scrolling body. Mobile columns scroll and snap horizontally.
-- Operations board cards use 12px padding, an 8px radius, and `--shadow-card`; its active segmented tab shares that narrow shadow exception, while the lifted drag preview keeps `--shadow-overlay`.
+- Kanban columns use borderless `surface-sunken` panels with a 12px radius, 8px padding, a normal-case 12px semibold header, and a 520px independently scrolling body. Below 1024px columns scroll and snap horizontally.
+- Operations board cards use 12px padding, an 8px radius, a white surface and the lightest border. They stay white on hover; hover uses a darker border and a very faint `--shadow-card`. This hover shadow and the drag preview's `--shadow-overlay` are the board's narrow shadow exception. At rest cards and tabs have no shadow.
+- Card actions overlay the top-right corner as labeled icon buttons on hover or focus; touch shows a menu. Empty columns show a message until dragging, then a dashed drop slot. Focus rings appear only with `:focus-visible`.
 
 ### Modals, drawers, popovers
 
@@ -686,3 +687,4 @@ To change the design, always go in this order:
 
 - 2026-10-20: Merged Hiretivo-style shape, depth, typography and rules into the original palette. Colors unchanged.
 - 2026-11-04: Added a map-only Critical fill with 4.59:1 white-text contrast.
+- 2026-11-05: Defined the lighter Operations board surface and limited its shadows to card hover and drag preview.
