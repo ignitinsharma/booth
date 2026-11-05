@@ -211,8 +211,14 @@ Icon buttons are **rounded squares** (8px radius), never circles. Always need an
 ### Tabs
 
 - Underline tabs for page sections and list filters (`PageTabs`): 2px `primary` indicator slides between tabs, `border-b border-border` under the row
+- The Operations board uses the segmented `PageTabs` variant: a `neutral-subtle` pill track, muted inactive labels, and a white active pill with a subtle `border` (no shadow).
 - Inactive `text-text-subtle`, hover `text-text`, active `text-primary`
 - Form choices use `ChoiceGroup` (compact button group, selected = `primary-subtle` + `primary` border)
+
+### Operations board
+
+- Kanban columns use `page` panels with a sticky uppercase header, status token dot, and a 520px independently scrolling body. Mobile columns scroll and snap horizontally.
+- Compact board cards use 12px padding, `border`, `surface`, and 12px radius. Priority and status badges are text-labeled pills. Use `--shadow-overlay` only for the lifted drag preview; stationary cards remain shadow-free.
 
 ### Modals, drawers, popovers
 

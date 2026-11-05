@@ -32,3 +32,14 @@ Dashboard order: Overview, Daily summary when enabled, Booth map, Operations boa
 After each chunk, run its relevant pytest checks plus frontend ESLint and `tsc --noEmit`, report five concise status lines, and commit the completed checkbox. Finish with full pytest, Next build, and browser Network verification of lazy tabs and page-size-15 scrolling.
 
 Final checks: 276 pytest tests passed; ESLint, `tsc --noEmit`, and the normal Turbopack `npm run build` passed. Headless Chrome Network tracing against a temporary seeded SQLite backend showed three Tasks column requests on first load, no other board requests until tab selection, and one scoped request for each newly selected list or column. With 27 temporary To do tasks, the first page rendered 15 cards and scrolling fetched the next cursor page to render 27. The local webpack QA build omitted Tailwind utility CSS, so the Chrome scroll check applied the specified 520px container height through DevTools; the normal Turbopack production build had passed before that fallback build.
+
+## Follow-up: Jira board and drag and drop (approved)
+
+- [x] 11. Add segmented PageTabs variant, board header toolbar, token-based Kanban/card/list styling, and matching skeletons; update DESIGN.md.
+- [ ] 12. Add only @dnd-kit/core, shared config-driven cross-column drag, optimistic moves, on-hold completion, optional issue reopen target, and tests.
+- [ ] 13. Stabilize the drag render path and verify cache, scroll, and request guardrails.
+- [ ] 14. Run full pytest, ESLint, TypeScript, normal Turbopack build, and browser visual/network/drag checks; report results.
+
+Task drops: Overdue or To do → Done; Done → To do or Overdue (actual destination follows due_at); on-hold → Done. Overdue ↔ To do is blocked with an extend-due-date message. Issue drops: New → Acknowledged; New or Acknowledged → Resolved after a note; Resolved → New via `POST /issues/{id}/reopen?target=new`. Acknowledged → New is blocked. Existing reopen callers default to Acknowledged. No within-column reordering.
+
+Use one shared move path to update infinite-query pages and counts, roll back on failure, and mark only affected columns stale without eagerly refetching every loaded page. Resolve cancellation leaves caches unchanged. Add `due_at` to the slim task item for correct reopen placement. The drag library stays behind the lazy Tasks and Issues imports; measure its actual browser chunk size in chunk 14. No other direct dependency or schema change.

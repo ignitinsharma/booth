@@ -1,7 +1,9 @@
 "use client";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { memo, useState } from "react";
+import { Clock3, MapPin } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { toastManager } from "@/components/ui/ToastProvider";
@@ -37,9 +39,15 @@ const IssueCard = memo(function IssueCard({ item, column }: { item: BoardIssue; 
   });
   return <>
     <BoardCard title={item.text} href={`/issues/${item.id}`}
-      meta={`Booth ${item.booth_number}, ${item.village} · From ${item.reporter ?? "unknown"}, ${item.ago}`}
-      badge={item.priority === "urgent" ? <span className="shrink-0 rounded-full bg-danger-subtle px-2 py-0.5 text-xs font-medium text-danger-subtle-text">Urgent</span>
-        : item.status === "dismissed" ? <span className="shrink-0 rounded-full bg-neutral-subtle px-2 py-0.5 text-xs font-medium text-neutral-subtle-text">Dismissed</span> : undefined}
+      leading={item.priority === "urgent" ? <Badge variant="destructive">Urgent</Badge> : undefined}
+      meta={<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Badge variant="outline" className="h-5">Booth {item.booth_number}</Badge>
+        <span className="flex items-center gap-1"><MapPin className="size-3" aria-hidden />{item.village}</span>
+        <span className="flex items-center gap-1"><Avatar size="sm" className="size-4"><AvatarFallback className="text-[9px]">{(item.reporter ?? "?").slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>{item.reporter ?? "Unknown reporter"}</span>
+      </div>}
+      badge={item.priority === "high" ? <Badge className="bg-warning-subtle text-warning-subtle-text">High</Badge>
+        : item.status === "dismissed" ? <Badge variant="secondary">Dismissed</Badge> : undefined}
+      footer={<span className="flex items-center gap-1"><Clock3 className="size-3.5" aria-hidden />{item.ago}</span>}
       actions={can("resolve_issue") && column !== "resolved" ? <>
         {column === "new" && <Button size="xs" variant="outline" disabled={ack.isPending} onClick={() => ack.mutate()}>Acknowledge</Button>}
         <Button size="xs" variant="outline" onClick={() => setResolving(true)}>Resolve</Button>
@@ -49,14 +57,11 @@ const IssueCard = memo(function IssueCard({ item, column }: { item: BoardIssue; 
 });
 
 const COLUMNS: ColumnConfig<BoardIssue>[] = [
-  { key: "new", title: "New", fetchPage: (cursor) => issuePage("new", cursor), renderItem: (item) => <IssueCard item={item} column="new" /> },
-  { key: "acknowledged", title: "Acknowledged", fetchPage: (cursor) => issuePage("acknowledged", cursor), renderItem: (item) => <IssueCard item={item} column="acknowledged" /> },
-  { key: "resolved", title: "Resolved", fetchPage: (cursor) => issuePage("resolved", cursor), renderItem: (item) => <IssueCard item={item} column="resolved" /> },
+  { key: "new", title: "New", tone: "warning", emptyTitle: "No new issues", fetchPage: (cursor) => issuePage("new", cursor), renderItem: (item) => <IssueCard item={item} column="new" /> },
+  { key: "acknowledged", title: "Acknowledged", tone: "info", emptyTitle: "Nothing being handled", fetchPage: (cursor) => issuePage("acknowledged", cursor), renderItem: (item) => <IssueCard item={item} column="acknowledged" /> },
+  { key: "resolved", title: "Resolved", tone: "success", emptyTitle: "No resolved issues yet", fetchPage: (cursor) => issuePage("resolved", cursor), renderItem: (item) => <IssueCard item={item} column="resolved" /> },
 ];
 
 export function IssuesBoard() {
-  return <div className="space-y-3">
-    <Link href="/issues" className="text-xs font-medium text-primary hover:underline">View all issues</Link>
-    <KanbanBoard tab="issues" columns={COLUMNS} />
-  </div>;
+  return <KanbanBoard tab="issues" columns={COLUMNS} />;
 }

@@ -1,10 +1,11 @@
 "use client";
-import Link from "next/link";
 import { memo } from "react";
+import { CalendarDays, Check, MapPin } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { toastManager } from "@/components/ui/ToastProvider";
-import { CreateTaskButton } from "@/features/tasks/components/CreateTaskButton";
 import { tasksApi } from "@/features/tasks/api";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { api } from "@/lib/api";
@@ -60,9 +61,20 @@ const TaskCard = memo(function TaskCard({ item, column }: { item: BoardTask; col
   });
   const late = column === "overdue";
   return <BoardCard title={item.title} taskId={item.id}
-    meta={`Booth ${item.booth_number}, ${item.village} · ${item.assignee?.name ?? "Unassigned"}`}
-    badge={item.status === "on_hold" ? <span className="shrink-0 rounded-full bg-warning-subtle px-2 py-0.5 text-xs font-medium text-warning-subtle-text">On hold</span> : undefined}
-    footer={<span className={late ? "text-danger" : undefined}>{item.due_label}</span>}
+    tone={late ? "danger" : column === "done" ? "muted" : undefined}
+    leading={column === "done" ? <Check className="size-3.5 text-success" aria-label="Completed" /> : undefined}
+    meta={<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <Badge variant="outline" className="h-5">Booth {item.booth_number}</Badge>
+      <span className="flex items-center gap-1"><MapPin className="size-3" aria-hidden />{item.village}</span>
+      {item.assignee ? <span className="flex items-center gap-1"><Avatar size="sm" className="size-4"><AvatarFallback className="text-[9px]">{item.assignee.name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>{item.assignee.name}</span>
+        : <span className="italic text-text-subtlest">Unassigned</span>}
+    </div>}
+    badge={<span className="flex flex-wrap justify-end gap-1">
+      {item.status === "on_hold" && <Badge className="bg-warning-subtle text-warning-subtle-text">On hold</Badge>}
+      {item.priority === "urgent" && <Badge variant="destructive">Urgent</Badge>}
+      {item.priority === "high" && <Badge className="bg-warning-subtle text-warning-subtle-text">High</Badge>}
+    </span>}
+    footer={<span className={`flex items-center gap-1 ${late ? "text-danger" : ""}`}><CalendarDays className="size-3.5" aria-hidden />{item.due_label}</span>}
     actions={canManage && item.status !== "done" ? <>
       {column === "overdue" && item.assignee && <Button size="xs" variant="outline" disabled={nudge.isPending} onClick={() => nudge.mutate()}>Nudge</Button>}
       {item.status !== "on_hold" && <Button size="xs" variant="outline" disabled={done.isPending} onClick={() => done.mutate()}>Mark done</Button>}
@@ -70,18 +82,11 @@ const TaskCard = memo(function TaskCard({ item, column }: { item: BoardTask; col
 });
 
 const COLUMNS: ColumnConfig<BoardTask>[] = [
-  { key: "overdue", title: "Overdue", fetchPage: (cursor) => taskPage("overdue", cursor), renderItem: (item) => <TaskCard item={item} column="overdue" /> },
-  { key: "todo", title: "To do", fetchPage: (cursor) => taskPage("todo", cursor), renderItem: (item) => <TaskCard item={item} column="todo" /> },
-  { key: "done", title: "Done", fetchPage: (cursor) => taskPage("done", cursor), renderItem: (item) => <TaskCard item={item} column="done" /> },
+  { key: "overdue", title: "Overdue", tone: "danger", emptyTitle: "Nothing overdue", fetchPage: (cursor) => taskPage("overdue", cursor), renderItem: (item) => <TaskCard item={item} column="overdue" /> },
+  { key: "todo", title: "To do", tone: "info", emptyTitle: "No tasks to do", fetchPage: (cursor) => taskPage("todo", cursor), renderItem: (item) => <TaskCard item={item} column="todo" /> },
+  { key: "done", title: "Done", tone: "success", emptyTitle: "No completed tasks yet", fetchPage: (cursor) => taskPage("done", cursor), renderItem: (item) => <TaskCard item={item} column="done" /> },
 ];
 
 export function TasksBoard() {
-  const { can } = useMe();
-  return <div className="space-y-3">
-    <div className="flex items-center justify-between gap-2">
-      <Link href="/tasks" className="text-xs font-medium text-primary hover:underline">View all tasks</Link>
-      {can("create_task") && <CreateTaskButton variant="outline" size="sm">New task</CreateTaskButton>}
-    </div>
-    <KanbanBoard tab="tasks" columns={COLUMNS} />
-  </div>;
+  return <KanbanBoard tab="tasks" columns={COLUMNS} />;
 }

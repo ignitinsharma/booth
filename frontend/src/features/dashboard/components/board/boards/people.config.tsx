@@ -19,21 +19,21 @@ const PersonRow = memo(function PersonRow({ item }: { item: BoardPerson }) {
   const status = item.status === "silent"
     ? item.silent_days === null ? "Never checked in" : `Silent ${item.silent_days} days`
     : "On track";
-  return <tr className="border-b border-border last:border-b-0 hover:bg-surface-hover">
+  return <tr className="border-b border-border last:border-b-0 even:bg-page/50 hover:bg-surface-hover">
     <td className="px-3 py-3">
       <Link href={`/people/${item.id}`} className="flex items-center gap-2 rounded-sm font-medium text-text focus-visible:outline-2 focus-visible:outline-focus">
         <Avatar size="sm"><AvatarFallback>{item.name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
         <span className="min-w-0 truncate hover:underline">{item.name}</span>
-        {item.is_lead && <Badge variant="secondary">Lead</Badge>}
+        {item.is_lead && <Badge variant="secondary" className="rounded-full">Lead</Badge>}
       </Link>
     </td>
     <td className="px-3 py-3 text-text-subtle">{item.booths.length ? item.booths.map((n) => `Booth ${n}`).join(", ") : "No booth"}</td>
     <td className="px-3 py-3"><div className="flex gap-1" role="group" aria-label={`${item.checkin_days.filter(Boolean).length} check-ins in the last 7 days; oldest to newest`}>
-      {item.checkin_days.map((checked, i) => <span key={i} role="img" aria-label={`${6 - i} days ago: ${checked ? "checked in" : "no check-in"}`}
+      {item.checkin_days.map((checked, i) => <span key={i} role="img" title={`${6 - i} days ago: ${checked ? "checked in" : "no check-in"}`} aria-label={`${6 - i} days ago: ${checked ? "checked in" : "no check-in"}`}
         className={`size-2.5 rounded-full ${checked ? "bg-success" : "bg-neutral-subtle"}`} />)}
     </div></td>
     <td className="px-3 py-3 tabular-nums text-text-subtle">{item.tasks_done} of {item.tasks_total}</td>
-    <td className="px-3 py-3"><Badge variant={item.status === "silent" ? "destructive" : "secondary"}>{status}</Badge></td>
+    <td className="px-3 py-3"><Badge className={item.status === "silent" ? "rounded-full bg-danger-subtle text-danger-subtle-text" : "rounded-full bg-success-subtle text-success-subtle-text"}>{status}</Badge></td>
   </tr>;
 });
 
@@ -44,7 +44,6 @@ export function PeopleBoard() {
   return <div className="space-y-3">
     <div className="flex items-center justify-between gap-3">
       <span className="text-xs text-text-subtle">Needs attention first{q.count !== undefined && ` · ${q.count} workers`}</span>
-      <Link href="/people" className="text-xs font-medium text-primary hover:underline">View all people</Link>
     </div>
     <div ref={setRoot} className="h-[520px] overflow-auto overscroll-contain rounded-xl border border-border bg-surface [scrollbar-width:thin]">
       <table className="w-full min-w-[650px] border-collapse text-left text-sm">

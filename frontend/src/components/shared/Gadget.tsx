@@ -22,17 +22,19 @@ type Props = {
   className?: string;
   /** Body padding: "md" (p-4) or "none" for full-width rows. */
   padding?: "md" | "none";
+  headerClassName?: string;
+  actionsClassName?: string;
   children: React.ReactNode;
 };
 
 /** Jira dashboard gadget (DESIGN.md §7): flat card, header with title and actions, body, optional footer link. */
-export function Gadget({ title, meta, actions, footer, className, padding = "md", children }: Props) {
+export function Gadget({ title, meta, actions, footer, className, padding = "md", headerClassName, actionsClassName, children }: Props) {
   return (
     <section className={cn(GADGET_CARD, className)}>
-      <header className={GADGET_HEADER}>
+      <header className={cn(GADGET_HEADER, headerClassName)}>
         <h2 className="text-base font-semibold text-text">{title}</h2>
         {meta && <span className="text-sm text-text-subtlest tabular-nums">{meta}</span>}
-        {actions && <div className="ml-auto flex items-center gap-1">{actions}</div>}
+        {actions && <div className={cn("ml-auto flex items-center gap-1", actionsClassName)}>{actions}</div>}
       </header>
       <div className={gadgetBodyClass(padding)}>{children}</div>
       {footer && (
