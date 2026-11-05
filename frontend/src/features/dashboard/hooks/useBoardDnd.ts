@@ -72,6 +72,7 @@ export function useBoardDnd<T extends { id: number }>(tab: string, columns: stri
   const queryClient = useQueryClient();
   const [active, setActive] = useState<Active<T> | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const lastOver = useRef<string | null>(null);
   const suppressClickUntil = useRef(0);
   const keys = useMemo(() => columns, [columns]);
 
@@ -101,17 +102,20 @@ export function useBoardDnd<T extends { id: number }>(tab: string, columns: stri
     const data = dragged.data.current;
     if (data) setActive({ item: data.item as T, from: data.column as string });
   }, []);
-  const onDragOver = useCallback(({ over: target }: DragOverEvent) => setOver(target ? String(target.id) : null), []);
-  const onDragCancel = useCallback(() => { setActive(null); setOver(null); suppressClickUntil.current = Date.now() + 300; }, []);
-  const onDragEnd = useCallback(async ({ active: dragged, over: target }: DragEndEvent) => {
+  const onDragOver = useCallback(({ over: target }: DragOverEvent) => { lastOver.current = target ? String(target.id) : null; setOver(lastOver.current); }, []);
+  const onDragCancel = useCallback(() => { setActive(null); setOver(null); lastOver.current = null; suppressClickUntil.current = Date.now() + 150; }, []);
+  const onDragEnd = useCallback(async ({ active: dragged, over: target, activatorEvent }: DragEndEvent) => {
+    // Keyboard collision can snap to the prior column on Space; retain the last announced destination.
+    const destination = activatorEvent instanceof KeyboardEvent ? lastOver.current ?? target?.id : target?.id;
+    lastOver.current = null;
     setActive(null);
     setOver(null);
-    suppressClickUntil.current = Date.now() + 300;
+    suppressClickUntil.current = Date.now() + 150;
     const data = dragged.data.current;
-    if (!data || !target) return;
+    if (!data || !destination) return;
     const item = data.item as T;
     const from = data.column as string;
-    const to = String(target.id);
+    const to = String(destination);
     if (from === to) return;
     if (!config.canDrop(item, from, to)) {
       toastManager.add({ title: config.invalidDropMessage?.(item, from, to) ?? "This move isn't allowed", type: "info" });

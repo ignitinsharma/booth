@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Loader2, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -10,10 +10,11 @@ import { useBoardColumn } from "../../hooks/useBoardColumn";
 import type { BoardPage } from "../../types";
 
 export type ColumnConfig<T> = { key: string; title: string; tone?: "danger" | "warning" | "info" | "success" | "neutral"; emptyTitle?: string; fetchPage: (cursor: string | null) => Promise<BoardPage<T>>; renderItem: (item: T) => ReactNode };
-type Props<T> = { tab: string; column: ColumnConfig<T>; className?: string; wrapItem?: (item: T, column: string, rendered: ReactNode) => ReactNode; footerSlot?: ReactNode; showDropSlot?: boolean };
+type Props<T> = { tab: string; column: ColumnConfig<T>; className?: string; wrapItem?: (item: T, column: string, rendered: ReactNode) => ReactNode; footerSlot?: ReactNode; showDropSlot?: boolean; droppableRef?: (node: HTMLDivElement | null) => void };
 
-export function KanbanColumn<T extends { id: number }>({ tab, column, className, wrapItem, footerSlot, showDropSlot }: Props<T>) {
+export function KanbanColumn<T extends { id: number }>({ tab, column, className, wrapItem, footerSlot, showDropSlot, droppableRef }: Props<T>) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const attachRoot = useCallback((node: HTMLDivElement | null) => { setRoot(node); droppableRef?.(node); }, [droppableRef]);
   const q = useBoardColumn(tab, column.key, column.fetchPage);
   const sentinel = useInfiniteScroll(!!q.hasNextPage && !q.isFetching && !q.error, q.loadMore, root, "200px 0px");
   return (
@@ -22,7 +23,7 @@ export function KanbanColumn<T extends { id: number }>({ tab, column, className,
         <h3 className="text-xs font-semibold text-text-subtle">{column.title}</h3>
         {q.count !== undefined && <span className="text-xs tabular-nums text-text-subtlest">{q.count}</span>}
       </header>
-      <div ref={setRoot} className="board-column-scroll h-[520px] space-y-2 overflow-y-auto overscroll-contain p-2">
+      <div ref={attachRoot} className="board-column-scroll h-[520px] min-h-[520px] space-y-2 overflow-y-auto overscroll-contain p-2 touch-pan-y">
         {q.isLoading ? <div className="space-y-2" aria-label={`Loading ${column.title}`}>{Array.from({ length: 3 }, (_, i) => <SkeletonCard key={i} className="h-28 rounded-lg border-0 bg-surface p-3 shadow-[var(--shadow-card)]"><SkeletonLine className="h-4 w-3/4" /><SkeletonLine className="mt-2 h-3 w-1/2" /><SkeletonLine className="mt-3 h-3 w-24" /></SkeletonCard>)}</div>
           : q.error && q.items.length === 0 ? <div className="flex flex-col items-start gap-2 p-2"><p className="text-sm text-danger">{q.error}</p><Button size="sm" variant="outline" onClick={q.retry}>Retry</Button></div>
           : q.items.length === 0 ? <EmptyState icon={Rows3} title={column.emptyTitle ?? `No ${column.title.toLowerCase()} items`} size="micro" variant="inline" />

@@ -1,9 +1,9 @@
 "use client";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { memo, type ReactNode } from "react";
 import { MapPin, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { TaskDetailLink } from "@/features/tasks/components/TaskDetailLink";
+import { useStaffTaskModal } from "@/features/tasks/hooks/useStaffTaskModal";
 import { cn } from "@/lib/utils";
 
 type Props = { title: string; meta: ReactNode; href?: string; taskId?: number; badge?: ReactNode; footer?: ReactNode; trailing?: ReactNode; actions?: ReactNode; tone?: "danger" | "muted"; className?: string; onNavigate?: (event: React.MouseEvent) => void };
@@ -23,12 +23,23 @@ export function BoardAvatar({ name, village }: { name: string | null; village: s
 
 /** A whole-card detail target with sibling action buttons, avoiding nested controls. */
 export const BoardCard = memo(function BoardCard({ title, meta, href, taskId, badge, footer, trailing, actions, tone, className, onNavigate }: Props) {
-  const targetClass = "absolute inset-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  const router = useRouter();
+  const { openTask, warmTask } = useStaffTaskModal();
+  const activate = (target: HTMLElement) => {
+    if (taskId !== undefined) openTask(taskId, target);
+    else if (href) router.push(href);
+  };
+  const navigate = (event: React.MouseEvent<HTMLElement>) => {
+    onNavigate?.(event);
+    if (!event.defaultPrevented) activate(event.currentTarget);
+  };
   return (
-    <article className={cn("group relative min-h-28 rounded-lg bg-surface p-3 shadow-[var(--shadow-card)] transition-colors hover:bg-surface-hover", tone === "muted" && "text-text-subtle", className)}>
-      {taskId !== undefined
-        ? <TaskDetailLink id={taskId} className={targetClass} ariaLabel={`Open task: ${title}`} onClick={onNavigate}><span className="sr-only">Open task</span></TaskDetailLink>
-        : href && <Link href={href} className={targetClass} aria-label={`Open ${title}`} onClick={onNavigate} />}
+    <article role={taskId !== undefined || href ? "link" : undefined} tabIndex={taskId !== undefined || href ? 0 : undefined}
+      aria-label={taskId !== undefined ? `Open task: ${title}` : href ? `Open ${title}` : undefined}
+      draggable={false} onPointerEnter={() => { if (taskId !== undefined) warmTask(taskId); }}
+      onClick={taskId !== undefined || href ? navigate : undefined}
+      onKeyDown={(event) => { if (event.key === "Enter" && (taskId !== undefined || href)) { event.preventDefault(); activate(event.currentTarget); } }}
+      className={cn("group relative min-h-28 cursor-pointer rounded-lg bg-surface p-3 shadow-[var(--shadow-card)] transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus", tone === "muted" && "text-text-subtle", className)}>
       <div className="pointer-events-none relative flex items-start justify-between gap-2">
         <h4 className={cn("min-w-0 line-clamp-2 text-sm font-medium leading-5 text-text", tone === "muted" && "text-text-subtle")}>{title}</h4>
         {badge}
@@ -36,7 +47,7 @@ export const BoardCard = memo(function BoardCard({ title, meta, href, taskId, ba
       <div className="pointer-events-none relative mt-2 text-xs leading-4 text-text-subtle">{meta}</div>
       {(footer || actions || trailing) && <div className="pointer-events-none relative z-10 mt-2 flex min-h-6 items-center justify-between gap-1">
         <div className="min-w-0 text-xs text-text-subtle">{footer}</div>
-        {actions && <div className="board-card-actions flex items-center gap-1 opacity-0 pointer-events-none transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">{actions}</div>}
+        {actions && <div onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className="board-card-actions flex items-center gap-1 opacity-0 pointer-events-none transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">{actions}</div>}
         {trailing && <div className="ml-auto shrink-0">{trailing}</div>}
       </div>}
     </article>
