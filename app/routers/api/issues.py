@@ -5,15 +5,17 @@ from sqlalchemy import case, select
 from sqlalchemy.orm import Session, selectinload
 from ...constants import MEDIA_PREFIX
 from ...db import get_db
-from ...models import Issue, IssueStatus, Priority, Task, User
-from ...security import login_required, require_perm, staff_required
+from ...models import Issue, IssueKind, IssueStatus, Priority, Task, User
+from ...security import login_required, require_perm
 from ...services import issues as issue_service
 from ...services import scope
 from ...timeutil import timedelta, utcnow, when
-from .schemas import AskIn, AskOut, CloseIn, IssueDetailOut, IssueOut, TaskRefOut
+from .schemas import (AskIn, AskOut, CloseIn, CreatedOut, IssueBoothOut, IssueDetailOut, IssueIn, IssueOptionsOut,
+                      IssueOut, IssuePrefillOut, TaskRefOut)
 
 
 router = APIRouter()
+STAFF_KINDS = (IssueKind.problem, IssueKind.information, IssueKind.urgent, IssueKind.other)
 
 
 @router.get("/issues", response_model=list[IssueOut])
@@ -34,8 +36,36 @@ def issues(status: IssueStatus | None = None, user: User = Depends(login_require
                      resolved_this_week=bool(i.resolved_at and i.resolved_at >= week_ago)) for i in db.scalars(q)]
 
 
+@router.get("/issues/new-options", response_model=IssueOptionsOut)
+def issue_options(user: User = Depends(require_perm("report_issue")), db: Session = Depends(get_db)):
+    booths = scope.booths(db, user)
+    if not booths:
+        raise HTTPException(404, "No booths available")
+    return IssueOptionsOut(
+        booths=[IssueBoothOut(id=b.id, number=b.number, village=b.village) for b in booths],
+        kinds=[{"value": kind.value, "label": kind.value.replace("_", " ").title()} for kind in STAFF_KINDS],
+        priorities=[{"value": priority.value, "label": priority.value.title()} for priority in Priority],
+        prefill=IssuePrefillOut())
+
+
+@router.post("/issues", response_model=CreatedOut)
+def issue_create(body: IssueIn, user: User = Depends(require_perm("report_issue")), db: Session = Depends(get_db)):
+    booth = scope.get_booth(db, user, body.booth_id)
+    if body.kind not in {kind.value for kind in STAFF_KINDS}:
+        raise HTTPException(400, "Unknown issue kind")
+    if body.priority not in Priority.__members__:
+        raise HTTPException(400, "Unknown priority")
+    try:
+        issue = issue_service.create(db, user, booth=booth, kind=IssueKind(body.kind),
+                                     priority=Priority(body.priority), text=body.text)
+    except issue_service.IssueError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return CreatedOut(id=issue.id)
+
+
 @router.get("/issues/{issue_id}", response_model=IssueDetailOut)
-def issue_detail(issue_id: int, user: User = Depends(staff_required), db: Session = Depends(get_db)):
+def issue_detail(issue_id: int, user: User = Depends(login_required), db: Session = Depends(get_db)):
     i = issue_service.get(db, user, issue_id)  # 404 outside the user's scope
 
     def ref(t: Task | None) -> TaskRefOut | None:
@@ -44,7 +74,8 @@ def issue_detail(issue_id: int, user: User = Depends(staff_required), db: Sessio
     return IssueDetailOut(
         id=i.id, booth_id=i.booth_id, booth_number=i.booth.number, village=i.booth.village, kind=i.kind.value,
         priority=i.priority.value, status=i.status.value, text=i.text,
-        reported_by=i.reported_by.name if i.reported_by else None, reported=when(i.created_at),
+        reported_by=i.reported_by.name if i.reported_by else None, mine=i.reported_by_id == user.id,
+        reported=when(i.created_at),
         acknowledged=when(i.acknowledged_at), follow_up_task=ref(i.follow_up_task), blocking_task=ref(i.blocking_task),
         latitude=i.latitude, longitude=i.longitude, photo=f"{MEDIA_PREFIX}/{i.attachment}" if i.attachment else None,
         voice=f"{MEDIA_PREFIX}/{i.voice}" if i.voice else None,

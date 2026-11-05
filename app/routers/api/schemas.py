@@ -430,6 +430,33 @@ class TaskRefOut(BaseModel):
     title: str
 
 
+class IssueBoothOut(BaseModel):
+    id: int
+    number: int
+    village: str
+
+
+class IssuePrefillOut(BaseModel):
+    booth_id: int | None = None
+    kind: str = "problem"
+    priority: str = "normal"
+    text: str = ""
+
+
+class IssueOptionsOut(BaseModel):
+    booths: list[IssueBoothOut]
+    kinds: list[dict[str, str]]
+    priorities: list[dict[str, str]]
+    prefill: IssuePrefillOut
+
+
+class IssueIn(BaseModel):
+    booth_id: int
+    kind: str = "problem"
+    priority: str = "normal"
+    text: str = ""
+
+
 class IssueDetailOut(BaseModel):
     id: int
     booth_id: int
@@ -440,6 +467,7 @@ class IssueDetailOut(BaseModel):
     status: str  # open | ack | resolved | dismissed
     text: str
     reported_by: str | None
+    mine: bool
     reported: str      # when
     acknowledged: str  # when, "—" if not yet
     follow_up_task: TaskRefOut | None
@@ -987,6 +1015,7 @@ class FieldMeOut(BaseModel):
 class FieldBadgesOut(BaseModel):
     unread: int
     announcements: int
+    issues: int
 
 
 class NameIn(BaseModel):
