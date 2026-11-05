@@ -17,7 +17,7 @@ Dashboard order: Overview, Daily summary when enabled, Booth map, Operations boa
 - [x] 7. Add Issues config, Acknowledge, and lazy note-required Resolve dialog.
 - [x] 8. Add Announcements list and People table configs.
 - [x] 9. Polish responsive scroll, stable loading, empty/error/retry states, and keyboard and screen-reader behavior.
-- [ ] 10. Run full pytest, ESLint, TypeScript, Next build, and browser network and manual QA; document results.
+- [x] 10. Run full pytest, ESLint, TypeScript, Next build, and browser network and manual QA; document results.
 
 ## Interfaces and decisions
 
@@ -30,3 +30,5 @@ Dashboard order: Overview, Daily summary when enabled, Booth map, Operations boa
 ## Verification
 
 After each chunk, run its relevant pytest checks plus frontend ESLint and `tsc --noEmit`, report five concise status lines, and commit the completed checkbox. Finish with full pytest, Next build, and browser Network verification of lazy tabs and page-size-15 scrolling.
+
+Final checks: 276 pytest tests passed; ESLint, `tsc --noEmit`, and the normal Turbopack `npm run build` passed. Headless Chrome Network tracing against a temporary seeded SQLite backend showed three Tasks column requests on first load, no other board requests until tab selection, and one scoped request for each newly selected list or column. With 27 temporary To do tasks, the first page rendered 15 cards and scrolling fetched the next cursor page to render 27. The local webpack QA build omitted Tailwind utility CSS, so the Chrome scroll check applied the specified 520px container height through DevTools; the normal Turbopack production build had passed before that fallback build.
