@@ -25,7 +25,7 @@ export function PageTabs<T extends string>({ items, value, onChange, label, clas
           <TabsTrigger
             key={item.value}
             value={item.value}
-            className={cn("relative h-9 flex-none border px-3 text-sm font-medium text-text-subtle after:hidden hover:text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-active:shadow-none!", variant === "line" ? "rounded-none border-transparent hover:bg-surface-hover data-active:bg-transparent! data-active:text-primary!" : "rounded-full! border-transparent hover:bg-surface-hover data-active:border-border! data-active:bg-surface! data-active:text-text!")}
+            className={cn("relative h-9 flex-none border px-3 text-sm font-medium text-text-subtle after:hidden hover:text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-active:shadow-none!", variant === "line" ? "rounded-none border-transparent hover:bg-surface-hover data-active:bg-transparent! data-active:text-primary!" : "rounded-full! border-transparent px-2 text-xs hover:bg-surface-hover sm:px-3 sm:text-sm data-active:border-border! data-active:bg-surface! data-active:text-text!")}
           >
             <span className="flex items-center gap-1.5">
               {item.label}

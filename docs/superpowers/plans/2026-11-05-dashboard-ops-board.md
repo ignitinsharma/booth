@@ -38,8 +38,14 @@ Final checks: 276 pytest tests passed; ESLint, `tsc --noEmit`, and the normal Tu
 - [x] 11. Add segmented PageTabs variant, board header toolbar, token-based Kanban/card/list styling, and matching skeletons; update DESIGN.md.
 - [x] 12. Add only @dnd-kit/core, shared config-driven cross-column drag, optimistic moves, on-hold completion, optional issue reopen target, and tests.
 - [x] 13. Stabilize the drag render path and verify cache, scroll, and request guardrails.
-- [ ] 14. Run full pytest, ESLint, TypeScript, normal Turbopack build, and browser visual/network/drag checks; report results.
+- [x] 14. Run full pytest, ESLint, TypeScript, normal Turbopack build, and browser visual/network/drag checks; report results and the environment-limited build failure below.
 
 Task drops: Overdue or To do → Done; Done → To do or Overdue (actual destination follows due_at); on-hold → Done. Overdue ↔ To do is blocked with an extend-due-date message. Issue drops: New → Acknowledged; New or Acknowledged → Resolved after a note; Resolved → New via `POST /issues/{id}/reopen?target=new`. Acknowledged → New is blocked. Existing reopen callers default to Acknowledged. No within-column reordering.
 
 Use one shared move path to update infinite-query pages and counts, roll back on failure, and mark only affected columns stale without eagerly refetching every loaded page. Resolve cancellation leaves caches unchanged. Add `due_at` to the slim task item for correct reopen placement. The drag library stays behind the lazy Tasks and Issues imports; measure its actual browser chunk size in chunk 14. No other direct dependency or schema change.
+
+## Follow-up verification
+
+Full pytest: 278 passed. ESLint and `tsc --noEmit` passed. The normal `next build` was attempted in the sandbox and again with command escalation; both failed before compilation because Turbopack's PostCSS helper could not bind a local port (`Operation not permitted`). A prior normal Turbopack build passed before this follow-up, but the current follow-up has no successful production build. No webpack fallback was used for visual QA.
+
+Normal Turbopack `next dev` plus headless Chrome at 1440, 1024, and 390px showed 520px column scroll bodies, equal 570px column panels, no document overflow on mobile, and all four segmented tabs visible at 390px after a small responsive tab adjustment. Chrome Network showed only three Tasks column requests on initial board load; People, Issues, and Announcements requests appeared only when selected. Scrolling Overdue fetched one next-cursor page, increasing rendered cards from 15 to 21. A mouse drag from Overdue to Done called `POST /tasks/26/status` and changed counts 21/22 to 20/23; the demo task was restored to pending afterward. Keyboard drag to To do triggered the blocked-drop message and made no status request. Touch drag, failed-API rollback, and Resolve cancellation still require hands-on QA. The package's ESM file is 104,325 bytes / 22,343 bytes gzip; a production chunk measurement was unavailable because of the build failure.
