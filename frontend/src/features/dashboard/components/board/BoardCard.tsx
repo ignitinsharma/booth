@@ -19,7 +19,7 @@ export const BoardCard = memo(function BoardCard({ title, meta, href, taskId, ba
       </div>
       <p className="pointer-events-none relative mt-2 text-xs leading-relaxed text-text-subtle">{meta}</p>
       {(footer || actions) && <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-        <span className="text-xs text-text-subtle">{footer}</span>
+        <div className="min-w-0 text-xs text-text-subtle">{footer}</div>
         {actions && <div className="flex flex-wrap gap-1">{actions}</div>}
       </div>}
     </article>
