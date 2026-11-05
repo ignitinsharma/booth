@@ -6,6 +6,7 @@ import type { ColumnConfig } from "./KanbanColumn";
 import { KanbanColumn } from "./KanbanColumn";
 import { BoardCard } from "./BoardCard";
 import { useBoardDnd, type BoardDndConfig } from "../../hooks/useBoardDnd";
+import { cn } from "@/lib/utils";
 
 type ItemProps<T> = { item: T; column: string; rendered: ReactNode; disabled: boolean; suppressClickUntil: React.RefObject<number> };
 const DraggableItem = memo(function DraggableItem<T extends { id: number }>({ item, column, rendered, disabled, suppressClickUntil }: ItemProps<T>) {
@@ -29,7 +30,7 @@ const BoardColumn = memo(function BoardColumn<T extends { id: number }>({ tab, c
   const { setNodeRef } = useDroppable({ id: column.key });
   const wrapItem = useCallback((item: T, from: string, rendered: ReactNode) => <DraggableItem item={item} column={from} rendered={rendered}
     disabled={!dnd.canDrag(item, from)} suppressClickUntil={suppressClickUntil} />, [dnd, suppressClickUntil]);
-  return <div className="w-5/6 shrink-0 snap-start sm:w-1/2 md:w-auto">
+  return <div className="w-5/6 shrink-0 snap-start sm:w-[46%] lg:w-auto">
     <KanbanColumn tab={tab} column={column}
       className={`h-full rounded-2xl bg-page ${highlight === "allowed" ? "outline-2 outline-primary bg-primary-subtle" : highlight === "blocked" ? "cursor-not-allowed outline-2 outline-danger bg-danger-subtle" : ""}`}
       wrapItem={wrapItem} footerSlot={footerSlot} showDropSlot={showDropSlot} droppableRef={setNodeRef} />
@@ -49,7 +50,7 @@ export function KanbanBoard<T extends { id: number }>({ tab, columns, dnd, foote
         onDragCancel: () => "Move cancelled.",
       } }}
     onDragStart={drag.onDragStart} onDragOver={drag.onDragOver} onDragEnd={drag.onDragEnd} onDragCancel={drag.onDragCancel}>
-    <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2 md:grid md:grid-cols-3 md:overflow-visible md:pb-0">
+    <div className={cn("flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2 lg:grid lg:overflow-visible lg:pb-0", tab === "tasks" ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
       {columns.map((column) => <BoardColumn key={column.key} tab={tab} column={column}
         highlight={drag.active && drag.over === column.key && drag.active.from !== column.key
           ? dnd.canDrop(drag.active.item, drag.active.from, column.key) ? "allowed" : "blocked" : null}

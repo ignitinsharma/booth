@@ -18,13 +18,16 @@ import { moveBoardItem, type BoardDndConfig, type MoveCommand } from "../../../h
 const taskPage = (column: string, cursor: string | null) => api.get<BoardPage<BoardTask>>(
   `/dashboard/board/tasks?column=${column}&limit=15${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
 
-const TaskCard = memo(function TaskCard({ item, column }: { item: BoardTask; column: "overdue" | "todo" | "done" }) {
+type TaskColumn = "todo" | "in_progress" | "on_hold" | "done";
+const STATUS: Record<TaskColumn, BoardTask["status"]> = { todo: "pending", in_progress: "progress", on_hold: "on_hold", done: "done" };
+
+const TaskCard = memo(function TaskCard({ item, column }: { item: BoardTask; column: TaskColumn }) {
   const queryClient = useQueryClient();
   const { can } = useMe();
   const canManage = can("create_task");
   const done = useMutation({
     mutationFn: () => moveBoardItem(queryClient, "tasks", item, column, {
-      item: { ...item, status: "done" }, to: "done", request: () => tasksApi.setStatus(item.id, "done"),
+      item: { ...item, status: "done", is_overdue: false }, to: "done", request: () => tasksApi.setStatus(item.id, "done"),
       errorTitle: "Couldn't mark task done",
     }),
   });
@@ -33,29 +36,29 @@ const TaskCard = memo(function TaskCard({ item, column }: { item: BoardTask; col
     onSuccess: () => toastManager.add({ title: "Nudge sent", type: "success" }),
     onError: (error: Error) => toastManager.add({ title: "Couldn't nudge worker", description: error.message, type: "error" }),
   });
-  const late = column === "overdue";
+  const late = item.is_overdue && column !== "done" && column !== "on_hold";
   return <BoardCard title={item.title} taskId={item.id}
     tone={column === "done" ? "muted" : undefined}
-    meta={<span className={`flex items-center gap-1 ${late ? "text-danger" : ""}`}><CalendarDays className="size-3.5" aria-hidden />{item.due_label}
+    meta={column === "done" || column === "on_hold" ? undefined : <span className={`flex items-center gap-1 ${late ? "text-danger" : ""}`}><CalendarDays className="size-3.5" aria-hidden />{item.due_label}
       {late && <TriangleAlert className="size-3.5" aria-label="Overdue" />}
-      {column === "done" && <Check className="size-3.5 text-success" aria-label="Completed" />}
     </span>}
     badge={<span className="flex flex-wrap justify-end gap-1">
-      {item.status === "on_hold" && <Badge className={`${BOARD_BADGE_CLASS} bg-warning-subtle text-warning-subtle-text`}>On hold</Badge>}
+      {column === "done" && <Check className="size-3.5 text-success" aria-label="Completed" />}
       {item.priority === "urgent" && <Badge className={`${BOARD_BADGE_CLASS} bg-danger-subtle text-danger-subtle-text`}>Urgent</Badge>}
       {item.priority === "high" && <Badge className={`${BOARD_BADGE_CLASS} bg-warning-subtle text-warning-subtle-text`}>High</Badge>}
     </span>}
     footer={<BoardBooth number={item.booth_number} />}
     trailing={<BoardAvatar name={item.assignee?.name ?? null} village={item.village} />}
     actions={canManage && item.status !== "done" ? <>
-      {column === "overdue" && item.assignee && <Button size="xs" variant="ghost" disabled={nudge.isPending} onClick={() => nudge.mutate()}>Nudge</Button>}
+      {late && item.assignee && <Button size="xs" variant="ghost" disabled={nudge.isPending} onClick={() => nudge.mutate()}>Nudge</Button>}
       <Button size="xs" variant="ghost" disabled={done.isPending} onClick={() => done.mutate()}>Mark done</Button>
     </> : undefined} />;
 });
 
 const COLUMNS: ColumnConfig<BoardTask>[] = [
-  { key: "overdue", title: "Overdue", tone: "danger", emptyTitle: "Nothing overdue", fetchPage: (cursor) => taskPage("overdue", cursor), renderItem: (item) => <TaskCard item={item} column="overdue" /> },
   { key: "todo", title: "To do", tone: "info", emptyTitle: "No tasks to do", fetchPage: (cursor) => taskPage("todo", cursor), renderItem: (item) => <TaskCard item={item} column="todo" /> },
+  { key: "in_progress", title: "In progress", tone: "info", emptyTitle: "No tasks in progress", fetchPage: (cursor) => taskPage("in_progress", cursor), renderItem: (item) => <TaskCard item={item} column="in_progress" /> },
+  { key: "on_hold", title: "On hold", tone: "warning", emptyTitle: "No tasks on hold", fetchPage: (cursor) => taskPage("on_hold", cursor), renderItem: (item) => <TaskCard item={item} column="on_hold" /> },
   { key: "done", title: "Done", tone: "success", emptyTitle: "No completed tasks yet", fetchPage: (cursor) => taskPage("done", cursor), renderItem: (item) => <TaskCard item={item} column="done" /> },
 ];
 
@@ -64,20 +67,12 @@ export function TasksBoard() {
   const canManage = can("create_task");
   const dnd = useMemo<BoardDndConfig<BoardTask>>(() => ({
     canDrag: () => canManage,
-    canDrop: (_item, from, to) => from !== to && (
-      (from === "done" && (to === "todo" || to === "overdue")) ||
-      ((from === "todo" || from === "overdue") && to === "done")),
-    invalidDropMessage: () => "Extend the due date to move this task.",
+    canDrop: (_item, from, to) => from !== to && to in STATUS,
     label: (item) => item.title,
-    onDrop: async (item, from, to): Promise<MoveCommand<BoardTask>> => {
-      if (from !== "done") return { item: { ...item, status: "done" }, to,
-        request: () => tasksApi.setStatus(item.id, "done") };
-      const actual = item.due_at && Date.parse(item.due_at) < Date.now() ? "overdue" : "todo";
-      return { item: { ...item, status: "pending" }, to: actual,
-        request: () => tasksApi.setStatus(item.id, "pending"),
-        successMessage: actual !== to ? actual === "overdue"
-          ? "Moved back to Overdue because its due date has passed."
-          : "Moved to To do because this task is not overdue." : undefined };
+    onDrop: async (item, _from, to): Promise<MoveCommand<BoardTask>> => {
+      const status = STATUS[to as TaskColumn];
+      return { item: { ...item, status, is_overdue: status !== "done" && status !== "on_hold" && !!item.due_at && Date.parse(item.due_at) < Date.now() }, to,
+        request: () => tasksApi.setStatus(item.id, status) };
     },
   }), [canManage]);
   return <KanbanBoard tab="tasks" columns={COLUMNS} dnd={dnd}

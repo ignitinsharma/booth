@@ -155,6 +155,8 @@ def start_task(db: Session, user: User, task: Task) -> None:
 
 
 def hold_task(db: Session, user: User, task: Task, reason: str = "") -> None:
+    if task.status != TaskStatus.progress:
+        raise TaskError("Start the task before putting it on hold")
     set_status(db, task, user, TaskStatus.on_hold, reason.strip()[:200])
 
 
@@ -179,6 +181,8 @@ def send_update(db: Session, user: User, task: Task, note: str, photo: str | Non
 
 
 def complete_task(db: Session, user: User, task: Task, note: str = "") -> None:
+    if task.status == TaskStatus.on_hold:
+        raise TaskError("Resume the task before changing its status")
     set_status(db, task, user, TaskStatus.done, note.strip())
 
 

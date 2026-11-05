@@ -26,6 +26,7 @@ class BoardTaskOut(BaseModel):
     assignee: BoardAssigneeOut | None
     due_label: str
     due_at: str | None
+    is_overdue: bool
     priority: str
     status: str
 
@@ -88,7 +89,7 @@ class PeoplePageOut(BaseModel):
 
 
 @router.get("/tasks", response_model=TaskPageOut, response_model_exclude_unset=True)
-def board_tasks(column: Literal["overdue", "todo", "done"], cursor: str | None = None,
+def board_tasks(column: Literal["todo", "in_progress", "on_hold", "done"], cursor: str | None = None,
                 limit: int = Query(15, ge=1, le=30), user: User = Depends(staff_required),
                 db: Session = Depends(get_db)):
     return dashboard_board.task_page(db, user, column, cursor, limit)

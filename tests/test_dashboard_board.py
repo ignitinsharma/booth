@@ -40,23 +40,28 @@ def test_task_board_classification_counts_and_scope(admin, leader, field, db):
              completed_at=now),
     ]
     before = {col: admin.get(f"/api/v1/dashboard/board/tasks?column={col}").json()["counts"][col]
-              for col in ("overdue", "todo", "done")}
+              for col in ("todo", "in_progress", "on_hold", "done")}
     db.add_all(tasks)
     db.commit()
     ids = {t.id for t in tasks}
     try:
         pages = {col: admin.get(f"/api/v1/dashboard/board/tasks?column={col}&limit=30").json()
                  for col in before}
-        assert pages["overdue"]["counts"]["overdue"] == before["overdue"] + 1
-        assert pages["todo"]["counts"]["todo"] == before["todo"] + 3
+        assert pages["todo"]["counts"]["todo"] == before["todo"] + 2
+        assert pages["in_progress"]["counts"]["in_progress"] == before["in_progress"] + 1
+        assert pages["on_hold"]["counts"]["on_hold"] == before["on_hold"] + 1
         assert pages["done"]["counts"]["done"] == before["done"] + 1
-        for col, expected in (("overdue", {tasks[0].id}), ("todo", {t.id for t in tasks[1:4]}),
+        for col, expected in (("todo", {tasks[0].id, tasks[3].id}), ("in_progress", {tasks[1].id}),
+                              ("on_hold", {tasks[2].id}),
                               ("done", {tasks[4].id})):
             assert {item["id"] for item in pages[col]["items"] if item["id"] in ids} == expected
         assert next(item for item in pages["todo"]["items"] if item["id"] == tasks[3].id)["due_at"] is None
-        assert next(item for item in pages["overdue"]["items"] if item["id"] == tasks[0].id)["due_at"].endswith("Z")
-        assert field.get("/api/v1/dashboard/board/tasks?column=overdue").status_code == 403
-        assert leader.get("/api/v1/dashboard/board/tasks?column=overdue").status_code == 200
+        assert next(item for item in pages["todo"]["items"] if item["id"] == tasks[0].id)["due_at"].endswith("Z")
+        assert next(item for item in pages["todo"]["items"] if item["id"] == tasks[0].id)["is_overdue"] is True
+        assert next(item for item in pages["on_hold"]["items"] if item["id"] == tasks[2].id)["is_overdue"] is False
+        assert next(item for item in pages["done"]["items"] if item["id"] == tasks[4].id)["is_overdue"] is False
+        assert field.get("/api/v1/dashboard/board/tasks?column=todo").status_code == 403
+        assert leader.get("/api/v1/dashboard/board/tasks?column=todo").status_code == 200
     finally:
         db.execute(delete(Task).where(Task.id.in_(ids)))
         db.commit()
@@ -66,21 +71,46 @@ def test_task_board_keyset_cursor_and_limit(admin, db):
     booth = db.scalar(select(Booth).where(Booth.number == 14))
     old = datetime(2020, 1, 1, 0)
     tasks = [Task(booth_id=booth.id, title=f"Board page {n}", status=TaskStatus.pending,
-                  due_at=old + timedelta(minutes=n)) for n in range(18)]
+                  due_at=old + timedelta(minutes=n // 2)) for n in range(18)]
+    tasks += [Task(booth_id=booth.id, title=f"Board null {n}", status=TaskStatus.pending)
+              for n in range(2)]
     db.add_all(tasks)
     db.commit()
     ids = {t.id for t in tasks}
     try:
-        first = admin.get("/api/v1/dashboard/board/tasks?column=overdue&limit=15").json()
-        second = admin.get(f"/api/v1/dashboard/board/tasks?column=overdue&limit=15&cursor={first['next_cursor']}").json()
-        got = [item["id"] for page in (first, second) for item in page["items"] if item["id"] in ids]
+        first = admin.get("/api/v1/dashboard/board/tasks?column=todo&limit=15").json()
+        pages = [first]
+        while pages[-1]["next_cursor"]:
+            pages.append(admin.get(f"/api/v1/dashboard/board/tasks?column=todo&limit=15&cursor={pages[-1]['next_cursor']}").json())
+        got = [item["id"] for page in pages for item in page["items"] if item["id"] in ids]
         assert got == [t.id for t in tasks]
         assert len(got) == len(set(got))
-        assert "counts" in first and "counts" not in second
-        assert admin.get("/api/v1/dashboard/board/tasks?column=todo&cursor=" + first["next_cursor"]).status_code == 400
-        assert admin.get("/api/v1/dashboard/board/tasks?column=overdue&limit=31").status_code == 422
+        assert "counts" in first and all("counts" not in page for page in pages[1:])
+        assert admin.get("/api/v1/dashboard/board/tasks?column=on_hold&cursor=" + first["next_cursor"]).status_code == 400
+        assert admin.get("/api/v1/dashboard/board/tasks?column=todo&limit=31").status_code == 422
     finally:
         db.execute(delete(Task).where(Task.id.in_(ids)))
+        db.commit()
+
+
+def test_task_is_overdue_strict_boundary(admin, db, monkeypatch):
+    fixed = datetime(2026, 11, 5, 12)
+    monkeypatch.setattr("app.services.dashboard_board.utcnow", lambda: fixed)
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    tasks = [Task(booth_id=booth.id, title=f"Boundary {name}", status=status, due_at=due)
+             for name, status, due in (("past", TaskStatus.pending, fixed - timedelta(microseconds=1)),
+                                       ("equal", TaskStatus.progress, fixed),
+                                       ("hold", TaskStatus.on_hold, fixed - timedelta(days=1)),
+                                       ("done", TaskStatus.done, fixed - timedelta(days=1)))]
+    db.add_all(tasks)
+    db.commit()
+    try:
+        for column, task, expected in (("todo", tasks[0], True), ("in_progress", tasks[1], False),
+                                       ("on_hold", tasks[2], False), ("done", tasks[3], False)):
+            page = admin.get(f"/api/v1/dashboard/board/tasks?column={column}&limit=30").json()
+            assert next(item for item in page["items"] if item["id"] == task.id)["is_overdue"] is expected
+    finally:
+        db.execute(delete(Task).where(Task.id.in_(t.id for t in tasks)))
         db.commit()
 
 
@@ -191,7 +221,7 @@ def test_board_endpoints_hide_foreign_organisation(admin, leader, db):
     try:
         for client in (admin, leader):
             assert all(item["title"] != "Foreign board task" for item in client.get(
-                "/api/v1/dashboard/board/tasks?column=overdue&limit=30").json()["items"])
+                    "/api/v1/dashboard/board/tasks?column=todo&limit=30").json()["items"])
             assert all(item["text"] != "Foreign board issue" for item in client.get(
                 "/api/v1/dashboard/board/issues?column=new&limit=30").json()["items"])
             assert all(item["title"] != "Foreign board announcement" for item in client.get(
@@ -227,19 +257,25 @@ def test_task_nudge_sends_once_per_hour_and_checks_permission(leader, field, db)
         db.commit()
 
 
-def test_on_hold_task_can_complete_but_not_skip_other_transitions(admin, db):
+def test_task_board_status_transitions_record_events_and_completion_time(admin, db):
     booth = db.scalar(select(Booth).where(Booth.number == 14))
-    task = Task(booth_id=booth.id, title="Complete board hold", status=TaskStatus.on_hold)
+    task = Task(booth_id=booth.id, title="Move board task", status=TaskStatus.pending)
     db.add(task)
     db.commit()
     path = f"/api/v1/tasks/{task.id}/status"
     try:
-        assert admin.post_json(path, {"status": "pending"}).status_code == 409
-        assert admin.post_json(path, {"status": "done"}).status_code == 204
-        db.refresh(task)
-        assert task.status == TaskStatus.done and task.completed_at is not None
-        assert db.scalar(select(TaskEvent).where(TaskEvent.task_id == task.id,
-                                                 TaskEvent.kind == "completed")) is not None
+        for target, event_kind, completed in (("on_hold", "on_hold", False),
+                                               ("pending", "resumed", False),
+                                               ("done", "completed", True),
+                                               ("on_hold", "on_hold", False),
+                                               ("done", "completed", True),
+                                               ("pending", "reopened", False)):
+            assert admin.post_json(path, {"status": target}).status_code == 204
+            db.refresh(task)
+            assert task.status == TaskStatus(target)
+            assert (task.completed_at is not None) is completed
+            assert db.scalar(select(TaskEvent.kind).where(TaskEvent.task_id == task.id)
+                             .order_by(TaskEvent.id.desc())) == event_kind
     finally:
         db.execute(delete(TaskEvent).where(TaskEvent.task_id == task.id))
         db.execute(delete(Task).where(Task.id == task.id))

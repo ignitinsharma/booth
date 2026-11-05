@@ -87,8 +87,7 @@ def task_set_status(task_id: int, body: StatusIn, user: User = Depends(require_p
     if body.status not in TaskStatus.__members__:
         raise HTTPException(400, "Unknown status")
     try:
-        task_service.set_status(db, task_service.get(db, user, task_id), user, TaskStatus(body.status),
-                                allow_hold_completion=True)
+        task_service.set_status(db, task_service.get(db, user, task_id), user, TaskStatus(body.status))
     except task_service.TaskError as e:
         raise HTTPException(409, str(e))
     db.commit()

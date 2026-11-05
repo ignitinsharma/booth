@@ -53,7 +53,9 @@ export async function moveBoardItem<T extends { id: number }>(queryClient: Query
   } catch (error) {
     queryClient.setQueryData(sourceKey, source);
     queryClient.setQueryData(destinationKey, destination);
-    if (!destination) void queryClient.invalidateQueries({ queryKey: destinationKey, exact: true });
+    await Promise.all([queryClient.invalidateQueries({ queryKey: sourceKey, exact: true, refetchType: "none" }),
+      queryClient.invalidateQueries({ queryKey: destinationKey, exact: true, refetchType: "none" }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] })]);
     toastManager.add({ title: command.errorTitle ?? "Couldn't move item", description: error instanceof Error ? error.message : "Please try again.", type: "error" });
     return false;
   }

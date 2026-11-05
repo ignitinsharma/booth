@@ -52,10 +52,10 @@ def due_label(due_at: datetime | None, now: datetime, timezone_name: str) -> str
 
 
 def _task_filters(now: datetime):
-    overdue = (Task.status.in_((TaskStatus.pending, TaskStatus.progress)) & (Task.due_at < now))
-    todo = (Task.status.in_((TaskStatus.pending, TaskStatus.progress, TaskStatus.on_hold)) &
-            or_(Task.status == TaskStatus.on_hold, Task.due_at.is_(None), Task.due_at >= now))
-    return {"overdue": overdue, "todo": todo, "done": Task.status == TaskStatus.done}
+    return {"todo": Task.status == TaskStatus.pending,
+            "in_progress": Task.status == TaskStatus.progress,
+            "on_hold": Task.status == TaskStatus.on_hold,
+            "done": Task.status == TaskStatus.done}
 
 
 def task_page(db: Session, user: User, column: str, cursor: str | None, limit: int) -> dict:
@@ -66,7 +66,7 @@ def task_page(db: Session, user: User, column: str, cursor: str | None, limit: i
         after_at = datetime.fromisoformat(state["at"]) if state and state["at"] else None
     except (ValueError, TypeError, KeyError) as exc:
         raise HTTPException(400, "Invalid board cursor") from exc
-    if state and (after_id <= 0 or (column == "overdue" and after_at is None)):
+    if state and after_id <= 0:
         raise HTTPException(400, "Invalid board cursor")
 
     filters = _task_filters(now)
@@ -74,11 +74,7 @@ def task_page(db: Session, user: User, column: str, cursor: str | None, limit: i
          .join(Booth, Booth.id == Task.booth_id)
          .outerjoin(User, User.id == Task.assignee_id)
          .where(Task.booth_id.in_(scope.booth_ids(user)), filters[column]))
-    if column == "overdue":
-        if state:
-            q = q.where(or_(Task.due_at > after_at, (Task.due_at == after_at) & (Task.id > after_id)))
-        q = q.order_by(Task.due_at, Task.id)
-    elif column == "todo":
+    if column != "done":
         if state:
             q = q.where((Task.due_at.is_(None) & (Task.id > after_id)) if after_at is None else or_(
                 Task.due_at > after_at, (Task.due_at == after_at) & (Task.id > after_id), Task.due_at.is_(None)))
@@ -96,6 +92,8 @@ def task_page(db: Session, user: User, column: str, cursor: str | None, limit: i
               "assignee": {"id": person_id, "name": name} if person_id else None,
               "due_label": due_label(task.due_at, now, user.organisation.timezone),
               "due_at": task.due_at.isoformat() + "Z" if task.due_at else None,
+              "is_overdue": bool(task.due_at and task.due_at < now and task.status not in
+                                 (TaskStatus.done, TaskStatus.on_hold)),
               "priority": task.priority.value, "status": task.status.value}
              for task, number, village, person_id, name in rows]
     result = {"items": items, "next_cursor": None}
