@@ -651,9 +651,9 @@ def test_issues_api_and_ack(leader, field, db):
     db.expire_all()
     assert issue.acknowledged_at == before
     assert leader.post("/api/v1/issues/999999/ack", headers={"X-CSRF-Token": csrf}).status_code == 404
-    assert field.post(f"/api/v1/issues/{issue.id}/ack", headers={"X-CSRF-Token": csrf}).status_code == 204
+    assert field.post(f"/api/v1/issues/{issue.id}/ack", headers={"X-CSRF-Token": field.csrf}).status_code == 204
     outside = db.scalar(select(Issue).join(Booth).where(Booth.number == 18))
-    assert field.post(f"/api/v1/issues/{outside.id}/ack", headers={"X-CSRF-Token": csrf}).status_code == 404
+    assert field.post(f"/api/v1/issues/{outside.id}/ack", headers={"X-CSRF-Token": field.csrf}).status_code == 404
 
 
 def test_issue_detail_and_actions(leader, field, db):
@@ -690,7 +690,7 @@ def test_issue_detail_and_actions(leader, field, db):
     db.expire_all()
     assert issue.status == IssueStatus.dismissed
     post(f"/api/v1/issues/{issue.id}/reopen")  # leave it open for later tests
-    assert field.post(f"/api/v1/issues/{issue.id}/reopen", headers={"X-CSRF-Token": csrf}).status_code == 204
+    assert field.post(f"/api/v1/issues/{issue.id}/reopen", headers={"X-CSRF-Token": field.csrf}).status_code == 204
 
 
 def test_messages_api(leader, field, db):
