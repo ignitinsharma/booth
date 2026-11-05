@@ -214,11 +214,12 @@ export function FieldHomeScreen() {
 
           {h.issues.length > 0 && (
             <motion.section variants={fadeUp} className="flex flex-col gap-2">
-              <SectionHeader title="Open issues" count={h.issues.length} />
+              <SectionHeader title="Open issues" count={h.openIssues} action={<Link href="/user/issues" className={cn(LINK, "text-sm")}>View all</Link>} />
               <Card size="sm" className="gap-0 py-0">
                 <ul className="divide-y divide-border">
                   {h.issues.map((i) => (
-                    <li key={i.id} className="flex items-start gap-2 px-4 py-3">
+                    <li key={i.id}>
+                      <Link href={`/user/issues/${i.id}`} className="flex items-start gap-2 rounded-lg px-4 py-3 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus">
                       <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", i.status === "open" ? "bg-danger" : "bg-info")} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm text-text">{i.text}</span>
@@ -228,6 +229,7 @@ export function FieldHomeScreen() {
                         </span>
                       </span>
                       <span className="shrink-0 text-xs text-text-subtle">{i.age}</span>
+                      </Link>
                     </li>
                   ))}
                 </ul>

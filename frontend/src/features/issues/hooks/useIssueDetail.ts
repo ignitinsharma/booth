@@ -7,7 +7,7 @@ import { ApiError } from "@/lib/api";
 import { ISSUE_KIND, ISSUE_STATUS, PRIORITY } from "@/lib/status";
 import { issuesApi } from "../api";
 
-export function useIssueDetail() {
+export function useIssueDetail(mode: "staff" | "field" = "staff") {
   const id = Number(useParams<{ id: string }>().id);
   const queryClient = useQueryClient();
   const { can } = useMe();
@@ -23,7 +23,7 @@ export function useIssueDetail() {
 
   const refresh = () =>
     Promise.all(
-      ["issue", "issues", "dashboard", "nav-counts", "booth", "booths"].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
+      ["issue", "issues", "dashboard", "nav-counts", "booth", "booths", "field-badges", "field-home"].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
     );
   const action = useMutation({ mutationFn: (run: () => Promise<unknown>) => run(), onSuccess: refresh });
   const run = (fn: () => Promise<unknown>) => {
@@ -54,11 +54,11 @@ export function useIssueDetail() {
       mapUrl: i.latitude !== null && i.longitude !== null ? `https://www.google.com/maps?q=${i.latitude},${i.longitude}` : null,
       closedLabel: i.status === "dismissed" ? "Dismissed" : "Resolved",
       details: [
-        { label: "Booth", value: `Booth ${i.booth_number} · ${i.village}`, href: `/booths/${i.booth_id}` },
+        { label: "Booth", value: `Booth ${i.booth_number} · ${i.village}`, href: mode === "staff" ? `/booths/${i.booth_id}` : undefined },
         { label: "Reported", value: i.reported },
         { label: "Acknowledged", value: i.acknowledged },
-        ...(i.follow_up_task ? [{ label: "Follow-up task", value: `#${i.follow_up_task.id} ${i.follow_up_task.title}`, taskId: i.follow_up_task.id }] : []),
-        ...(i.blocking_task ? [{ label: "Blocking task", value: `#${i.blocking_task.id} ${i.blocking_task.title}`, taskId: i.blocking_task.id }] : []),
+        ...(mode === "staff" && i.follow_up_task ? [{ label: "Follow-up task", value: `#${i.follow_up_task.id} ${i.follow_up_task.title}`, taskId: i.follow_up_task.id }] : []),
+        ...(mode === "staff" && i.blocking_task ? [{ label: "Blocking task", value: `#${i.blocking_task.id} ${i.blocking_task.title}`, taskId: i.blocking_task.id }] : []),
       ],
     },
     acknowledge: () => run(() => issuesApi.acknowledge(id)),
@@ -78,7 +78,7 @@ export function useIssueDetail() {
         setQuestion("");
       });
     },
-    askedThreadHref: askedThread ? `/messages?thread=${askedThread}` : null,
+    askedThreadHref: askedThread ? `${mode === "field" ? "/user/messages" : "/messages"}?thread=${askedThread}` : null,
     // close
     note,
     setNote: (v: string) => {

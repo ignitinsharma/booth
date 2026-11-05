@@ -16,8 +16,8 @@ import { useIssueDetail } from "../hooks/useIssueDetail";
 import { IssueActions } from "./IssueActions";
 import { Lozenge } from "@/components/ui/lozenge";
 
-export function IssueDetailScreen() {
-  const d = useIssueDetail();
+export function IssueDetailScreen({ mode = "staff" }: { mode?: "staff" | "field" }) {
+  const d = useIssueDetail(mode);
   const i = d.issue;
 
   const back = <Breadcrumbs />;
@@ -63,7 +63,7 @@ export function IssueDetailScreen() {
               Acknowledge
             </Button>
           )}
-          {d.canCreateTask && i.isOpen && !i.follow_up_task && (
+          {mode === "staff" && d.canCreateTask && i.isOpen && !i.follow_up_task && (
             <CreateTaskButton context={{ issueId: i.id }}>
               <ClipboardPlus /> Create task
             </CreateTaskButton>
@@ -125,7 +125,7 @@ export function IssueDetailScreen() {
           <IssueActions
             isOpen={i.isOpen}
             reporterFirst={i.reporterFirst}
-            hasReporter={!!i.reported_by}
+            hasReporter={!!i.reported_by && !i.mine}
             busy={d.busy}
             question={d.question}
             onQuestion={d.setQuestion}

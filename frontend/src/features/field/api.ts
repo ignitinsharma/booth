@@ -13,7 +13,7 @@ export const fieldApi = {
   /** Passing a booth shows that booth's update; it also becomes the current one (kept in the session). */
   daily: (booth?: number) => api.get<FieldDaily>(`/m/daily${booth ? `?booth=${booth}` : ""}`),
   me: () => api.get<FieldMe>("/m/me"),
-  badges: () => api.get<{ unread: number; announcements: number }>("/m/badges"),
+  badges: () => api.get<{ unread: number; announcements: number; issues: number }>("/m/badges"),
   announcements: (status: "new" | "read", before?: number) =>
     api.get<FieldAnnouncement[]>(`/m/announcements?status=${status}${before ? `&before=${before}` : ""}`),
 };

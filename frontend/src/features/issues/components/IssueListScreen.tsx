@@ -12,15 +12,21 @@ import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
 import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
 import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { fadeUp, stagger } from "@/lib/motion";
+import { useMe } from "@/features/auth/hooks/useMe";
+import { ReportIssueButton } from "@/features/field/components/ReportIssueButton";
 import { useIssueList } from "../hooks/useIssueList";
+import { CreateIssueButton } from "./CreateIssueButton";
 import { IssueCard } from "./IssueCard";
 
-export function IssueListScreen() {
+export function IssueListScreen({ mode = "staff" }: { mode?: "staff" | "field" }) {
   const list = useIssueList();
+  const { me, can } = useMe();
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow={list.subtitle || " "} title="Issues" />
+      <PageHeader eyebrow={list.subtitle} title="Issues" actions={can("report_issue") ? me?.role === "field"
+        ? <ReportIssueButton>Report issue</ReportIssueButton>
+        : <CreateIssueButton>New issue</CreateIssueButton> : undefined} />
 
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <PageTabs className="xl:shrink-0" label="Filter issues" items={list.filters} value={list.filter} onChange={list.setFilter} />
@@ -79,6 +85,7 @@ export function IssueListScreen() {
             <motion.li key={i.id} variants={fadeUp}>
               <IssueCard
                 id={i.id}
+                href={mode === "field" ? `/user/issues/${i.id}` : `/issues/${i.id}`}
                 booth={i.booth}
                 kindLabel={i.kindLabel}
                 text={i.text}
@@ -86,12 +93,12 @@ export function IssueListScreen() {
                 when={i.when}
                 hasPhoto={i.has_photo}
                 hasVoice={i.has_voice}
-                blockingTaskId={i.blocking_task_id}
+                blockingTaskId={mode === "staff" ? i.blocking_task_id : null}
                 status={i.statusInfo}
                 priority={i.priorityChip}
                 onAcknowledge={i.status === "open" && list.canResolve ? () => list.acknowledge(i.id) : undefined}
                 acknowledging={list.acknowledging === i.id}
-                createTaskIssueId={i.isActive && list.canCreateTask && !i.follow_up_task_id ? i.id : undefined}
+                createTaskIssueId={mode === "staff" && i.isActive && list.canCreateTask && !i.follow_up_task_id ? i.id : undefined}
               />
             </motion.li>
           ))}

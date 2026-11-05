@@ -40,6 +40,7 @@ export const fieldNav: NavItem[] = [
   { href: "/user", label: "Home", icon: House, exact: true, bottom: true },
   { href: "/user/booths", label: "My booths", icon: MapPinned },
   { href: "/user/tasks", label: "Tasks", icon: ListChecks, bottom: true },
+  { href: "/user/issues", label: "Issues", icon: CircleAlert, badge: "issues" },
   { href: "/user/messages", label: "Messages", icon: MessageCircle, badge: "messages", bottom: true },
   { href: "/user/announcements", label: "Announcements", icon: Megaphone, badge: "announcements", bottom: true },
   { href: "/user/me", label: "Me", icon: UserRound },
