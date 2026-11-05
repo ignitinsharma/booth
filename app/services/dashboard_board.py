@@ -210,6 +210,7 @@ def people_page(db: Session, user: User, page: int, limit: int) -> dict:
                       "is_lead": any(a.is_contact for a in assignments),
                       "booths": sorted(a.booth.number for a in assignments),
                       "checkin_days": [first_day + timedelta(days=n) in checkins[person.id] for n in range(7)],
+                      "checkin_dates": [(first_day + timedelta(days=n)).isoformat() for n in range(7)],
                       "tasks_done": done, "tasks_total": total, "silent_days": silent,
                       "status": "silent" if silent is None or silent >= PEOPLE_SILENT_DAYS else "on_track"})
     return {"items": items, "next_cursor": str(page + 1) if page * limit < len(people) else None,

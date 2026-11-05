@@ -76,6 +76,7 @@ class BoardPersonOut(BaseModel):
     is_lead: bool
     booths: list[int]
     checkin_days: list[bool]
+    checkin_dates: list[str]
     tasks_done: int
     tasks_total: int
     silent_days: int | None

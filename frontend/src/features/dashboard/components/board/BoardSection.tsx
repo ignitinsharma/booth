@@ -10,11 +10,12 @@ import { SkeletonRegion } from "@/components/skeleton/SkeletonRegion";
 import { SkeletonLine } from "@/components/skeleton/SkeletonLine";
 
 function BoardLoading({ count = 3 }: { count?: number }) { return <SkeletonRegion label="Loading board" className={`flex gap-2 overflow-hidden lg:grid ${count === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>{Array.from({ length: count }, (_, i) => <div key={i} className="h-[552px] w-5/6 shrink-0 rounded-2xl bg-surface-sunken p-2 sm:w-[46%] lg:w-auto"><SkeletonLine className="h-4 w-24" /><div className="mt-4 space-y-2">{Array.from({ length: 3 }, (_, j) => <div key={j} className="h-28 rounded-lg border border-border bg-surface p-3"><SkeletonLine className="h-4 w-3/4" /><SkeletonLine className="mt-2 h-3 w-1/2" /><SkeletonLine className="mt-3 h-3 w-24" /></div>)}</div></div>)}</SkeletonRegion>; }
-function ListLoading() { return <SkeletonRegion label="Loading list" className="h-[552px] rounded-2xl bg-page p-2"><SkeletonLine className="h-4 w-28" /><div className="mt-4 space-y-2">{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-10 rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]"><SkeletonLine className="h-3 w-3/4" /></div>)}</div></SkeletonRegion>; }
+function PeopleLoading() { return <SkeletonRegion label="Loading people" className="bg-surface"><SkeletonLine className="mb-3 h-3 w-28" /><div className="h-10 border-b border-border px-3 py-3"><SkeletonLine className="h-3 w-24" /></div>{Array.from({ length: 10 }, (_, i) => <div key={i} className="flex h-11 items-center gap-4 border-b border-border px-3"><SkeletonLine className="h-6 w-6 rounded-full" /><SkeletonLine className="h-3 w-32" /><SkeletonLine className="ml-auto h-3 w-24" /></div>)}</SkeletonRegion>; }
+function AnnouncementsLoading() { return <BoardLoading count={1} />; }
 const Tasks = dynamic(() => import("./boards/tasks.config").then((m) => m.TasksBoard), { loading: () => <BoardLoading count={4} /> });
-const People = dynamic(() => import("./boards/people.config").then((m) => m.PeopleBoard), { loading: ListLoading });
+const People = dynamic(() => import("./boards/people.config").then((m) => m.PeopleBoard), { loading: PeopleLoading });
 const Issues = dynamic(() => import("./boards/issues.config").then((m) => m.IssuesBoard), { loading: () => <BoardLoading /> });
-const Announcements = dynamic(() => import("./boards/announcements.config").then((m) => m.AnnouncementsBoard), { loading: ListLoading });
+const Announcements = dynamic(() => import("./boards/announcements.config").then((m) => m.AnnouncementsBoard), { loading: AnnouncementsLoading });
 const TABS = [{ value: "tasks", label: "Tasks" }, { value: "people", label: "People" }, { value: "issues", label: "Issues" }, { value: "announcements", label: "Announcements" }] as const;
 const LINKS = { tasks: "/tasks", people: "/people", issues: "/issues", announcements: "/announcements" } as const;
 type Tab = (typeof TABS)[number]["value"];

@@ -179,6 +179,7 @@ def test_people_board_checkins_and_silence(admin, db):
         assert row["is_lead"] and row["booths"] == [booth.number]
         assert row["silent_days"] is None and row["status"] == "silent"
         assert row["checkin_days"] == [False] * 7
+        assert row["checkin_dates"] == [(today - timedelta(days=6 - day)).isoformat() for day in range(7)]
         update = DailyUpdate(booth_id=booth.id, user_id=worker.id, date=today - timedelta(days=1),
                              update_day=today - timedelta(days=1), summary="Checked in")
         db.add(update)
