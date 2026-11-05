@@ -19,8 +19,8 @@ const fetchPeople = (cursor: string | null) => api.get<BoardPage<BoardPerson>>(
 
 const PersonRow = memo(function PersonRow({ item }: { item: BoardPerson }) {
   const status = item.status === "silent"
-    ? item.silent_days === null ? "Never checked in" : `Silent ${item.silent_days} days`
-    : "On track";
+    ? item.silent_days === null ? "No updates yet" : `No update for ${item.silent_days} days`
+    : "Updated recently";
   const tone = item.silent_days === null ? "bg-neutral-subtle text-neutral-subtle-text"
     : item.status === "silent" ? "bg-danger-subtle text-danger-subtle-text" : "bg-success-subtle text-success-subtle-text";
   return <tr className="h-11 border-b border-border hover:bg-surface-sunken">
@@ -32,11 +32,11 @@ const PersonRow = memo(function PersonRow({ item }: { item: BoardPerson }) {
       </Link>
     </td>
     <td className="px-3 py-1 text-text-subtle">{item.booths.length ? item.booths.map((n) => `Booth ${n}`).join(", ") : "No booth"}</td>
-    <td className="px-3 py-1"><div className="flex gap-1" role="group" aria-label={`${item.checkin_days.filter(Boolean).length} check-ins in the last 7 days; oldest to newest`}>
+    <td className="px-3 py-1"><div className="flex gap-1" role="group" aria-label={`${item.checkin_days.filter(Boolean).length} days with daily updates in the last 7 days; oldest to newest`}>
       {item.checkin_days.map((checked, i) => {
         const date = item.checkin_dates?.[i];
         const day = date ? new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : `Day ${i + 1}`;
-        const label = `${day}: ${checked ? "checked in" : "missed"}`;
+        const label = `${day}: ${checked ? "Update submitted" : "No update submitted"}`;
         return <Tooltip key={date ?? i}><TooltipTrigger render={<span role="img" tabIndex={0} aria-label={label}
           className={`block size-2.5 rounded-full ${checked ? "bg-success" : "border border-border-strong bg-surface"}`} />} />
           <TooltipContent>{label}</TooltipContent></Tooltip>;
@@ -58,7 +58,7 @@ export function PeopleBoard() {
     <div ref={setRoot} className="board-column-scroll max-h-[520px] overflow-auto overscroll-contain bg-surface">
       <table className="w-full min-w-[650px] border-collapse text-left text-sm">
         <thead className="sticky top-0 z-10 bg-surface text-xs font-semibold text-text-subtlest">
-          <tr className="h-10"><th scope="col" className="px-3 py-2">Worker</th><th scope="col" className="px-3 py-2">Booths</th><th scope="col" className="px-3 py-2">7-day check-ins</th><th scope="col" className="px-3 py-2">Tasks done</th><th scope="col" className="px-3 py-2">Status</th></tr>
+          <tr className="h-10"><th scope="col" className="px-3 py-2">Worker</th><th scope="col" className="px-3 py-2">Booths</th><th scope="col" className="px-3 py-2">Daily updates · last 7 days</th><th scope="col" className="px-3 py-2">Tasks done</th><th scope="col" className="px-3 py-2">Status</th></tr>
         </thead>
         <tbody>{q.isLoading ? Array.from({ length: 11 }, (_, i) => <tr key={i} className="h-11 border-b border-border">{Array.from({ length: 5 }, (_, j) => <td key={j} className="px-3 py-1"><SkeletonLine className="h-4 w-full" /></td>)}</tr>) : q.items.map((item) => <PersonRow key={item.id} item={item} />)}</tbody>
       </table>
