@@ -95,6 +95,7 @@ def task_page(db: Session, user: User, column: str, cursor: str | None, limit: i
     items = [{"id": task.id, "title": task.title, "booth_number": number, "village": village,
               "assignee": {"id": person_id, "name": name} if person_id else None,
               "due_label": due_label(task.due_at, now, user.organisation.timezone),
+              "due_at": task.due_at.isoformat() + "Z" if task.due_at else None,
               "priority": task.priority.value, "status": task.status.value}
              for task, number, village, person_id, name in rows]
     result = {"items": items, "next_cursor": None}

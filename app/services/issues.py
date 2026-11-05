@@ -45,10 +45,12 @@ def close(db: Session, issue: Issue, actor: User, status: IssueStatus, note: str
         messaging.send_direct(db, actor, issue.reported_by, f"Issue #{issue.id} has been {verb}: {note}")
 
 
-def reopen(db: Session, issue: Issue, actor: User) -> bool:
+def reopen(db: Session, issue: Issue, actor: User, target: IssueStatus = IssueStatus.ack) -> bool:
     if issue.is_open:
         return False
-    issue.status = IssueStatus.ack
+    issue.status = target
+    if target == IssueStatus.open:
+        issue.acknowledged_at = None
     issue.resolved_at = None
     audit.log(db, actor, f"Issue #{issue.id} reopened", booth=issue.booth, kind=AUDIT_ISSUE)
     return True

@@ -25,6 +25,7 @@ class BoardTaskOut(BaseModel):
     village: str
     assignee: BoardAssigneeOut | None
     due_label: str
+    due_at: str | None
     priority: str
     status: str
 

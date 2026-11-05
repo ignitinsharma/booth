@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Clock3, MapPin } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import type { BoardIssue, BoardPage } from "../../../types";
 import { BoardCard } from "../BoardCard";
 import { KanbanBoard } from "../KanbanBoard";
 import type { ColumnConfig } from "../KanbanColumn";
+import type { BoardDndConfig, MoveCommand } from "../../../hooks/useBoardDnd";
 
 const ResolveDialog = dynamic(() => import("./ResolveDialog").then((m) => m.ResolveDialog));
 const issuePage = (column: string, cursor: string | null) => api.get<BoardPage<BoardIssue>>(
@@ -38,7 +39,7 @@ const IssueCard = memo(function IssueCard({ item, column }: { item: BoardIssue; 
     onError: (error: Error) => toastManager.add({ title: "Couldn't resolve issue", description: error.message, type: "error" }),
   });
   return <>
-    <BoardCard title={item.text} href={`/issues/${item.id}`}
+    <BoardCard title={item.text} href={`/issues/${item.id}`} className="pl-9"
       leading={item.priority === "urgent" ? <Badge variant="destructive">Urgent</Badge> : undefined}
       meta={<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Badge variant="outline" className="h-5">Booth {item.booth_number}</Badge>
@@ -63,5 +64,29 @@ const COLUMNS: ColumnConfig<BoardIssue>[] = [
 ];
 
 export function IssuesBoard() {
-  return <KanbanBoard tab="issues" columns={COLUMNS} />;
+  const { can } = useMe();
+  const canManage = can("resolve_issue");
+  const [pending, setPending] = useState<{ item: BoardIssue; resolve: (command: MoveCommand<BoardIssue> | null) => void } | null>(null);
+  const dnd = useMemo<BoardDndConfig<BoardIssue>>(() => ({
+    canDrag: () => canManage,
+    canDrop: (_item, from, to) => from !== to && (
+      (from === "new" && (to === "acknowledged" || to === "resolved")) ||
+      (from === "acknowledged" && to === "resolved") ||
+      (from === "resolved" && to === "new")),
+    label: (item) => item.text,
+    onDrop: async (item, _from, to): Promise<MoveCommand<BoardIssue> | null> => {
+      if (to === "resolved") return new Promise((resolve) => setPending({ item, resolve }));
+      if (to === "acknowledged") return { item: { ...item, status: "ack" }, to,
+        request: () => issuesApi.acknowledge(item.id) };
+      return { item: { ...item, status: "open" }, to,
+        request: () => issuesApi.reopen(item.id, "new") };
+    },
+  }), [canManage]);
+  return <>
+    <KanbanBoard tab="issues" columns={COLUMNS} dnd={dnd} />
+    {pending && <ResolveDialog busy={false}
+      onClose={() => { pending.resolve(null); setPending(null); }}
+      onResolve={(note) => { pending.resolve({ item: { ...pending.item, status: "resolved" }, to: "resolved",
+        request: () => issuesApi.resolve(pending.item.id, note) }); setPending(null); }} />}
+  </>;
 }

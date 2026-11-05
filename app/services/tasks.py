@@ -87,15 +87,18 @@ def get(db: Session, user: User, task_id: int) -> Task:
     return task
 
 
-def set_status(db: Session, task: Task, actor: User, status: TaskStatus, note: str = "") -> None:
+def set_status(db: Session, task: Task, actor: User, status: TaskStatus, note: str = "",
+               allow_hold_completion: bool = False) -> None:
     if task.status == status:
         return
     if status == TaskStatus.on_hold and task.status != TaskStatus.progress:
         raise TaskError("Start the task before putting it on hold")
-    if task.status == TaskStatus.on_hold and status != TaskStatus.progress:
+    if task.status == TaskStatus.on_hold and status != TaskStatus.progress and not (
+        allow_hold_completion and status == TaskStatus.done
+    ):
         raise TaskError("Resume the task before changing its status")
     moment = utcnow()
-    kind = (TASK_EVENT_RESUMED if task.status == TaskStatus.on_hold else
+    kind = (TASK_EVENT_RESUMED if task.status == TaskStatus.on_hold and status == TaskStatus.progress else
             {TaskStatus.done: TASK_EVENT_COMPLETED, TaskStatus.progress: TASK_EVENT_STARTED,
              TaskStatus.on_hold: TASK_EVENT_ON_HOLD}.get(status, TASK_EVENT_REOPENED))
     task.status = status

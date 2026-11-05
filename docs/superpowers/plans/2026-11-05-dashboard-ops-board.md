@@ -36,7 +36,7 @@ Final checks: 276 pytest tests passed; ESLint, `tsc --noEmit`, and the normal Tu
 ## Follow-up: Jira board and drag and drop (approved)
 
 - [x] 11. Add segmented PageTabs variant, board header toolbar, token-based Kanban/card/list styling, and matching skeletons; update DESIGN.md.
-- [ ] 12. Add only @dnd-kit/core, shared config-driven cross-column drag, optimistic moves, on-hold completion, optional issue reopen target, and tests.
+- [x] 12. Add only @dnd-kit/core, shared config-driven cross-column drag, optimistic moves, on-hold completion, optional issue reopen target, and tests.
 - [ ] 13. Stabilize the drag render path and verify cache, scroll, and request guardrails.
 - [ ] 14. Run full pytest, ESLint, TypeScript, normal Turbopack build, and browser visual/network/drag checks; report results.
 

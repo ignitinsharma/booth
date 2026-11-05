@@ -53,6 +53,8 @@ def test_task_board_classification_counts_and_scope(admin, leader, field, db):
         for col, expected in (("overdue", {tasks[0].id}), ("todo", {t.id for t in tasks[1:4]}),
                               ("done", {tasks[4].id})):
             assert {item["id"] for item in pages[col]["items"] if item["id"] in ids} == expected
+        assert next(item for item in pages["todo"]["items"] if item["id"] == tasks[3].id)["due_at"] is None
+        assert next(item for item in pages["overdue"]["items"] if item["id"] == tasks[0].id)["due_at"].endswith("Z")
         assert field.get("/api/v1/dashboard/board/tasks?column=overdue").status_code == 403
         assert leader.get("/api/v1/dashboard/board/tasks?column=overdue").status_code == 200
     finally:
@@ -222,4 +224,49 @@ def test_task_nudge_sends_once_per_hour_and_checks_permission(leader, field, db)
         db.execute(delete(TaskEvent).where(TaskEvent.task_id == task.id))
         db.execute(delete(Task).where(Task.id == task.id))
         db.execute(delete(Message).where(Message.body.contains("Board nudge target")))
+        db.commit()
+
+
+def test_on_hold_task_can_complete_but_not_skip_other_transitions(admin, db):
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    task = Task(booth_id=booth.id, title="Complete board hold", status=TaskStatus.on_hold)
+    db.add(task)
+    db.commit()
+    path = f"/api/v1/tasks/{task.id}/status"
+    try:
+        assert admin.post_json(path, {"status": "pending"}).status_code == 409
+        assert admin.post_json(path, {"status": "done"}).status_code == 204
+        db.refresh(task)
+        assert task.status == TaskStatus.done and task.completed_at is not None
+        assert db.scalar(select(TaskEvent).where(TaskEvent.task_id == task.id,
+                                                 TaskEvent.kind == "completed")) is not None
+    finally:
+        db.execute(delete(TaskEvent).where(TaskEvent.task_id == task.id))
+        db.execute(delete(Task).where(Task.id == task.id))
+        db.commit()
+
+
+def test_issue_reopen_target_keeps_default_and_supports_new(admin, db):
+    booth = db.scalar(select(Booth).where(Booth.number == 14))
+    issue = Issue(booth_id=booth.id, text="Reopen board issue", status=IssueStatus.resolved,
+                  acknowledged_at=utcnow(), resolved_at=utcnow())
+    db.add(issue)
+    db.commit()
+    path = f"/api/v1/issues/{issue.id}/reopen"
+    try:
+        assert admin.post_json(path + "?target=invalid").status_code == 422
+        db.refresh(issue)
+        assert issue.status == IssueStatus.resolved
+        assert admin.post_json(path).status_code == 204
+        db.refresh(issue)
+        assert issue.status == IssueStatus.ack
+        issue.status = IssueStatus.resolved
+        issue.resolved_at = utcnow()
+        db.commit()
+        assert admin.post_json(path + "?target=new").status_code == 204
+        db.refresh(issue)
+        assert issue.status == IssueStatus.open
+        assert issue.acknowledged_at is None and issue.resolved_at is None
+    finally:
+        db.execute(delete(Issue).where(Issue.id == issue.id))
         db.commit()

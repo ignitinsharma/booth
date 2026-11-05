@@ -1,5 +1,5 @@
 "use client";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { CalendarDays, Check, MapPin } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import type { BoardPage, BoardTask } from "../../../types";
 import { BoardCard } from "../BoardCard";
 import { KanbanBoard } from "../KanbanBoard";
 import type { ColumnConfig } from "../KanbanColumn";
+import type { BoardDndConfig, MoveCommand } from "../../../hooks/useBoardDnd";
 
 const taskPage = (column: string, cursor: string | null) => api.get<BoardPage<BoardTask>>(
   `/dashboard/board/tasks?column=${column}&limit=15${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
@@ -60,7 +61,7 @@ const TaskCard = memo(function TaskCard({ item, column }: { item: BoardTask; col
     onError: (error: Error) => toastManager.add({ title: "Couldn't nudge worker", description: error.message, type: "error" }),
   });
   const late = column === "overdue";
-  return <BoardCard title={item.title} taskId={item.id}
+  return <BoardCard title={item.title} taskId={item.id} className="pl-9"
     tone={late ? "danger" : column === "done" ? "muted" : undefined}
     leading={column === "done" ? <Check className="size-3.5 text-success" aria-label="Completed" /> : undefined}
     meta={<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -77,7 +78,7 @@ const TaskCard = memo(function TaskCard({ item, column }: { item: BoardTask; col
     footer={<span className={`flex items-center gap-1 ${late ? "text-danger" : ""}`}><CalendarDays className="size-3.5" aria-hidden />{item.due_label}</span>}
     actions={canManage && item.status !== "done" ? <>
       {column === "overdue" && item.assignee && <Button size="xs" variant="outline" disabled={nudge.isPending} onClick={() => nudge.mutate()}>Nudge</Button>}
-      {item.status !== "on_hold" && <Button size="xs" variant="outline" disabled={done.isPending} onClick={() => done.mutate()}>Mark done</Button>}
+      <Button size="xs" variant="outline" disabled={done.isPending} onClick={() => done.mutate()}>Mark done</Button>
     </> : undefined} />;
 });
 
@@ -88,5 +89,25 @@ const COLUMNS: ColumnConfig<BoardTask>[] = [
 ];
 
 export function TasksBoard() {
-  return <KanbanBoard tab="tasks" columns={COLUMNS} />;
+  const { can } = useMe();
+  const canManage = can("create_task");
+  const dnd = useMemo<BoardDndConfig<BoardTask>>(() => ({
+    canDrag: () => canManage,
+    canDrop: (_item, from, to) => from !== to && (
+      (from === "done" && (to === "todo" || to === "overdue")) ||
+      ((from === "todo" || from === "overdue") && to === "done")),
+    invalidDropMessage: () => "Extend the due date to move this task.",
+    label: (item) => item.title,
+    onDrop: async (item, from, to): Promise<MoveCommand<BoardTask>> => {
+      if (from !== "done") return { item: { ...item, status: "done" }, to,
+        request: () => tasksApi.setStatus(item.id, "done") };
+      const actual = item.due_at && Date.parse(item.due_at) < Date.now() ? "overdue" : "todo";
+      return { item: { ...item, status: "pending" }, to: actual,
+        request: () => tasksApi.setStatus(item.id, "pending"),
+        successMessage: actual !== to ? actual === "overdue"
+          ? "Moved back to Overdue because its due date has passed."
+          : "Moved to To do because this task is not overdue." : undefined };
+    },
+  }), [canManage]);
+  return <KanbanBoard tab="tasks" columns={COLUMNS} dnd={dnd} />;
 }
