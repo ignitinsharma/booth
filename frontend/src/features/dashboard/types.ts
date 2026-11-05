@@ -58,3 +58,9 @@ export type DailySummaries = {
   failed: number;
   is_fallback: boolean;
 };
+
+export type BoardPage<T> = { items: T[]; next_cursor: string | null; counts?: Record<string, number> };
+export type BoardTask = { id: number; title: string; booth_number: number; village: string; assignee: { id: number; name: string } | null; due_label: string; due_at: string | null; is_overdue: boolean; priority: "normal" | "high" | "urgent"; status: "pending" | "progress" | "on_hold" | "done" };
+export type BoardIssue = { id: number; text: string; booth_number: number; village: string; reporter: string | null; ago: string; priority: "normal" | "high" | "urgent"; status: "open" | "ack" | "resolved" | "dismissed" };
+export type BoardAnnouncement = { id: number; title: string; body_preview: string; audience: string; created_date: string; read_count: number; recipient_count: number; read_pct: number };
+export type BoardPerson = { id: number; name: string; is_lead: boolean; booths: number[]; checkin_days: boolean[]; checkin_dates: string[]; tasks_done: number; tasks_total: number; silent_days: number | null; status: "on_track" | "silent" };

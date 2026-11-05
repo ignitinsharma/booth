@@ -1,5 +1,5 @@
 import {
-  CalendarClock, CircleCheck, CirclePause, CirclePlay, CirclePlus, MessageSquareText, PencilLine, RotateCcw, UserRoundCog, type LucideIcon,
+  Bell, CalendarClock, CircleCheck, CirclePause, CirclePlay, CirclePlus, MessageSquareText, PencilLine, RotateCcw, UserRoundCog, type LucideIcon,
 } from "lucide-react";
 import { MediaImage } from "@/components/shared/MediaImage";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ const KIND: Record<TaskEventKind, { icon: LucideIcon; label: string; className: 
   extended: { icon: CalendarClock, label: "Deadline extended", className: "bg-neutral-subtle text-text-subtle" },
   reassigned: { icon: UserRoundCog, label: "Reassigned", className: "bg-neutral-subtle text-text-subtle" },
   note: { icon: MessageSquareText, label: "Note", className: "bg-neutral-subtle text-text-subtle" },
+  nudged: { icon: Bell, label: "Nudged", className: "bg-neutral-subtle text-text-subtle" },
 };
 
 /** Vertical timeline of a task's events, oldest first. */

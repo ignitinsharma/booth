@@ -9,14 +9,15 @@ import { DashboardSkeleton } from "./DashboardSkeleton";
 import { GADGET_GRID } from "@/components/shared/Gadget";
 import { DailySummaryGadget } from "./DailySummaryGadget";
 import { BoothMapGadget } from "./BoothMapGadget";
-import { AnnouncementsGadget, AttentionGadget, HealthGadget, IssuesGadget, OverdueTasksGadget, OverviewGadget } from "./Gadgets";
+import { OverviewGadget } from "./Gadgets";
+import { BoardSection } from "./board/BoardSection";
 import { useAssignStore } from "@/features/assign/store";
 
 /** Jira-style dashboard: gadgets on a 12-column grid (DESIGN.md §3, §7). */
 export function DashboardScreen() {
   const d = useDashboard();
 
-  if (d.error && !d.health) {
+  if (d.error && !d.boothMap) {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="Dashboard" description="Your campaign at a glance" />
@@ -24,7 +25,7 @@ export function DashboardScreen() {
       </div>
     );
   }
-  if (d.isLoading || !d.health) {
+  if (d.isLoading || !d.boothMap) {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="Dashboard" description="Your campaign at a glance" />
@@ -58,11 +59,7 @@ export function DashboardScreen() {
         <OverviewGadget items={d.overview} className={d.summaryEnabled ? undefined : "xl:col-span-12"} />
         {d.summaryEnabled && <DailySummaryGadget />}
         {d.boothMap && <BoothMapGadget {...d.boothMap} />}
-        <HealthGadget {...d.health} />
-        <AttentionGadget rows={d.attention} />
-        <IssuesGadget rows={d.issues} />
-        {d.showOverdue && <OverdueTasksGadget rows={d.overdue} count={d.overdueCount} loading={d.overdueLoading} />}
-        <AnnouncementsGadget rows={d.announcements} loading={d.announcementsLoading} error={d.announcementsError} retry={d.retryAnnouncements} />
+        <BoardSection />
       </div>
     </div>
   );

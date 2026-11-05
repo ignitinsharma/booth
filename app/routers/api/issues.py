@@ -1,4 +1,5 @@
 """JSON API issues routes."""
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import case, select
 from sqlalchemy.orm import Session, selectinload
@@ -73,8 +74,10 @@ def issue_dismiss(issue_id: int, body: CloseIn, user: User = Depends(require_per
 
 
 @router.post("/issues/{issue_id}/reopen", status_code=204)
-def issue_reopen(issue_id: int, user: User = Depends(require_perm("resolve_issue")), db: Session = Depends(get_db)):
-    if issue_service.reopen(db, issue_service.get(db, user, issue_id), user):
+def issue_reopen(issue_id: int, target: Literal["new", "acknowledged"] = "acknowledged",
+                 user: User = Depends(require_perm("resolve_issue")), db: Session = Depends(get_db)):
+    status = IssueStatus.open if target == "new" else IssueStatus.ack
+    if issue_service.reopen(db, issue_service.get(db, user, issue_id), user, status):
         db.commit()
     return Response(status_code=204)
 

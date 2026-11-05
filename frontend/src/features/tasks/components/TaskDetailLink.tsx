@@ -1,12 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import { useStaffTaskModal } from "../hooks/useStaffTaskModal";
 
-export function TaskDetailLink({ id, children, className, ariaLabel }: { id: number; children: ReactNode; className?: string; ariaLabel?: string }) {
+export function TaskDetailLink({ id, children, className, ariaLabel, onClick }: { id: number; children: ReactNode; className?: string; ariaLabel?: string; onClick?: MouseEventHandler<HTMLButtonElement> }) {
   const { openTask, warmTask } = useStaffTaskModal();
   const warm = () => warmTask(id);
   return <button type="button" className={className} aria-label={ariaLabel}
     onPointerEnter={warm} onFocus={warm} onTouchStart={warm}
-    onClick={(event) => openTask(id, event.currentTarget)}>{children}</button>;
+    onClick={(event) => { onClick?.(event); if (!event.defaultPrevented) openTask(id, event.currentTarget); }}>{children}</button>;
 }

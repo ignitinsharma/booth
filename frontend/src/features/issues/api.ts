@@ -7,6 +7,6 @@ export const issuesApi = {
   get: (id: number) => api.get<IssueDetail>(`/issues/${id}`),
   resolve: (id: number, note: string) => api.post<void>(`/issues/${id}/resolve`, { note }),
   dismiss: (id: number, note: string) => api.post<void>(`/issues/${id}/dismiss`, { note }),
-  reopen: (id: number) => api.post<void>(`/issues/${id}/reopen`),
+  reopen: (id: number, target?: "new" | "acknowledged") => api.post<void>(`/issues/${id}/reopen${target ? `?target=${target}` : ""}`),
   ask: (id: number, question: string) => api.post<{ thread_id: number }>(`/issues/${id}/ask`, { question }),
 };

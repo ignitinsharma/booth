@@ -382,7 +382,7 @@ class TaskCreatedOut(BaseModel):
 
 class TaskEventOut(BaseModel):
     id: int
-    kind: str  # created | started | on_hold | resumed | progress | completed | reopened | extended | reassigned | note
+    kind: str  # created | started | on_hold | resumed | progress | completed | reopened | extended | reassigned | note | nudged
     note: str
     author: str
     when: str

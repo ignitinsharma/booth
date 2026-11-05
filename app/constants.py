@@ -65,6 +65,7 @@ TASK_EVENT_REOPENED = "reopened"
 TASK_EVENT_EXTENDED = "extended"
 TASK_EVENT_REASSIGNED = "reassigned"
 TASK_EVENT_NOTE = "note"
+TASK_EVENT_NUDGED = "nudged"
 
 MSG_FILE_TYPE_NOT_ALLOWED = "That file type is not allowed."
 MSG_FILE_MISMATCH = "That file does not look like the type it claims to be."

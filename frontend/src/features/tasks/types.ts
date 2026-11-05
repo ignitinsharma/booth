@@ -35,7 +35,7 @@ export type TaskInput = {
 };
 
 /** GET /api/v1/tasks/{id} (TaskDetailOut in app/routers/api.py) */
-export type TaskEventKind = "created" | "started" | "on_hold" | "resumed" | "progress" | "completed" | "reopened" | "extended" | "reassigned" | "note";
+export type TaskEventKind = "created" | "started" | "on_hold" | "resumed" | "progress" | "completed" | "reopened" | "extended" | "reassigned" | "note" | "nudged";
 export type TaskDetail = {
   id: number;
   title: string;
