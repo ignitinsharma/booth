@@ -70,6 +70,7 @@ def main(staff_id: int) -> None:
         *((f"/dashboard/board/tasks {column}",
            lambda db, user, column=column: dashboard_board.task_page(db, user, column, None, 15))
           for column in ("todo", "in_progress", "on_hold", "done")),
+        ("/dashboard/board/tasks/all", lambda db, user: dashboard_board.task_board(db, user, 15)),
         ("/nav-counts", lambda db, user: nav.nav_counts(db, user)),
         ("/tasks/new-options", lambda db, user: tasks.new_options(db, user, None, None, None)),
     ]

@@ -37,6 +37,16 @@ class TaskPageOut(BaseModel):
     counts: dict[str, int] | None = None
 
 
+class TaskColumnOut(BaseModel):
+    items: list[BoardTaskOut]
+    next_cursor: str | None
+
+
+class TaskBoardOut(BaseModel):
+    columns: dict[Literal["todo", "in_progress", "on_hold", "done"], TaskColumnOut]
+    counts: dict[str, int]
+
+
 class BoardIssueOut(BaseModel):
     id: int
     text: str
@@ -94,6 +104,12 @@ def board_tasks(column: Literal["todo", "in_progress", "on_hold", "done"], curso
                 limit: int = Query(15, ge=1, le=30), user: User = Depends(staff_required),
                 db: Session = Depends(get_db)):
     return dashboard_board.task_page(db, user, column, cursor, limit)
+
+
+@router.get("/tasks/all", response_model=TaskBoardOut)
+def board_all_tasks(limit: int = Query(15, ge=1, le=30), user: User = Depends(staff_required),
+                    db: Session = Depends(get_db)):
+    return dashboard_board.task_board(db, user, limit)
 
 
 @router.get("/issues", response_model=IssuePageOut, response_model_exclude_unset=True)
