@@ -6,11 +6,12 @@ import time
 from collections import defaultdict
 
 from fastapi import Depends, HTTPException, Request
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
 
 from .config import settings
 from .db import get_db
-from .models import Role, User
+from .models import Assignment, Role, User
 from .timeutil import timedelta, utcnow
 
 
@@ -86,7 +87,10 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User | 
     uid = request.session.get("uid")
     if not uid:
         return None
-    user = db.get(User, uid)
+    user = db.execute(select(User).where(User.id == uid).options(
+        joinedload(User.organisation),
+        joinedload(User.assignments).joinedload(Assignment.booth),
+    )).unique().scalar_one_or_none()
     if user and not user.is_active:
         request.session.pop("uid", None)
         raise HTTPException(401, {"code": "account_deactivated", "message": "This account has been deactivated. Ask your admin to activate it."})

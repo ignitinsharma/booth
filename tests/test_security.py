@@ -2,6 +2,9 @@ from sqlalchemy import select
 
 from app.models import Booth, Constituency, Issue, User
 from app.security import hash_password, verify_password
+from app.timeutil import timedelta, utcnow
+from tests.conftest import FIELD
+from tests.test_stats_parity import statement_count
 
 
 def test_password_hashing():
@@ -65,3 +68,30 @@ def test_deactivated_user_logged_out(db):
     u.is_active = False
     db.commit()
     assert c.get("/api/v1/me").status_code == 401
+
+
+def test_me_uses_one_read_and_throttles_last_seen(field, db):
+    user = db.scalar(select(User).where(User.phone == FIELD))
+    previous = user.last_seen_at
+    try:
+        recent = utcnow()
+        user.last_seen_at = recent
+        db.commit()
+        with statement_count() as count:
+            response = field.get("/api/v1/me")
+        assert response.status_code == 200
+        assert response.json()["booths"] == user.booth_numbers
+        assert count[0] == 1
+        db.refresh(user)
+        assert user.last_seen_at == recent
+
+        user.last_seen_at = utcnow() - timedelta(minutes=6)
+        db.commit()
+        with statement_count() as count:
+            assert field.get("/api/v1/me").status_code == 200
+        assert count[0] == 2
+        db.refresh(user)
+        assert user.last_seen_at > recent - timedelta(minutes=6)
+    finally:
+        user.last_seen_at = previous
+        db.commit()
