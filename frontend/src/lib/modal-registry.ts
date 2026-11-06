@@ -4,6 +4,7 @@ import type { ModalName } from "./modal-store";
 
 export const modalRegistry = {
   createTask: () => import("@/features/tasks/components/TaskFormDialog").then((m) => m.TaskFormDialog),
+  createIssue: () => import("@/features/issues/components/IssueFormDialog").then((m) => m.IssueFormDialog),
   newAnnouncement: () => import("@/features/announcements/components/NewAnnouncementDialog").then((m) => m.NewAnnouncementDialog),
   newGroup: () => import("@/features/messages/components/NewGroupDialog").then((m) => m.NewGroupDialog),
   importData: () => import("@/features/admin/components/ImportDialog").then((m) => m.ImportDialog),

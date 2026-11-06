@@ -4,9 +4,26 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..constants import AUDIT_ISSUE
-from ..models import Issue, IssueStatus, User
+from ..models import Booth, Issue, IssueKind, IssueStatus, Priority, User
 from ..timeutil import utcnow
 from . import audit, message_policy, messaging, scope
+
+
+def create(db: Session, user: User, *, booth: Booth, kind: IssueKind, priority: Priority, text: str,
+           attachment: str | None = None, voice: str | None = None, latitude: float | None = None,
+           longitude: float | None = None, blocking_task_id: int | None = None) -> Issue:
+    if not text.strip() and not attachment and not voice:
+        raise IssueError("Tell us what happened — type, add a photo or record a voice note")
+    issue = Issue(booth_id=booth.id, reported_by_id=user.id, kind=kind, priority=priority,
+                  status=IssueStatus.open, text=text.strip() or "(voice note / photo only)",
+                  attachment=attachment, voice=voice, latitude=latitude, longitude=longitude,
+                  blocking_task_id=blocking_task_id)
+    db.add(issue)
+    db.flush()
+    audit.log(db, user, f"Issue #{issue.id} reported" +
+              (f" (blocking task #{blocking_task_id})" if blocking_task_id else ""),
+              booth=booth, kind=AUDIT_ISSUE)
+    return issue
 
 
 def get(db: Session, user: User, issue_id: int) -> Issue:
@@ -60,6 +77,8 @@ def ask(db: Session, issue: Issue, actor: User, question: str) -> int:
     """Message the reporter for more information. Returns the conversation (thread) id. The caller commits."""
     if not issue.reported_by:
         raise IssueError("The reporter's account no longer exists")
+    if issue.reported_by_id == actor.id:
+        raise IssueError("You reported this issue, so there is no one to ask")
     body = f"About issue #{issue.id} at Booth {issue.booth.number}: " + (
         question.strip() or "could you share more information, ideally with a photo?")
     thread = messaging.direct_thread(db, actor, issue.reported_by)

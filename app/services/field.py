@@ -5,11 +5,11 @@ from fastapi import HTTPException, Request
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..constants import AUDIT_ISSUE, AUDIT_TASK, AUDIT_UPDATE, TASK_EVENT_PROGRESS
+from ..constants import AUDIT_TASK, AUDIT_UPDATE, TASK_EVENT_PROGRESS
 from ..models import (Announcement, AuditLog, Booth, DailyUpdate, Issue,
                       IssueKind, IssueStatus, Priority, Task, TaskEvent, TaskStatus, User)
 from ..timeutil import day_start_utc, local_now, local_today, organisation_today, timedelta, to_local, utcnow, when
-from . import announcements as announcement_service, audit, scope
+from . import announcements as announcement_service, audit, issues as issue_service, scope
 from .tasks import TaskError, set_status
 
 
@@ -214,17 +214,11 @@ def report_issue(db: Session, user: User, *, booth_id: int, kind: str, text: str
     blocking = my_task(db, user, task_id) if task_id else None
     if blocking and blocking.booth_id != booth.id:
         raise ReportError("That task belongs to a different booth")
-    issue = Issue(booth_id=booth.id, reported_by_id=user.id,
-                  kind=IssueKind(kind) if kind in IssueKind.__members__ else IssueKind.other,
-                  priority=Priority(priority) if priority in Priority.__members__ else Priority.normal,
-                  text=text.strip() or "(voice note / photo only)", attachment=photo, voice=voice,
-                  latitude=_float(latitude), longitude=_float(longitude),
-                  blocking_task_id=blocking.id if blocking else None)
-    db.add(issue)
-    db.flush()
-    audit.log(db, user, f"Issue #{issue.id} reported" + (f" (blocking task #{blocking.id})" if blocking else ""),
-              booth=booth, kind=AUDIT_ISSUE)
-    return issue
+    return issue_service.create(
+        db, user, booth=booth, kind=IssueKind(kind) if kind in IssueKind.__members__ else IssueKind.other,
+        priority=Priority(priority) if priority in Priority.__members__ else Priority.normal, text=text,
+        attachment=photo, voice=voice, latitude=_float(latitude), longitude=_float(longitude),
+        blocking_task_id=blocking.id if blocking else None)
 
 
 def booths_progress(db: Session, user: User) -> dict[int, tuple[int, int]]:

@@ -142,7 +142,8 @@ export function useReportIssue(taskId?: number) {
     },
     onSuccess: () => {
       resetOnLeave.current = reset;
-      return queryClient.invalidateQueries({ queryKey: ["field-home"] });
+      return Promise.all(["field-home", "field-badges", "issues", "dashboard", "nav-counts", "booth", "booths", "activity"].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] })));
     },
   });
   const touched = () => send.isError && send.reset();

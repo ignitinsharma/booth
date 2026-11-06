@@ -37,7 +37,7 @@ export function useFieldShell() {
   const items: NavLink[] = fieldNav.map((item) => ({
     ...item,
     active: item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`) || !!item.also?.includes(pathname),
-    count: item.badge === "messages" ? (data?.unread ?? 0) : item.badge === "announcements" ? Math.max(0, (data?.announcements ?? 0) - queuedNew) : 0,
+    count: item.badge === "messages" ? (data?.unread ?? 0) : item.badge === "announcements" ? Math.max(0, (data?.announcements ?? 0) - queuedNew) : item.badge === "issues" ? (data?.issues ?? 0) : 0,
   }));
 
   const bottom = items.filter((item) => item.bottom);

@@ -1,5 +1,14 @@
 import type { IssueKind, IssueStatus } from "@/lib/status";
 
+export type IssueBooth = { id: number; number: number; village: string };
+export type IssueOptions = {
+  booths: IssueBooth[];
+  kinds: { value: string; label: string }[];
+  priorities: { value: string; label: string }[];
+  prefill: { booth_id: number | null; kind: string; priority: string; text: string };
+};
+export type IssueInput = { booth_id: number; kind: string; priority: string; text: string };
+
 /** GET /api/v1/issues (IssueOut in app/routers/api.py) */
 export type Issue = {
   id: number;
@@ -30,6 +39,7 @@ export type IssueDetail = {
   status: IssueStatus;
   text: string;
   reported_by: string | null;
+  mine: boolean;
   reported: string;
   acknowledged: string;
   follow_up_task: { id: number; title: string } | null;

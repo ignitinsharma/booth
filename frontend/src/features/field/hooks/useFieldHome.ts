@@ -128,6 +128,7 @@ export function useFieldHome() {
     })),
 
     issues: data?.recent_issues ?? [],
+    openIssues: data?.totals.open_issues ?? 0,
     week: data?.week ?? [],
 
     announcements: (data?.announcements ?? []).map((a) => ({ ...a, chip: ANNOUNCE_PRIORITY[a.priority] })),

@@ -11,7 +11,7 @@ from ...db import get_db
 from ...models import DailyUpdate, TaskStatus, User
 from ...security import field_required
 from ...labels import ISSUE_KIND, booth_label
-from ...services import announcements as announcement_service, messaging, uploads
+from ...services import announcements as announcement_service, messaging, nav, uploads
 from ...services import field as field_service
 from ...timeutil import ago, clock, greeting, long_date, organisation_today, when
 from .tasks import _task_detail_out, _task_out
@@ -79,7 +79,8 @@ def field_ack(ann_id: int, user: User = Depends(field_required), db: Session = D
 @router.get("/m/badges", response_model=FieldBadgesOut)
 def field_badges(user: User = Depends(field_required), db: Session = Depends(get_db)):
     return FieldBadgesOut(unread=messaging.unread_total(db, user),
-                          announcements=announcement_service.unread_count(db, user))
+                          announcements=announcement_service.unread_count(db, user),
+                          issues=nav.open_issue_count(db, user))
 
 
 @router.get("/m/tasks", response_model=FieldTasksOut)

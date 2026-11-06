@@ -8,6 +8,7 @@ import { Lozenge, type LozengeTone } from "@/components/ui/lozenge";
 
 type Props = {
   id: number;
+  href: string;
   booth: number;
   kindLabel: string;
   text: string;
@@ -25,13 +26,13 @@ type Props = {
 };
 
 export function IssueCard({
-  id, booth, kindLabel, text, reportedBy, when, hasPhoto, hasVoice, blockingTaskId, status, priority,
+  id, href, booth, kindLabel, text, reportedBy, when, hasPhoto, hasVoice, blockingTaskId, status, priority,
   onAcknowledge, acknowledging, createTaskIssueId,
 }: Props) {
   return (
     <Card className="gap-3 px-5 transition-shadow">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <Link href={`/issues/${id}`} className="flex min-w-0 items-center gap-2 text-sm font-semibold text-text hover:underline">
+        <Link href={href} className="flex min-w-0 items-center gap-2 text-sm font-semibold text-text hover:underline">
           <span className="size-2 shrink-0 rounded-full" style={{ background: status.color }} aria-hidden />
           #{id} · Booth {booth} · {kindLabel}
         </Link>
@@ -75,7 +76,7 @@ export function IssueCard({
             <ClipboardPlus /> Create task
           </CreateTaskButton>
         )}
-        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={`/issues/${id}`} />} className="ml-auto">
+        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={href} />} className="ml-auto">
           Open <ChevronRight />
         </Button>
       </div>

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SkeletonDetail } from "@/components/skeleton/SkeletonDetail";
@@ -10,6 +10,7 @@ import { SkeletonField } from "@/components/skeleton/SkeletonField";
 import { SkeletonForm } from "@/components/skeleton/SkeletonForm";
 import { SkeletonPill } from "@/components/skeleton/SkeletonPill";
 import { authApi, meKey } from "@/features/auth/api";
+import { issueOptionsQuery } from "@/features/issues/issue-options";
 import { modalRegistry, preloadModal } from "@/lib/modal-registry";
 import { useModalStore, type ActiveModal } from "@/lib/modal-store";
 
@@ -34,6 +35,10 @@ function FormLoading({ title, description }: { title: string; description: strin
 
 function TaskLoading() {
   return <FormLoading title="Create task" description="Preparing form…" />;
+}
+
+function IssueLoading() {
+  return <FormLoading title="Report an issue" description="Preparing form…" />;
 }
 
 function AnnouncementLoading() {
@@ -67,6 +72,7 @@ function DetailLoading() {
 }
 
 const CreateTask = dynamic(modalRegistry.createTask, { ssr: false, loading: TaskLoading });
+const CreateIssue = dynamic(modalRegistry.createIssue, { ssr: false, loading: IssueLoading });
 const NewAnnouncement = dynamic(modalRegistry.newAnnouncement, { ssr: false, loading: AnnouncementLoading });
 const NewGroup = dynamic(modalRegistry.newGroup, { ssr: false, loading: () => <FormLoading title="New group" description="Choose a name and members" /> });
 const ImportData = dynamic(modalRegistry.importData, { ssr: false, loading: ImportLoading });
@@ -117,12 +123,14 @@ function ModalLifecycle() {
 /** One persistent dialog boundary inside the root providers. */
 export function ModalHost() {
   const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const queryClient = useQueryClient();
   const modal = useModalStore((s) => s.modal);
   const close = useModalStore((s) => s.close);
   // The shells own the auth request. Observe their shared cache without
   // fetching /me or redirecting on public pages.
   const { data: me } = useQuery({ queryKey: meKey, queryFn: authApi.me, enabled: false });
   const canCreateTask = !!me?.permissions.includes("create_task");
+  const canReportIssue = !!me?.permissions.includes("report_issue");
   const canAnnounce = !!me?.permissions.includes("announce");
   const canSendMessage = !!me?.permissions.includes("send_message");
   const canImport = !!me?.permissions.includes("import_data");
@@ -135,6 +143,14 @@ export function ModalHost() {
     const idle = window.setTimeout(() => preloadModal("createTask"), 1500);
     return () => window.clearTimeout(idle);
   }, [mounted, canCreateTask]);
+  useEffect(() => {
+    if (!mounted || !canReportIssue || me?.role === "field") return;
+    const idle = window.setTimeout(() => {
+      preloadModal("createIssue");
+      void queryClient.prefetchQuery(issueOptionsQuery());
+    }, 1500);
+    return () => window.clearTimeout(idle);
+  }, [mounted, canReportIssue, me?.role, queryClient]);
   useEffect(() => {
     if (!mounted) return;
     const idle = window.setTimeout(() => {
@@ -149,6 +165,7 @@ export function ModalHost() {
   }, [mounted, canAnnounce, canImport, me]);
   useEffect(() => {
     if (mounted && me && modal?.name === "createTask" && !canCreateTask) close(modal.id);
+    if (mounted && me && modal?.name === "createIssue" && (!canReportIssue || me.role === "field")) close(modal.id);
     if (mounted && me && modal?.name === "newAnnouncement" && !canAnnounce) close(modal.id);
     if (mounted && me && modal?.name === "newGroup" && !canSendMessage) close(modal.id);
     if (mounted && me && modal?.name === "importData" && !canImport) close(modal.id);
@@ -156,10 +173,10 @@ export function ModalHost() {
     if (mounted && me && modal?.name === "dailyUpdate" && me.role !== "field") close(modal.id);
     if (mounted && me && modal?.name === "taskDetail" && me.role === "field") close(modal.id);
     if (mounted && me && modal?.name === "fieldTaskDetail" && me.role !== "field") close(modal.id);
-  }, [mounted, me, modal, canCreateTask, canAnnounce, canSendMessage, canImport, close]);
+  }, [mounted, me, modal, canCreateTask, canReportIssue, canAnnounce, canSendMessage, canImport, close]);
 
   if (!mounted) return null;
-  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newGroup" ? canSendMessage : modal?.name === "importData" ? canImport : modal?.name === "changePassword" ? !!me : modal?.name === "reportIssue" || modal?.name === "dailyUpdate" || modal?.name === "fieldTaskDetail" ? me?.role === "field" : modal?.name === "taskDetail" ? !!me && me.role !== "field" : false;
+  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "createIssue" ? canReportIssue && me?.role !== "field" : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newGroup" ? canSendMessage : modal?.name === "importData" ? canImport : modal?.name === "changePassword" ? !!me : modal?.name === "reportIssue" || modal?.name === "dailyUpdate" || modal?.name === "fieldTaskDetail" ? me?.role === "field" : modal?.name === "taskDetail" ? !!me && me.role !== "field" : false;
   return (
     <>
       <Suspense fallback={null}><ModalLifecycle /></Suspense>
@@ -171,9 +188,11 @@ export function ModalHost() {
           else closeModal(modal);
         }}>
           <DialogContent size={modal.name === "importData" ? "2xl" : modal.name === "reportIssue" ? "lg" : modal.name === "dailyUpdate" ? "md" : "xl"} className={modal.name === "taskDetail" || modal.name === "fieldTaskDetail" ? "pt-12" : undefined} showCloseButton={!busy} aria-modal="true">
-            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : modal.name === "newGroup" ? <FormLoading title="New group" description="Choose a name and members" /> : modal.name === "importData" ? <ImportLoading /> : modal.name === "changePassword" ? <PasswordLoading /> : modal.name === "reportIssue" ? <ReportLoading /> : modal.name === "dailyUpdate" ? <DailyLoading /> : <DetailLoading />}>
+            <Suspense fallback={modal.name === "createTask" ? <TaskLoading /> : modal.name === "createIssue" ? <IssueLoading /> : modal.name === "newAnnouncement" ? <AnnouncementLoading /> : modal.name === "newGroup" ? <FormLoading title="New group" description="Choose a name and members" /> : modal.name === "importData" ? <ImportLoading /> : modal.name === "changePassword" ? <PasswordLoading /> : modal.name === "reportIssue" ? <ReportLoading /> : modal.name === "dailyUpdate" ? <DailyLoading /> : <DetailLoading />}>
               {modal.name === "createTask"
                 ? <CreateTask key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
+                : modal.name === "createIssue"
+                  ? <CreateIssue key={modal.id} context={modal.props} modalId={modal.id} onBusyChange={setBusyState} />
                 : modal.name === "newAnnouncement"
                   ? <NewAnnouncement key={modal.id} modalId={modal.id} onBusyChange={setBusyState} />
                   : modal.name === "newGroup"

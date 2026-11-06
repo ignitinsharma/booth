@@ -39,7 +39,7 @@ function BoardLoading({ count = 3 }: { count?: number }) {
 }
 function PeopleLoading() {
   return (
-    <SkeletonRegion label="Loading people" className="max-h-[520px] overflow-hidden bg-surface">
+    <SkeletonRegion label="Loading people" className="h-[552px] overflow-hidden bg-surface">
       <SkeletonLine className="mb-3 h-3 w-28" />
       <div className="h-10 border-b border-border px-3 py-3">
         <SkeletonLine className="h-3 w-24" />
