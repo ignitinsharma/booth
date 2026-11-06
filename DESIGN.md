@@ -27,7 +27,7 @@ BoothOps is a field-operations app used by staff on desktop and by field workers
 
 ## 2. Color Palette & Roles
 
-Colors are unchanged from the original system. Use the token, never the hex.
+Shared colors retain the original system. Use the token, never the hex; the Booth map has the scoped palette below.
 
 ### Primary (blue)
 
@@ -72,7 +72,16 @@ Colors are unchanged from the original system. Use the token, never the hex.
 | discovery (purple) | `#6e5dc6` | `#f3f0ff` | `#5e4db2` |
 | neutral | — | `#f1f2f4` | `#44546f` |
 
-The Booth map uses `booth-map-critical` (`#c94b46`) for Critical tiles and its legend dot only. White booth numbers on this solid fill have 4.59:1 contrast; other danger indicators keep the shared `danger` colour.
+The Booth map has its own subtle palette for tiles and legend swatches. Other status indicators keep the shared tones above.
+
+| Booth health | Background | Text and indicator |
+|---|---|---|
+| Good | `booth-map-good` `#dcfce7` | `booth-map-good-text` `#166534` |
+| Attention | `booth-map-attention` `#fef3c7` | `booth-map-attention-text` `#92400e` |
+| Critical | `booth-map-critical` `#fee2e2` | `booth-map-critical-text` `#991b1b` |
+
+Tile hover backgrounds are a subtle mix of each background and its text colour. The map uses no shadows or hover scaling.
+The Booth map keeps a wrapping tile grid and small rounded-square swatches in its bottom legend.
 
 ### Data viz
 
@@ -134,9 +143,10 @@ Numbers:        tabular-nums
 | Token | Value | Tailwind | Use |
 |---|---|---|---|
 | `radius-control` | 8px | `rounded-lg` | Buttons, inputs, selects, tabs, list items, nav items |
+| `radius-booth-tile` | 10px | `rounded-booth-tile` | Booth map tiles only |
 | `radius-card` | 12px | `rounded-xl` | Cards, modals, drawers, popovers, menus |
 | `radius-pill` | 9999px | `rounded-full` | Status badges, filter pills, avatars, dots, progress bars |
-| `radius-sm` | 4px | `rounded` | Checkboxes only |
+| `radius-sm` | 4px | `rounded` | Checkboxes and Booth map legend swatches |
 
 Pills are never used on inputs or cards.
 
@@ -345,7 +355,6 @@ Tokens are named by role, not by look. Tailwind v4 CSS-first.
   --color-success: #1f845a;
   --color-warning: #f5cd47;
   --color-danger: #c9372c;
-  --color-booth-map-critical: #c94b46;
   --color-info: #0c66e4;
   --color-discovery: #6e5dc6;
 
@@ -360,6 +369,17 @@ Tokens are named by role, not by look. Tailwind v4 CSS-first.
   --color-info-subtle-text: #0055cc;
   --color-discovery-subtle: #f3f0ff;
   --color-discovery-subtle-text: #5e4db2;
+
+  /* Booth map only */
+  --color-booth-map-good: #dcfce7;
+  --color-booth-map-good-text: #166534;
+  --color-booth-map-good-hover: color-mix(in srgb, var(--color-booth-map-good) 92%, var(--color-booth-map-good-text));
+  --color-booth-map-attention: #fef3c7;
+  --color-booth-map-attention-text: #92400e;
+  --color-booth-map-attention-hover: color-mix(in srgb, var(--color-booth-map-attention) 92%, var(--color-booth-map-attention-text));
+  --color-booth-map-critical: #fee2e2;
+  --color-booth-map-critical-text: #991b1b;
+  --color-booth-map-critical-hover: color-mix(in srgb, var(--color-booth-map-critical) 92%, var(--color-booth-map-critical-text));
   --color-neutral-subtle: #f1f2f4;
   --color-neutral-subtle-text: #44546f;
 
@@ -377,6 +397,7 @@ Tokens are named by role, not by look. Tailwind v4 CSS-first.
   /* Radius (section 4). No shadow tokens exist on purpose. */
   --radius-sm: 4px;
   --radius-control: 8px;
+  --radius-booth-tile: 10px;
   --radius-card: 12px;
   --radius-pill: 9999px;
 }
@@ -688,3 +709,4 @@ To change the design, always go in this order:
 - 2026-10-20: Merged Hiretivo-style shape, depth, typography and rules into the original palette. Colors unchanged.
 - 2026-11-04: Added a map-only Critical fill with 4.59:1 white-text contrast.
 - 2026-11-05: Defined the lighter Operations board surface and limited its shadows to card hover and drag preview.
+- 2026-11-06: Replaced solid Booth map status fills with map-only pastel backgrounds and text tokens; added a 10px Booth tile radius and compact legend swatches.

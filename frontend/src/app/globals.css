@@ -81,7 +81,6 @@
   --color-success: #1f845a;
   --color-warning: #f5cd47;
   --color-danger: #c9372c;
-  --color-booth-map-critical: #c94b46;
   --color-info: #0c66e4;
   --color-discovery: #6e5dc6;
 
@@ -98,6 +97,19 @@
   --color-discovery-subtle-text: #5e4db2;
   --color-neutral-subtle: #f1f2f4;
   --color-neutral-subtle-text: #44546f;
+
+  /* Booth map only: tiles and legend. */
+  --color-booth-map-good: #dcfce7;
+  --color-booth-map-good-text: #166534;
+  --color-booth-map-good-hover: color-mix(in srgb, var(--color-booth-map-good) 92%, var(--color-booth-map-good-text));
+  --color-booth-map-attention: #fef3c7;
+  --color-booth-map-attention-text: #92400e;
+  --color-booth-map-attention-hover: color-mix(in srgb, var(--color-booth-map-attention) 92%, var(--color-booth-map-attention-text));
+  --color-booth-map-critical: #fee2e2;
+  --color-booth-map-critical-text: #991b1b;
+  --color-booth-map-critical-hover: color-mix(in srgb, var(--color-booth-map-critical) 92%, var(--color-booth-map-critical-text));
+
+  --radius-booth-tile: 10px;
 
   /* Data viz */
   --color-data-blue: #1d7afc;
