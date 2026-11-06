@@ -26,7 +26,8 @@ def test_perf_log_records_only_route_and_sql_templates(database, monkeypatch, ca
         records = [record for record in caplog.records if record.name == "boothops.perf"]
     assert len(records) == 1
     message = records[0].getMessage()
-    assert "path=/api/v1/dashboard status=200" in message
+    assert "endpoint=dashboard path=/api/v1/dashboard status=200" in message
+    assert "total_ms=" in message
     assert "sql_count=" in message and "sql_ms=" in message and "slowest=" in message
     assert LEADER not in message and "demo1234" not in message and csrf not in message
 
