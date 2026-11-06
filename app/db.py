@@ -1,11 +1,16 @@
 import os
 from collections.abc import Iterator
+from typing import Callable, TypeVar
 
 from sqlalchemy import URL, create_engine, event
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from . import config  # noqa: F401  (loads .env into the environment)
+from .config import settings
+
+_T = TypeVar("_T")
 
 
 class Base(DeclarativeBase):
@@ -27,6 +32,12 @@ def database_url() -> str:
     ).render_as_string(hide_password=False)  # URL.create escapes the '@' in the password
 
 
+def _postgres_connect_args(existing: dict | None = None) -> dict:
+    connect_args = dict(existing or {})
+    connect_args.setdefault("connect_timeout", settings.db_connect_timeout_seconds)
+    return connect_args
+
+
 def make_engine(url: str, **kwargs) -> Engine:
     if url.startswith("sqlite"):  # tests only
         kwargs.setdefault("connect_args", {"check_same_thread": False})
@@ -40,7 +51,27 @@ def make_engine(url: str, **kwargs) -> Engine:
     kwargs.setdefault("pool_recycle", 300)
     kwargs.setdefault("pool_size", 10)
     kwargs.setdefault("max_overflow", 20)
-    return create_engine(url, **kwargs)
+    connect_args = _postgres_connect_args(kwargs.pop("connect_args", None))
+    engine = create_engine(url, connect_args=connect_args, **kwargs)
+    if settings.db_statement_timeout_ms is not None:
+        timeout_ms = settings.db_statement_timeout_ms
+
+        @event.listens_for(engine, "begin")
+        def _set_local_statement_timeout(connection):
+            connection.exec_driver_sql(f"SET LOCAL statement_timeout = {timeout_ms}")
+
+    return engine
+
+
+def run_with_connection_retry(session: Session, operation: Callable[[], _T]) -> _T:
+    """Retry one safe request-start read after SQLAlchemy invalidates a dead connection."""
+    try:
+        return operation()
+    except OperationalError as error:
+        if not error.connection_invalidated:
+            raise
+        session.rollback()
+        return operation()
 
 
 engine = make_engine(database_url())

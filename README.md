@@ -47,6 +47,17 @@ To use PostgreSQL, set `TEST_DATABASE_URL` to an empty disposable database whose
 The app connects to PostgreSQL using `AP_DB_HOST`, `AP_DB_PORT`, `AP_DB_NAME`, `AP_DB_USER` and
 `AP_DB_PASSWORD`. Set them in `.env` or in the environment. If `DATABASE_URL` is set, it overrides them.
 
+`DB_CONNECT_TIMEOUT_SECONDS` defaults to `10`. `DB_STATEMENT_TIMEOUT_MS` is unset by default; when set, the app
+applies that timeout transaction-locally, adding one setup statement per transaction. For production, set the
+timeout on the application database role instead, using a direct administrative connection:
+
+```sql
+ALTER ROLE boothops_app SET statement_timeout = '20s';
+```
+
+Reconnect existing application sessions after changing the role setting. Use the actual PostgreSQL role configured
+for the app in place of `boothops_app`.
+
 ## Roles and scope
 
 - **Super admin**: everything, including constituencies, accounts, CSV import and the permission matrix.

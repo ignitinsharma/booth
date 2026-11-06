@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..constants import AUDIT_ADMIN
+from ..db import run_with_connection_retry
 from ..models import Constituency, Organisation, Role, User
 from ..security import (clear_failed_logins, hash_password, login_blocked, login_user, record_failed_login,
                         verify_password)
@@ -90,9 +91,13 @@ def attempt_login(request: Request, db: Session, identifier: str, password: str)
     key = f"{request.client.host if request.client else '-'}:{email if '@' in email else phone}"
     if login_blocked(key):
         return None, "Too many attempts. Try again in 15 minutes.", 429
-    user = db.scalar(select(User).where(User.email == email)) if "@" in email else None
-    if not user and phone:
-        user = db.scalar(select(User).where(User.phone == phone))
+    def find_user():
+        user = db.scalar(select(User).where(User.email == email)) if "@" in email else None
+        if not user and phone:
+            user = db.scalar(select(User).where(User.phone == phone))
+        return user
+
+    user = run_with_connection_retry(db, find_user)
     if not user or not verify_password(password, user.password_hash):
         record_failed_login(key)
         return None, "Email/phone or password is wrong.", 400
