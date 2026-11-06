@@ -26,10 +26,11 @@ export function useShell() {
   const { data: counts } = useQuery({
     queryKey: ["nav-counts"],
     queryFn: shellApi.navCounts,
-    enabled: isStaff,
+    enabled: me?.role !== "field",
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,
   });
+  const visibleCounts = isStaff ? counts : undefined;
 
   const resolve = (items: NavItem[]): NavLink[] =>
     items
@@ -37,7 +38,7 @@ export function useShell() {
       .map((item) => ({
         ...item,
         active: item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`),
-        count: item.badge ? (counts?.[item.badge] ?? 0) : 0,
+        count: item.badge ? (visibleCounts?.[item.badge] ?? 0) : 0,
       }));
 
   const main = resolve(mainNav);
@@ -62,8 +63,8 @@ export function useShell() {
     ].filter((c) => can(c.permission)),
     bottomItems: main.slice(0, BOTTOM_NAV_SIZE),
     bottomMoreItems: main.slice(BOTTOM_NAV_SIZE),
-    unreadMessages: (counts?.messages ?? 0) > 0,
-    openIssues: (counts?.issues ?? 0) > 0,
+    unreadMessages: (visibleCounts?.messages ?? 0) > 0,
+    openIssues: (visibleCounts?.issues ?? 0) > 0,
     sidebarExpanded,
     toggleSidebar,
     logout,
