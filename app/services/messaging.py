@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from fastapi import HTTPException
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..models import Assignment, Booth, Message, Role, Thread, ThreadKind, ThreadMember, User
 from ..timeutil import utcnow
@@ -163,6 +163,12 @@ class ThreadSummary:
     member_count: int
 
 
+@dataclass
+class ThreadSummaryBatch:
+    items: list[ThreadSummary]
+    created_booth_threads: bool
+
+
 def members_for(db: Session, thread: Thread) -> list[User]:
     if thread.kind == ThreadKind.booth:
         assigned = [a.user for a in thread.booth.assignments]
@@ -188,12 +194,18 @@ def title_for(thread: Thread, user: User) -> tuple[str, str]:
     return other.name, other.phone
 
 
-def summaries(db: Session, user: User, limit: int = 50) -> list[ThreadSummary]:
+def summaries(db: Session, user: User, limit: int = 50) -> ThreadSummaryBatch:
+    created_booth_threads = False
     if user.role == Role.field:
         # field people always see a thread for each of their booths
-        for b in user.booths:
-            booth_thread(db, b)
-        db.flush()
+        booth_ids = [booth.id for booth in user.booths]
+        if booth_ids:
+            existing = set(db.scalars(select(Thread.booth_id).where(Thread.booth_id.in_(booth_ids))))
+            missing = set(booth_ids) - existing
+            if missing:
+                db.add_all(Thread(kind=ThreadKind.booth, booth_id=booth_id) for booth_id in sorted(missing))
+                db.flush()
+                created_booth_threads = True
         cond = and_(visible_filter(user),
                     or_(Thread.kind == ThreadKind.booth, Thread.last_message_at.is_not(None),
                         Thread.kind == ThreadKind.group))
@@ -203,9 +215,9 @@ def summaries(db: Session, user: User, limit: int = 50) -> list[ThreadSummary]:
     threads = list(db.scalars(
         select(Thread).where(cond)
         .order_by(Thread.last_message_at.desc().nulls_last(), Thread.id)
-        .options(selectinload(Thread.members).selectinload(ThreadMember.user),
-                 selectinload(Thread.booth).selectinload(Booth.assignments).selectinload(Assignment.user),
-                 selectinload(Thread.booth).selectinload(Booth.constituency)).limit(limit)))
+        .options(selectinload(Thread.members).joinedload(ThreadMember.user),
+                 joinedload(Thread.booth).selectinload(Booth.assignments).joinedload(Assignment.user),
+                 joinedload(Thread.booth).joinedload(Booth.constituency)).limit(limit)))
     org_ids = {t.booth.constituency.organisation_id for t in threads if t.kind == ThreadKind.booth}
     admin_ids: dict[int, set[int]] = {org_id: set() for org_id in org_ids}
     if org_ids:
@@ -216,7 +228,7 @@ def summaries(db: Session, user: User, limit: int = 50) -> list[ThreadSummary]:
     unread = unread_by_thread(db, user, ids)
     last_ids = select(func.max(Message.id)).where(Message.thread_id.in_(ids)).group_by(Message.thread_id)
     last = {m.thread_id: m for m in db.scalars(select(Message).where(Message.id.in_(last_ids))
-                                                .options(selectinload(Message.sender)))}
+                                                .options(joinedload(Message.sender)))}
     out = []
     for t in threads:
         title, subtitle = title_for(t, user)
@@ -232,7 +244,7 @@ def summaries(db: Session, user: User, limit: int = 50) -> list[ThreadSummary]:
         else:
             count = len(t.members)
         out.append(ThreadSummary(t, title, subtitle, latest, unread.get(t.id, 0), count))
-    return out
+    return ThreadSummaryBatch(out, created_booth_threads)
 
 
 def unread_by_thread(db: Session, user: User, thread_ids: list[int] | None = None) -> dict[int, int]:

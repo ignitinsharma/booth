@@ -136,8 +136,9 @@ def message_summary_generate(thread_id: int, background_tasks: BackgroundTasks,
 @router.get("/messages/threads", response_model=list[ThreadSummaryOut])
 def message_threads(user: User = Depends(login_required), db: Session = Depends(get_db)):
     """Everyone's inbox (leaders and the field app); messaging only returns conversations the user may see."""
+    summaries = messaging.summaries(db, user)
     out = []
-    for t in messaging.summaries(db, user):
+    for t in summaries.items:
         visible_at = t.last.created_at if t.thread.kind == ThreadKind.group and t.last else \
             t.thread.last_message_at if t.thread.kind != ThreadKind.group else None
         last = None
@@ -150,7 +151,8 @@ def message_threads(user: User = Depends(login_required), db: Session = Depends(
                                     last_at=_utc(visible_at),
                                     search_phone=_phone(t.thread, user),
                                     direct_person_id=_direct_person_id(t.thread, user)))
-    db.commit()  # summaries may create booth threads lazily
+    if summaries.created_booth_threads:
+        db.commit()
     return out
 
 
