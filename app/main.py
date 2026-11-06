@@ -63,6 +63,12 @@ def create_app() -> FastAPI:
     app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_cookie="boothops",
                        max_age=60 * 60 * 24 * 30, same_site="lax", https_only=not settings.debug)
     if settings.perf_log:
+        perf_log = logging.getLogger("boothops.perf")
+        perf_log.setLevel(logging.INFO)
+        if not perf_log.handlers and not logging.getLogger().handlers:
+            handler = logging.StreamHandler()
+            handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+            perf_log.addHandler(handler)
         install_sql_timing(engine)
         app.add_middleware(PerfMiddleware)
 
