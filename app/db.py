@@ -36,8 +36,8 @@ def make_engine(url: str, **kwargs) -> Engine:
         def _enable_fks(dbapi_conn, _record):
             dbapi_conn.execute("PRAGMA foreign_keys=ON")
         return engine
-    # drop dead connections (e.g. after a Postgres restart) instead of failing the request
-    kwargs.setdefault("pool_pre_ping", True)
+    # Recycle older pooled connections without a validation round trip on every checkout.
+    kwargs.setdefault("pool_recycle", 300)
     kwargs.setdefault("pool_size", 10)
     kwargs.setdefault("max_overflow", 20)
     return create_engine(url, **kwargs)
