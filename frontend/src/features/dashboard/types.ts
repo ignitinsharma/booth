@@ -60,6 +60,11 @@ export type DailySummaries = {
 };
 
 export type BoardPage<T> = { items: T[]; next_cursor: string | null; counts?: Record<string, number> };
+export type TaskBoardColumn = "todo" | "in_progress" | "on_hold" | "done";
+export type TaskBoard = {
+  columns: Record<TaskBoardColumn, BoardPage<BoardTask>>;
+  counts: Record<TaskBoardColumn, number>;
+};
 export type BoardTask = { id: number; title: string; booth_number: number; village: string; assignee: { id: number; name: string } | null; due_label: string; due_at: string | null; is_overdue: boolean; priority: "normal" | "high" | "urgent"; status: "pending" | "progress" | "on_hold" | "done" };
 export type BoardIssue = { id: number; text: string; booth_number: number; village: string; reporter: string | null; ago: string; priority: "normal" | "high" | "urgent"; status: "open" | "ack" | "resolved" | "dismissed" };
 export type BoardAnnouncement = { id: number; title: string; body_preview: string; audience: string; created_date: string; read_count: number; recipient_count: number; read_pct: number };

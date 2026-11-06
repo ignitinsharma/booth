@@ -59,7 +59,7 @@ export function DashboardScreen() {
         <OverviewGadget items={d.overview} className={d.summaryEnabled ? undefined : "xl:col-span-12"} />
         {d.summaryEnabled && <DailySummaryGadget />}
         {d.boothMap && <BoothMapGadget {...d.boothMap} />}
-        <BoardSection />
+        <BoardSection taskBoardReady={d.taskBoardReady} />
       </div>
     </div>
   );
