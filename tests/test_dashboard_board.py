@@ -9,6 +9,7 @@ from app.models import (Announcement, AnnouncementRead, Assignment, Booth, Const
 from app.services.dashboard_board import due_label
 from app.timeutil import organisation_today, utcnow
 from tests.conftest import FIELD
+from tests.test_stats_parity import statement_count
 
 
 @pytest.mark.parametrize(("due", "expected"), [
@@ -91,6 +92,27 @@ def test_task_board_keyset_cursor_and_limit(admin, db):
     finally:
         db.execute(delete(Task).where(Task.id.in_(ids)))
         db.commit()
+
+
+def test_combined_task_board_matches_column_pages(admin, leader, field, monkeypatch):
+    fixed = datetime(2026, 11, 5, 12)
+    monkeypatch.setattr("app.services.dashboard_board.utcnow", lambda: fixed)
+    for client in (admin, leader):
+        with statement_count() as separate_count:
+            pages = {column: client.get(f"/api/v1/dashboard/board/tasks?column={column}&limit=15").json()
+                     for column in ("todo", "in_progress", "on_hold", "done")}
+        with statement_count() as combined_count:
+            response = client.get("/api/v1/dashboard/board/tasks/all?limit=15")
+        assert response.status_code == 200
+        combined = response.json()
+        assert combined["counts"] == pages["todo"]["counts"]
+        assert combined["columns"] == {
+            column: {"items": page["items"], "next_cursor": page["next_cursor"]}
+            for column, page in pages.items()
+        }
+        assert combined_count[0] <= separate_count[0] - 3
+    assert field.get("/api/v1/dashboard/board/tasks/all").status_code == 403
+    assert admin.get("/api/v1/dashboard/board/tasks/all?limit=31").status_code == 422
 
 
 def test_task_is_overdue_strict_boundary(admin, db, monkeypatch):

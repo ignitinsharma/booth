@@ -85,7 +85,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
-export function BoardSection() {
+export function BoardSection({ taskBoardReady = true }: { taskBoardReady?: boolean }) {
   const [tab, setTab] = useState<Tab>("tasks");
   const { can } = useMe();
   return (
@@ -118,7 +118,7 @@ export function BoardSection() {
         className="p-4"
       >
         {tab === "tasks" ? (
-          <Tasks />
+          taskBoardReady ? <Tasks /> : <BoardLoading count={4} />
         ) : tab === "people" ? (
           <People />
         ) : tab === "issues" ? (

@@ -58,7 +58,15 @@ def _task_filters(now: datetime):
             "done": Task.status == TaskStatus.done}
 
 
-def task_page(db: Session, user: User, column: str, cursor: str | None, limit: int) -> dict:
+def _task_counts(db: Session, user: User) -> dict[str, int]:
+    filters = _task_filters(utcnow())
+    totals = db.execute(select(*(func.sum(case((predicate, 1), else_=0)) for predicate in filters.values()))
+                        .select_from(Task).where(Task.booth_id.in_(scope.booth_ids(user)))).one()
+    return {name: int(total or 0) for name, total in zip(filters, totals)}
+
+
+def task_page(db: Session, user: User, column: str, cursor: str | None, limit: int,
+              *, include_counts: bool = True) -> dict:
     state = decode_cursor(cursor, column) if cursor else None
     try:
         now = datetime.fromisoformat(state["now"]) if state else utcnow()
@@ -102,11 +110,15 @@ def task_page(db: Session, user: User, column: str, cursor: str | None, limit: i
         at = last.due_at if column != "done" else last.completed_at
         result["next_cursor"] = encode_cursor(column=column, id=last.id, at=at.isoformat() if at else None,
                                                now=now.isoformat())
-    if cursor is None:
-        totals = db.execute(select(*(func.sum(case((predicate, 1), else_=0)) for predicate in filters.values()))
-                            .select_from(Task).where(Task.booth_id.in_(scope.booth_ids(user)))).one()
-        result["counts"] = {name: int(total or 0) for name, total in zip(filters, totals)}
+    if cursor is None and include_counts:
+        result["counts"] = _task_counts(db, user)
     return result
+
+
+def task_board(db: Session, user: User, limit: int) -> dict:
+    columns = ("todo", "in_progress", "on_hold", "done")
+    pages = {column: task_page(db, user, column, None, limit, include_counts=False) for column in columns}
+    return {"columns": pages, "counts": _task_counts(db, user)}
 
 
 def issue_page(db: Session, user: User, column: str, cursor: str | None, limit: int) -> dict:

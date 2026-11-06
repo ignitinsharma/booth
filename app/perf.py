@@ -97,11 +97,12 @@ class PerfMiddleware:
             elapsed_ms = (perf_counter() - started) * 1000
             route = scope.get("route")
             path = getattr(route, "path", None) or "<unmatched>"
+            endpoint = getattr(route, "name", None) or path
             if path != "<unmatched>" and scope["path"].startswith(f"{API_PREFIX}/") and not path.startswith(API_PREFIX):
                 path = f"{API_PREFIX}{path}"
             log.info(
-                "path=%s status=%d total_ms=%.2f sql_count=%d sql_ms=%.2f slowest=%s",
-                path, status, elapsed_ms, timing.count, timing.sql_ms,
+                "endpoint=%s path=%s status=%d total_ms=%.2f sql_count=%d sql_ms=%.2f slowest=%s",
+                endpoint, path, status, elapsed_ms, timing.count, timing.sql_ms,
                 [(round(ms, 2), statement) for ms, statement in timing.slowest],
             )
             _current.reset(token)

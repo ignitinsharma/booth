@@ -40,7 +40,7 @@ export function useMessageAlerts(): void {
   const router = useRouter();
   const params = useSearchParams();
   const { sound, notifications } = useAlertPreferences(me?.id);
-  const threads = useQuery({ ...messageThreadsQuery(), enabled: !!me });
+  const threads = useQuery(messageThreadsQuery());
   const known = useRef<Known | null>(null);
   const tabId = useId();
   const activeThreadId = pathname === "/messages" || pathname === "/user/messages"

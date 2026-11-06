@@ -70,6 +70,13 @@ class Settings:
         self.upload_daily_mb = int(env("UPLOAD_DAILY_MB", "500"))
         self.upload_max_pending_per_hour = int(env("UPLOAD_MAX_PENDING_PER_HOUR", "20"))
         self.password_iterations = int(env("PASSWORD_ITERATIONS", "390000"))
+        self.db_connect_timeout_seconds = int(env("DB_CONNECT_TIMEOUT_SECONDS", "10"))
+        statement_timeout = env("DB_STATEMENT_TIMEOUT_MS", "").strip()
+        self.db_statement_timeout_ms = int(statement_timeout) if statement_timeout else None
+        if self.db_connect_timeout_seconds < 1:
+            raise RuntimeError("DB_CONNECT_TIMEOUT_SECONDS must be a positive integer")
+        if self.db_statement_timeout_ms is not None and self.db_statement_timeout_ms < 1:
+            raise RuntimeError("DB_STATEMENT_TIMEOUT_MS must be a positive integer when set")
         self.summary_enabled = _env_bool("SUMMARY_ENABLED", False)
         self.summary_provider = env("SUMMARY_PROVIDER", "openai_compatible").strip().lower()
         self.summary_base_url = env("SUMMARY_BASE_URL", "").strip().rstrip("/")
