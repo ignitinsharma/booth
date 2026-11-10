@@ -21,21 +21,7 @@ const BIG = "h-12 w-full rounded-lg text-base";
 const HALF = "h-12 w-full min-w-0 flex-col gap-0 px-1 text-xs leading-tight whitespace-normal sm:flex-row sm:gap-2 sm:px-6 sm:text-base";
 
 /** The task screen itself, shared by the full page and the modal. `back` is page-only chrome. */
-export function FieldTaskContent({ f, back, section = "field" }: { f: ReturnType<typeof useFieldTask>; back?: React.ReactNode; section?: "field" | "start" | "blocking" | "body" }) {
-  if (section === "start" || section === "blocking") {
-    if (!f.task || !f.isOpen || f.isLoading || f.error || f.notFound) return null;
-    if (section === "start") return f.isPendingTask ? (
-      <Button size="sm" className="max-md:h-10" onClick={f.start} disabled={f.isStarting}>
-        {f.isStarting ? <Loader2 className="animate-spin" /> : <Play />}
-        {f.isStarting ? "Starting…" : "Start task"}
-      </Button>
-    ) : null;
-    return (
-      <ReportIssueButton variant="outline" size="sm" className="max-md:h-10" taskId={f.reportTaskId}>
-        <TriangleAlert /> Something is blocking me
-      </ReportIssueButton>
-    );
-  }
+export function FieldTaskContent({ f, back }: { f: ReturnType<typeof useFieldTask>; back?: React.ReactNode }) {
   if (f.notFound) return <div className="flex flex-col gap-4">{back}<EmptyState icon={SearchX} title="Task not found" message="It may have been reassigned to someone else." /></div>;
   if (f.error) return <div className="flex flex-col gap-4">{back}<EmptyState icon={CloudOff} title="Couldn't load this task" message={f.error} action={<Button variant="outline" onClick={f.retry}>Try again</Button>} /></div>;
   if (f.isLoading || !f.task) {
@@ -70,7 +56,7 @@ export function FieldTaskContent({ f, back, section = "field" }: { f: ReturnType
     <div className="flex flex-col gap-4">
       {back}
 
-      {section === "field" && <Card className="gap-3 px-5">
+      <Card className="gap-3 px-5">
         <div className="flex items-center justify-between gap-2">
           <Lozenge tone={t.chip.tone}>{t.chip.label}</Lozenge>
           <span className={cn("text-xs tabular-nums", t.overdue ? "text-danger" : "text-text-subtle")}>{t.due}</span>
@@ -83,7 +69,7 @@ export function FieldTaskContent({ f, back, section = "field" }: { f: ReturnType
           <p className="mb-1 text-xs font-medium text-text-subtle">Instructions</p>
           <p className="text-sm whitespace-pre-wrap text-text">{t.instructions}</p>
         </div>
-      </Card>}
+      </Card>
 
       {f.actionError && <p role="alert" className="text-sm text-danger">{f.actionError}</p>}
       {f.savedOffline && (
@@ -102,13 +88,13 @@ export function FieldTaskContent({ f, back, section = "field" }: { f: ReturnType
       )}
 
       {f.isOpen &&
-        (f.isPendingTask ? section === "field" && (
+        (f.isPendingTask ? (
           <Button className={BIG} onClick={f.start} disabled={f.isStarting}>
             {f.isStarting ? <Loader2 className="animate-spin" /> : <Play />}
             {f.isStarting ? "Starting…" : "Start task"}
           </Button>
         ) : f.isOnHold ? (
-          <Button className={section === "body" ? "w-full whitespace-nowrap" : BIG} onClick={f.resumeTask} disabled={f.isBusy}>
+          <Button className={BIG} onClick={f.resumeTask} disabled={f.isBusy}>
             {f.isResuming ? <Loader2 className="animate-spin" /> : <Play />}
             {f.isResuming ? "Resuming…" : "Resume task"}
           </Button>
@@ -151,11 +137,11 @@ export function FieldTaskContent({ f, back, section = "field" }: { f: ReturnType
                     e.target.value = ""; // choosing the same photo again still fires onChange
                   }}
                 />
-                <Button type="submit" variant="outline" className={section === "body" ? "w-full whitespace-nowrap" : BIG} disabled={!f.canSend}>
+                <Button type="submit" variant="outline" className={BIG} disabled={!f.canSend}>
                   {f.isSending ? <Loader2 className="animate-spin" /> : <Send />}
                   {f.isSending ? "Sending…" : "Send update"}
                 </Button>
-                {f.sent && !f.note && <p className="text-sm text-success">{f.isAdmin ? "Update sent" : "Update sent to your leader"}</p>}
+                {f.sent && !f.note && <p className="text-sm text-success">Update sent to your leader</p>}
               </form>
             </Card>
             {f.showHoldStep ? (
@@ -166,29 +152,29 @@ export function FieldTaskContent({ f, back, section = "field" }: { f: ReturnType
                          onChange={(event) => f.setHoldReason(event.target.value)}
                          placeholder="A short reason" disabled={f.isBusy} />
                   <div className="grid grid-cols-2 gap-2">
-                    <Button type="submit" size={section === "body" ? "default" : "lg"} className={section === "body" ? "w-full whitespace-nowrap" : HALF} disabled={f.isBusy}>
+                    <Button type="submit" size="lg" className={HALF} disabled={f.isBusy}>
                       {f.isPuttingOnHold ? <Loader2 className="animate-spin" /> : <Pause />}
                       {f.isPuttingOnHold ? "Saving…" : "Confirm hold"}
                     </Button>
-                    <Button type="button" variant="outline" size={section === "body" ? "default" : "lg"} className={section === "body" ? "w-full whitespace-nowrap" : HALF}
+                    <Button type="button" variant="outline" size="lg" className={HALF}
                             onClick={f.cancelHoldStep} disabled={f.isBusy}>Cancel</Button>
                   </div>
                 </form>
               </Card>
             ) : (
-              <div className={section === "body" ? "flex flex-col gap-2" : "grid grid-cols-2 gap-2"}>
-                <Button variant="outline" size={section === "body" ? "default" : "lg"} className={section === "body" ? "w-full whitespace-nowrap" : HALF} onClick={f.openHoldStep} disabled={f.isBusy}>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" size="lg" className={HALF} onClick={f.openHoldStep} disabled={f.isBusy}>
                   <Pause /> Put on hold
                 </Button>
                 <ConfirmButton
                   title="Mark this task complete?"
-                  description={f.isAdmin ? "This task will show as completed straight away." : "Your leader sees it as completed straight away."}
+                  description="Your leader sees it as completed straight away."
                   confirmLabel="Mark complete"
                   onConfirm={f.completeTask}
                   disabled={f.isBusy}
                   variant="default"
-                  size={section === "body" ? "default" : "lg"}
-                  className={section === "body" ? "w-full whitespace-nowrap" : cn(HALF, "bg-success text-text-inverse hover:bg-success/90")}
+                  size="lg"
+                  className={cn(HALF, "bg-success text-text-inverse hover:bg-success/90")}
                 >
                   {f.isCompleting ? <Loader2 className="animate-spin" /> : <CircleCheck />}
                   {f.isCompleting ? "Completing…" : "Mark complete"}
@@ -198,13 +184,13 @@ export function FieldTaskContent({ f, back, section = "field" }: { f: ReturnType
           </>
         ))}
 
-      {section === "field" && f.isOpen && (
+      {f.isOpen && (
         <ReportIssueButton variant="ghost" className={BIG} taskId={f.reportTaskId}>
           <TriangleAlert /> Something is blocking me
         </ReportIssueButton>
       )}
 
-      {section === "field" && t.events.length > 0 && (
+      {t.events.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle>History</CardTitle>

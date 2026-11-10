@@ -39,11 +39,11 @@ export function ReportIssueForm({ r, onClose }: Props) {
       <motion.div variants={fadeUp} initial="hidden" animate="show">
         <EmptyState
           icon={r.savedOffline ? WifiOff : CircleCheck}
-          title={r.savedOffline ? "Saved on your phone" : r.isAdmin ? `Issue #${r.sentId} reported` : `Issue #${r.sentId} sent to your leader`}
-          message={r.savedOffline ? "There's no signal right now. It will be sent to your leader automatically when signal returns." : r.isAdmin ? "The issue is linked to this task." : "They see it straight away. You'll hear back in Messages."}
+          title={r.savedOffline ? "Saved on your phone" : `Issue #${r.sentId} sent to your leader`}
+          message={r.savedOffline ? "There's no signal right now. It will be sent to your leader automatically when signal returns." : "They see it straight away. You'll hear back in Messages."}
           action={
             <div className="flex w-full flex-col gap-2">
-              <Button className={BIG} onClick={onClose}>{r.isAdmin ? "Close" : "Back to home"}</Button>
+              <Button className={BIG} onClick={onClose}>Back to home</Button>
               <Button variant="outline" className={BIG} onClick={r.reportAnother}>Report another</Button>
             </div>
           }

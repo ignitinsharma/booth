@@ -14,7 +14,7 @@ export function ReportIssueDialog({ context, modalId, onBusyChange }: { context:
     <>
       <DialogHeader>
         <DialogTitle>Report something</DialogTitle>
-        <DialogDescription>{r.isAdmin ? "Report a problem with this task" : "Your leader sees this immediately"}</DialogDescription>
+        <DialogDescription>Your leader sees this immediately</DialogDescription>
       </DialogHeader>
       <ReportIssueForm r={r} onClose={() => close(modalId)} />
     </>

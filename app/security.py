@@ -122,7 +122,6 @@ def require_role(*roles: Role):
 staff_required = require_role(Role.admin, Role.leader)
 admin_required = require_role(Role.admin)
 field_required = require_role(Role.field)
-task_workflow_required = require_role(Role.field, Role.admin)
 
 
 # value: True / False / a string describing a limited grant (truthy).
