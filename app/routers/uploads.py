@@ -10,7 +10,7 @@ from ..constants import (MSG_UPLOAD_ATTACHED, MSG_UPLOAD_EXPIRED, UPLOAD_ATTACHE
                          UPLOAD_PURPOSES)
 from ..db import get_db
 from ..models import User
-from ..security import field_required
+from ..security import task_workflow_required
 from ..services import field as field_service
 from ..services import uploads
 from ..timeutil import utcnow
@@ -45,11 +45,11 @@ def _out(name: str) -> UploadOut:
 
 
 @router.post("/ticket", response_model=TicketOut)
-def create_ticket(body: TicketIn, user: User = Depends(field_required), db: Session = Depends(get_db)):
+def create_ticket(body: TicketIn, user: User = Depends(task_workflow_required), db: Session = Depends(get_db)):
     """Reserve a name and return either the S3 POST policy or the server upload URL."""
-    task = field_service.my_task(db, user, body.task_id) if body.task_id else None
+    task = field_service.workflow_task(db, user, body.task_id) if body.task_id else None
     if body.booth_id is not None and body.purpose in (UPLOAD_ISSUE_PHOTO, UPLOAD_ISSUE_VOICE):
-        field_service.own_booth(user, body.booth_id)
+        field_service.workflow_booth(db, user, body.booth_id)
     if task and body.booth_id is not None and body.booth_id != task.booth_id:
         raise HTTPException(404, "Booth not found")
     return uploads.ticket(db, user, purpose=body.purpose, content_type=body.content_type,
@@ -57,7 +57,7 @@ def create_ticket(body: TicketIn, user: User = Depends(field_required), db: Sess
 
 
 @router.post("/{upload_id}/file", response_model=UploadOut)
-async def upload_file(upload_id: int, file: UploadFile = File(...), user: User = Depends(field_required),
+async def upload_file(upload_id: int, file: UploadFile = File(...), user: User = Depends(task_workflow_required),
                       db: Session = Depends(get_db)):
     """Server mode: receive the file under the ticketed name."""
     row = uploads.owned(db, user, upload_id)
@@ -77,12 +77,12 @@ async def upload_file(upload_id: int, file: UploadFile = File(...), user: User =
 
 
 @router.post("/{upload_id}/complete", response_model=UploadOut)
-def complete_upload(upload_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
+def complete_upload(upload_id: int, user: User = Depends(task_workflow_required), db: Session = Depends(get_db)):
     """Direct mode: verify what S3 received and make it servable."""
     return _out(uploads.complete(db, user, upload_id))
 
 
 @router.delete("/{upload_id}", status_code=204)
-def cancel_upload(upload_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
+def cancel_upload(upload_id: int, user: User = Depends(task_workflow_required), db: Session = Depends(get_db)):
     uploads.cancel(db, user, upload_id)
     return Response(status_code=204)
