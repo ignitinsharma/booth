@@ -2,9 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { useMe } from "@/features/auth/hooks/useMe";
 import { PRIORITY, TASK_STATUS } from "@/lib/status";
-import { taskDetailQuery } from "@/features/tasks/task-detail-query";
 import { fieldActions } from "../api";
 import { fieldTaskDetailQuery } from "../field-task-detail-query";
 import { queuedTaskTransition } from "../offline/queue";
@@ -16,13 +14,11 @@ const NORMAL = { label: "Normal", tone: "neutral" as const };
 // Task detail timestamps are naive UTC from the API.
 const isPastDue = (dueAt: string | null | undefined) => !!dueAt && Date.parse(`${dueAt}Z`) < Date.now();
 
-export function useFieldTask(id: number, onCompleted: () => void, mode: "field" | "admin" = "field") {
+export function useFieldTask(id: number, onCompleted: () => void) {
   const queryClient = useQueryClient();
-  const { me } = useMe();
-  const detailQuery = mode === "admin" ? taskDetailQuery(id) : fieldTaskDetailQuery(id);
-  const { data: t, isPending, error, refetch } = useQuery<TaskDetail>({
-    ...detailQuery,
-    enabled: Number.isSafeInteger(id) && id > 0 && (mode === "field" || me?.role === "admin"),
+  const { data: t, isPending, error, refetch } = useQuery({
+    ...fieldTaskDetailQuery(id),
+    enabled: Number.isSafeInteger(id) && id > 0,
   });
 
   const [note, setNote] = useState("");
@@ -62,21 +58,15 @@ export function useFieldTask(id: number, onCompleted: () => void, mode: "field" 
   };
 
   // this task, the list and home all show its state
-  const refresh = () => Promise.all((mode === "admin"
-    ? ["task", "tasks", "booth", "booths", "person", "people", "dashboard", "nav-counts", "issues", "activity"]
-    : ["field-task", "field-tasks", "field-home"]
-  ).map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
+  const refresh = () => Promise.all(["field-task", "field-tasks", "field-home"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
   const q = useOfflineQueue();
-  const send = (action: Parameters<typeof q.sendOrQueue>[0]) => mode === "admin"
-    ? api.post<unknown>(action.path, action.form ?? action.json).then((data) => ({ queued: false as const, data }))
-    : q.sendOrQueue(action);
   // set when an action was kept on the phone because there was no signal
   const [savedOffline, setSavedOffline] = useState("");
   const startedLocally = () =>
     queryClient.setQueryData<TaskDetail>(["field-task", id], (old) => (old && old.state === "pending" ? { ...old, state: "progress", status: old.overdue ? "overdue" : "progress" } : old));
 
   const start = useMutation({
-    mutationFn: () => send(fieldActions.startTask(id)),
+    mutationFn: () => q.sendOrQueue(fieldActions.startTask(id)),
     onSuccess: (res) => {
       if (!res.queued) return refresh();
       startedLocally();
@@ -85,7 +75,7 @@ export function useFieldTask(id: number, onCompleted: () => void, mode: "field" 
   });
   const update = useMutation({
     mutationFn: () =>
-      send(fieldActions.taskUpdate(id, note.trim(), null, upload?.state === "done" ? upload.id : undefined)),
+      q.sendOrQueue(fieldActions.taskUpdate(id, note.trim(), null, upload?.state === "done" ? upload.id : undefined)),
     onSuccess: async (res) => {
       if (res.queued) {
         startedLocally();
@@ -98,16 +88,15 @@ export function useFieldTask(id: number, onCompleted: () => void, mode: "field" 
     },
   });
   const complete = useMutation({
-    mutationFn: () => send(fieldActions.completeTask(id)),
-    onSuccess: async () => {
+    mutationFn: () => q.sendOrQueue(fieldActions.completeTask(id)),
+    onSuccess: () => {
       // the tasks page refetches on arrival (refresh() marks it stale), so it shows the new state
-      if (mode === "admin") await refresh();
-      else void refresh();
+      void refresh();
       onCompleted();
     },
   });
   const hold = useMutation({
-    mutationFn: () => send(fieldActions.holdTask(id, holdReason.trim())),
+    mutationFn: () => q.sendOrQueue(fieldActions.holdTask(id, holdReason.trim())),
     onSuccess: (res) => {
       setShowHoldStep(false);
       setHoldReason("");
@@ -117,7 +106,7 @@ export function useFieldTask(id: number, onCompleted: () => void, mode: "field" 
     },
   });
   const resume = useMutation({
-    mutationFn: () => send(fieldActions.resumeTask(id)),
+    mutationFn: () => q.sendOrQueue(fieldActions.resumeTask(id)),
     onSuccess: (res) => {
       if (!res.queued) return refresh();
       queryClient.setQueryData<TaskDetail>(["field-task", id], (old) => {
@@ -129,7 +118,7 @@ export function useFieldTask(id: number, onCompleted: () => void, mode: "field" 
     },
   });
 
-  const queuedTransition = queuedTaskTransition(mode === "field" ? q.items : [], id);
+  const queuedTransition = queuedTaskTransition(q.items, id);
   const queuedHold = queuedTransition.state === "on_hold";
   const lastHold = t?.events.filter((event) => event.kind === "on_hold").at(-1);
   const effectiveState = queuedTransition.state ?? t?.state;
@@ -138,7 +127,6 @@ export function useFieldTask(id: number, onCompleted: () => void, mode: "field" 
   const status = statusKey ? TASK_STATUS[statusKey] : null;
   const uploading = upload?.state === "uploading";
   return {
-    isAdmin: mode === "admin",
     isLoading: isPending,
     notFound: !Number.isSafeInteger(id) || id <= 0 || (error instanceof ApiError && error.status === 404),
     error: error?.message ?? "",

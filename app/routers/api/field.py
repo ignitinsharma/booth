@@ -8,10 +8,10 @@ from sqlalchemy.orm import Session
 from ...constants import (MSG_ADD_NOTE_OR_PHOTO, UPLOAD_ISSUE_PHOTO, UPLOAD_ISSUE_VOICE, UPLOAD_KIND_AUDIO,
                          UPLOAD_KIND_IMAGE, UPLOAD_TASK_PHOTO)
 from ...db import get_db
-from ...models import DailyUpdate, Role, TaskStatus, User
-from ...security import field_required, task_workflow_required
+from ...models import DailyUpdate, TaskStatus, User
+from ...security import field_required
 from ...labels import ISSUE_KIND, booth_label
-from ...services import announcements as announcement_service, messaging, nav, scope, uploads
+from ...services import announcements as announcement_service, messaging, nav, uploads
 from ...services import field as field_service
 from ...timeutil import ago, clock, greeting, long_date, organisation_today, when
 from .tasks import _task_detail_out, _task_out
@@ -98,14 +98,14 @@ def field_task_board(user: User = Depends(field_required), db: Session = Depends
 
 
 @router.get("/m/tasks/{task_id}", response_model=TaskDetailOut)
-def field_task(task_id: int, user: User = Depends(task_workflow_required), db: Session = Depends(get_db)):
-    return _task_detail_out(field_service.workflow_task(db, user, task_id), people=False)
+def field_task(task_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
+    return _task_detail_out(field_service.my_task(db, user, task_id), people=False)
 
 
 @router.post("/m/tasks/{task_id}/start", status_code=204)
-def field_task_start(task_id: int, user: User = Depends(task_workflow_required), db: Session = Depends(get_db)):
+def field_task_start(task_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
     try:
-        field_service.start_task(db, user, field_service.workflow_task(db, user, task_id))
+        field_service.start_task(db, user, field_service.my_task(db, user, task_id))
     except field_service.TaskError as e:
         raise HTTPException(409, str(e))
     db.commit()
@@ -113,10 +113,10 @@ def field_task_start(task_id: int, user: User = Depends(task_workflow_required),
 
 
 @router.post("/m/tasks/{task_id}/hold", status_code=204)
-def field_task_hold(task_id: int, body: FieldNoteIn, user: User = Depends(task_workflow_required),
+def field_task_hold(task_id: int, body: FieldNoteIn, user: User = Depends(field_required),
                     db: Session = Depends(get_db)):
     try:
-        field_service.hold_task(db, user, field_service.workflow_task(db, user, task_id), body.note)
+        field_service.hold_task(db, user, field_service.my_task(db, user, task_id), body.note)
     except field_service.TaskError as e:
         raise HTTPException(409, str(e))
     db.commit()
@@ -124,9 +124,9 @@ def field_task_hold(task_id: int, body: FieldNoteIn, user: User = Depends(task_w
 
 
 @router.post("/m/tasks/{task_id}/resume", status_code=204)
-def field_task_resume(task_id: int, user: User = Depends(task_workflow_required), db: Session = Depends(get_db)):
+def field_task_resume(task_id: int, user: User = Depends(field_required), db: Session = Depends(get_db)):
     try:
-        field_service.resume_task(db, user, field_service.workflow_task(db, user, task_id))
+        field_service.resume_task(db, user, field_service.my_task(db, user, task_id))
     except field_service.TaskError as e:
         raise HTTPException(409, str(e))
     db.commit()
@@ -135,9 +135,9 @@ def field_task_resume(task_id: int, user: User = Depends(task_workflow_required)
 
 @router.post("/m/tasks/{task_id}/update", status_code=204)
 async def field_task_update(task_id: int, note: str = Form(""), photo: UploadFile | None = File(None),
-                            upload_id: int | None = Form(None), user: User = Depends(task_workflow_required),
+                            upload_id: int | None = Form(None), user: User = Depends(field_required),
                             db: Session = Depends(get_db)):
-    task = field_service.workflow_task(db, user, task_id)
+    task = field_service.my_task(db, user, task_id)
     if task.status == TaskStatus.on_hold:
         raise HTTPException(409, "Resume the task before sending an update")
     if upload_id is not None and photo is not None and photo.filename:
@@ -156,10 +156,10 @@ async def field_task_update(task_id: int, note: str = Form(""), photo: UploadFil
 
 
 @router.post("/m/tasks/{task_id}/complete", status_code=204)
-def field_task_complete(task_id: int, body: FieldNoteIn, user: User = Depends(task_workflow_required),
+def field_task_complete(task_id: int, body: FieldNoteIn, user: User = Depends(field_required),
                         db: Session = Depends(get_db)):
     try:
-        field_service.complete_task(db, user, field_service.workflow_task(db, user, task_id), body.note)
+        field_service.complete_task(db, user, field_service.my_task(db, user, task_id), body.note)
     except field_service.TaskError as e:
         raise HTTPException(409, str(e))
     db.commit()
@@ -167,17 +167,12 @@ def field_task_complete(task_id: int, body: FieldNoteIn, user: User = Depends(ta
 
 
 @router.get("/m/report-options", response_model=FieldReportOptionsOut)
-def field_report_options(request: Request, task: int | None = None, user: User = Depends(task_workflow_required),
+def field_report_options(request: Request, task: int | None = None, user: User = Depends(field_required),
                          db: Session = Depends(get_db)):
-    blocking = field_service.workflow_task(db, user, task) if task else None
-    if user.role == Role.admin:
-        booths = [blocking.booth] if blocking else scope.booths(db, user)
-        b = blocking.booth if blocking else (booths[0] if booths else None)
-    else:
-        booths = field_service.own_booths(user)
-        b = blocking.booth if blocking else field_service.current_booth(request, user)
+    blocking = field_service.my_task(db, user, task) if task else None
+    b = blocking.booth if blocking else field_service.current_booth(request, user)
     return FieldReportOptionsOut(
-        booths=[_field_booth(x) for x in booths], booth=_field_booth(b) if b else None,
+        booths=[_field_booth(x) for x in field_service.own_booths(user)], booth=_field_booth(b) if b else None,
         blocking={"id": blocking.id, "title": blocking.title} if blocking else None,
         kinds=[{"value": k, "label": label} for k, label in ISSUE_KIND.items()])
 
@@ -187,11 +182,11 @@ async def field_report(booth_id: int = Form(...), kind: str = Form("problem"), t
                        priority: str = Form("normal"), task_id: int | None = Form(None), latitude: str = Form(""),
                        longitude: str = Form(""), photo: UploadFile | None = File(None),
                        voice: UploadFile | None = File(None), photo_upload_id: int | None = Form(None),
-                       voice_upload_id: int | None = Form(None), user: User = Depends(task_workflow_required),
+                       voice_upload_id: int | None = Form(None), user: User = Depends(field_required),
                        db: Session = Depends(get_db)):
-    field_service.workflow_booth(db, user, booth_id)  # before any file is saved
+    field_service.own_booth(user, booth_id)  # before any file is saved
     if task_id:
-        field_service.workflow_task(db, user, task_id)
+        field_service.my_task(db, user, task_id)
     if (photo is not None and photo.filename and photo_upload_id is not None) or \
             (voice is not None and voice.filename and voice_upload_id is not None):
         raise HTTPException(400, "Send one file per attachment, not both a file and an upload id")

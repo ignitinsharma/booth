@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..constants import AUDIT_TASK, AUDIT_UPDATE, TASK_EVENT_PROGRESS
 from ..models import (Announcement, AuditLog, Booth, DailyUpdate, Issue,
-                      IssueKind, IssueStatus, Priority, Role, Task, TaskEvent, TaskStatus, User)
+                      IssueKind, IssueStatus, Priority, Task, TaskEvent, TaskStatus, User)
 from ..timeutil import day_start_utc, local_now, local_today, organisation_today, timedelta, to_local, utcnow, when
-from . import announcements as announcement_service, audit, issues as issue_service, scope, tasks as task_service
+from . import announcements as announcement_service, audit, issues as issue_service, scope
 from .tasks import TaskError, set_status
 
 
@@ -37,14 +37,6 @@ def my_task(db: Session, user: User, task_id: int) -> Task:
     if not task:
         raise HTTPException(404, "Task not found")
     return task
-
-
-def workflow_task(db: Session, user: User, task_id: int) -> Task:
-    return task_service.get(db, user, task_id) if user.role == Role.admin else my_task(db, user, task_id)
-
-
-def workflow_booth(db: Session, user: User, booth_id: int) -> Booth:
-    return scope.get_booth(db, user, booth_id) if user.role == Role.admin else own_booth(user, booth_id)
 
 
 def pending_announcements(db: Session, user: User) -> list[Announcement]:
@@ -215,11 +207,11 @@ def own_booth(user: User, booth_id: int) -> Booth:
 
 def report_issue(db: Session, user: User, *, booth_id: int, kind: str, text: str, priority: str,
                  task_id: int | None, latitude: str, longitude: str, photo: str | None, voice: str | None) -> Issue:
-    """An issue from the field or an admin. The booth and blocking task must be in the user's scope."""
-    booth = workflow_booth(db, user, booth_id)
+    """An issue from the field. Needs text, a photo or a voice note; the booth (and a blocking task) must be theirs."""
+    booth = own_booth(user, booth_id)
     if not text.strip() and not voice and not photo:
         raise ReportError("Tell us what happened — type, add a photo or record a voice note")
-    blocking = workflow_task(db, user, task_id) if task_id else None
+    blocking = my_task(db, user, task_id) if task_id else None
     if blocking and blocking.booth_id != booth.id:
         raise ReportError("That task belongs to a different booth")
     return issue_service.create(

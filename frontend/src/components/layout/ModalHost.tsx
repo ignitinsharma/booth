@@ -169,14 +169,14 @@ export function ModalHost() {
     if (mounted && me && modal?.name === "newAnnouncement" && !canAnnounce) close(modal.id);
     if (mounted && me && modal?.name === "newGroup" && !canSendMessage) close(modal.id);
     if (mounted && me && modal?.name === "importData" && !canImport) close(modal.id);
-    if (mounted && me && modal?.name === "reportIssue" && me.role !== "field" && me.role !== "admin") close(modal.id);
+    if (mounted && me && modal?.name === "reportIssue" && me.role !== "field") close(modal.id);
     if (mounted && me && modal?.name === "dailyUpdate" && me.role !== "field") close(modal.id);
     if (mounted && me && modal?.name === "taskDetail" && me.role === "field") close(modal.id);
     if (mounted && me && modal?.name === "fieldTaskDetail" && me.role !== "field") close(modal.id);
   }, [mounted, me, modal, canCreateTask, canReportIssue, canAnnounce, canSendMessage, canImport, close]);
 
   if (!mounted) return null;
-  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "createIssue" ? canReportIssue && me?.role !== "field" : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newGroup" ? canSendMessage : modal?.name === "importData" ? canImport : modal?.name === "changePassword" ? !!me : modal?.name === "reportIssue" ? me?.role === "field" || me?.role === "admin" : modal?.name === "dailyUpdate" || modal?.name === "fieldTaskDetail" ? me?.role === "field" : modal?.name === "taskDetail" ? !!me && me.role !== "field" : false;
+  const allowed = modal?.name === "createTask" ? canCreateTask : modal?.name === "createIssue" ? canReportIssue && me?.role !== "field" : modal?.name === "newAnnouncement" ? canAnnounce : modal?.name === "newGroup" ? canSendMessage : modal?.name === "importData" ? canImport : modal?.name === "changePassword" ? !!me : modal?.name === "reportIssue" || modal?.name === "dailyUpdate" || modal?.name === "fieldTaskDetail" ? me?.role === "field" : modal?.name === "taskDetail" ? !!me && me.role !== "field" : false;
   return (
     <>
       <Suspense fallback={null}><ModalLifecycle /></Suspense>

@@ -17,7 +17,7 @@ const PRIORITY_LABEL = { normal: "Normal", high: "High", urgent: "Urgent" } as c
 
 export function useTaskDetail(id: number) {
   const queryClient = useQueryClient();
-  const { can, me } = useMe();
+  const { can } = useMe();
   const [note, setNote] = useState("");
   const [reassignTo, setReassignTo] = useState<string | null>(null);
 
@@ -29,7 +29,7 @@ export function useTaskDetail(id: number) {
   // after any change, refresh this task and everything that shows task counts
   const refresh = () =>
     Promise.all(
-      ["task", "tasks", "field-task", "booth", "booths", "person", "people", "dashboard", "nav-counts"].map((key) =>
+      ["task", "tasks", "booth", "booths", "person", "people", "dashboard", "nav-counts"].map((key) =>
         queryClient.invalidateQueries({ queryKey: [key] })
       )
     );
@@ -44,7 +44,6 @@ export function useTaskDetail(id: number) {
     error: error?.message ?? "",
     retry: () => refetch(),
     canManage: can("create_task"),
-    isAdmin: me?.role === "admin",
     busy: action.isPending,
     actionError: action.error?.message ?? "",
     task: t && {
