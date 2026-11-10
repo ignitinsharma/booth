@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { useMe } from "@/features/auth/hooks/useMe";
 import { useLocation } from "@/hooks/useLocation";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { fieldActions } from "../api";
@@ -18,6 +19,8 @@ export const URGENCY: { value: ReportInput["priority"]; label: string }[] = [
 
 export function useReportIssue(taskId?: number) {
   const queryClient = useQueryClient();
+  const { me } = useMe();
+  const isAdmin = me?.role === "admin";
   const { data: o, isPending, error, refetch } = useQuery(reportOptionsQuery(taskId ?? null));
   const voice = useVoiceRecorder();
   const q = useOfflineQueue();
@@ -128,7 +131,7 @@ export function useReportIssue(taskId?: number) {
           }
         }
       }
-      return q.sendOrQueue<{ id: number }>(fieldActions.report({
+      const action = fieldActions.report({
         booth_id: boothId!,
         kind: kindValue,
         text: text.trim(),
@@ -138,7 +141,10 @@ export function useReportIssue(taskId?: number) {
         longitude: location.coords?.longitude ?? null,
         photo: null,
         voice: null,
-      }, `Booth ${o?.booths.find((b) => b.id === boothId)?.number ?? ""}`, uploaded));
+      }, `Booth ${o?.booths.find((b) => b.id === boothId)?.number ?? ""}`, uploaded);
+      return isAdmin
+        ? api.post<{ id: number }>(action.path, action.form).then((data) => ({ queued: false as const, data }))
+        : q.sendOrQueue<{ id: number }>(action);
     },
     onSuccess: () => {
       resetOnLeave.current = reset;
@@ -164,6 +170,7 @@ export function useReportIssue(taskId?: number) {
   }
 
   return {
+    isAdmin,
     isLoading: isPending,
     error: error?.message ?? "",
     retry: () => refetch(),
