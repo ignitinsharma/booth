@@ -10,7 +10,7 @@
       "framework": "fastapi",
       "entrypoint": "app.main:app",
       "functions": {
-        "**/*.py": { "regions": ["iad1"] }
+        "**/*.py": { "regions": ["sin1"] }
       }
     }
   },
