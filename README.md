@@ -15,12 +15,14 @@ touch .env                           # then set SECRET_KEY and DATABASE_URL or A
 createdb booth_db                    # if the database does not exist yet
 .venv/bin/python -m app.cli init-db  # create tables (Alembic migrations)
 .venv/bin/python -m app.cli seed-demo   # optional sample data
-.venv/bin/uvicorn app.main:app --reload
 ```
 
 `.env` is untracked; see `app/config.py` for every supported setting.
 
-Open http://localhost:8000. Demo accounts (password `demo1234`):
+- **Backend** — `.venv/bin/python -m uvicorn app.main:app --reload` (run from the repository root, port 8000)
+- **Frontend** — `npm run dev` (run from the `frontend` directory in a second terminal, port 3000)
+
+Use `http://localhost:8000` for the legacy pages listed below. All demo accounts use `demo1234`.
 
 | Role | Sign in | Sees |
 |---|---|---|
