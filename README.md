@@ -6,6 +6,19 @@ announcements, daily updates, reports and a full audit log.
 **Stack:** FastAPI · SQLAlchemy 2 · Alembic · Jinja2 templates · PostgreSQL.
 The field app is a mobile web app (PWA) at `/m` that keeps working offline for text forms.
 
+## Screenshots
+
+![BoothOps staging dashboard showing the campaign overview and booth map](docs/screenshots/dashboard.webp)
+
+The dashboard shows campaign totals and booth health at a glance.
+
+| Booths | Tasks |
+| --- | --- |
+| ![Demo booth cards with health scores, staffing, and open work](docs/screenshots/booths.webp) | ![Demo task list with booth, assignee, priority, and status](docs/screenshots/tasks.webp) |
+| Review booth coverage and spot open issues or staffing gaps. | Track assignments and filter work by status. |
+
+The Booths and Tasks views show seeded demo data.
+
 ## Run it locally
 
 ```bash

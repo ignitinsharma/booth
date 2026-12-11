@@ -1,4 +1,5 @@
 """JSON API core routes."""
+import logging
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -30,6 +31,7 @@ from .schemas import (
 
 
 router = APIRouter()
+log = logging.getLogger("boothops")
 
 
 def _feed_out(entry: AuditLog) -> FeedOut:
@@ -184,6 +186,7 @@ def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(400, str(e))
     except SQLAlchemyError:
         db.rollback()
+        log.exception("Signup failed during database operation")
         raise HTTPException(500, "Something went wrong. Please try again.")
 
     login_user(request, user)
